@@ -80,6 +80,38 @@
                     />
                 </InputGroup>
             </ContentPanel>
+
+            {{! ── Driver cash (cash on delivery drivers hold) ─────────────────── }}
+            <ContentPanel @title={{t "driver-cash.settings-title"}} @open={{true}} @wrapperClass="bordered-classic">
+                <InputGroup @name={{t "driver-cash.settings-limit"}} @helpText={{t "driver-cash.settings-limit-help"}}>
+                    {{#if this.cashLoaded}}
+                        <MoneyInput
+                            class="w-full"
+                            @value={{this.cash_limit}}
+                            @currency={{this.cash_limit_currency}}
+                            @canSelectCurrency={{true}}
+                            @onChange={{fn (mut this.cash_limit)}}
+                            @onCurrencyChange={{fn (mut this.cash_limit_currency)}}
+                        />
+                    {{/if}}
+                </InputGroup>
+                <InputGroup @name={{t "driver-cash.settings-when-over"}} @helpText={{t "driver-cash.settings-when-over-help"}}>
+                    <div class="flex flex-wrap gap-2" role="group" aria-label={{t "driver-cash.settings-when-over"}}>
+                        <button
+                            type="button"
+                            class="px-2.5 h-7 rounded text-xs font-bold border {{if this.cash_tell_dispatch 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900 dark:text-blue-200 dark:border-blue-700' 'bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'}}"
+                            aria-pressed={{if this.cash_tell_dispatch "true" "false"}}
+                            {{on "click" (fn (mut this.cash_tell_dispatch) (not this.cash_tell_dispatch))}}
+                        >{{t "driver-cash.settings-tell-dispatch"}}</button>
+                        <button
+                            type="button"
+                            class="px-2.5 h-7 rounded text-xs font-bold border {{if this.cash_stop_cod_offers 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900 dark:text-blue-200 dark:border-blue-700' 'bg-gray-100 text-gray-700 border-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'}}"
+                            aria-pressed={{if this.cash_stop_cod_offers "true" "false"}}
+                            {{on "click" (fn (mut this.cash_stop_cod_offers) (not this.cash_stop_cod_offers))}}
+                        >{{t "driver-cash.settings-stop-cod"}}</button>
+                    </div>
+                </InputGroup>
+            </ContentPanel>
         </div>
         <Spacer @height="600px" />
     </div>

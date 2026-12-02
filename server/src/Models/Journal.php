@@ -100,8 +100,13 @@ class Journal extends Model
 
         static::creating(function (Journal $journal) {
             if (empty($journal->number)) {
-                $count           = static::where('company_uuid', $journal->company_uuid)->count() + 1;
-                $journal->number = 'JE-' . str_pad($count, 5, '0', STR_PAD_LEFT);
+                $count = static::withTrashed()->where('company_uuid', $journal->company_uuid)->count() + 1;
+                // Numbers count per organisation, but the column is unique across all of them:
+                // step past a number another organisation (or a deleted entry) already holds.
+                do {
+                    $number = 'JE-' . str_pad($count++, 5, '0', STR_PAD_LEFT);
+                } while (static::withTrashed()->where('number', $number)->exists());
+                $journal->number = $number;
             }
             if (empty($journal->status)) {
                 $journal->status = 'posted';

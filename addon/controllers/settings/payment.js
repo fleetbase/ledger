@@ -16,6 +16,14 @@ export default class SettingsPaymentController extends Controller {
     @tracked auto_apply_wallet_credit = false;
     @tracked send_payment_receipt = true;
 
+    // ── Driver cash (ledger.driver-cash-settings) ─────────────────────────────
+    @tracked cash_limit = null;
+    @tracked cash_limit_currency = null;
+    @tracked cash_tell_dispatch = false;
+    @tracked cash_stop_cod_offers = false;
+    @tracked cashLoaded = false;
+    driverCashSettings = {};
+
     // ── Gateway list for the selector ─────────────────────────────────────────
     @tracked availableGateways = [];
 
@@ -23,6 +31,7 @@ export default class SettingsPaymentController extends Controller {
         super(...arguments);
         this.loadGateways.perform();
         this.getSettings.perform();
+        this.getDriverCashSettings.perform();
     }
 
     // ── Tasks ─────────────────────────────────────────────────────────────────
@@ -56,6 +65,21 @@ export default class SettingsPaymentController extends Controller {
         }
     }
 
+    @task *getDriverCashSettings() {
+        try {
+            const { driverCashSettings } = yield this.fetch.get('settings/driver-cash-settings', {}, { namespace: 'ledger/int/v1' });
+            this.driverCashSettings = driverCashSettings ?? {};
+            this.cash_limit = this.driverCashSettings.limit ?? null;
+            this.cash_limit_currency = this.driverCashSettings.currency ?? null;
+            this.cash_tell_dispatch = this.driverCashSettings.tell_dispatch ?? false;
+            this.cash_stop_cod_offers = this.driverCashSettings.stop_cod_offers ?? false;
+        } catch (error) {
+            this.notifications.serverError(error);
+        }
+        // The money field reads its value once, so it is drawn after the value is known.
+        this.cashLoaded = true;
+    }
+
     @task *saveSettings() {
         try {
             yield this.fetch.post(
@@ -66,6 +90,18 @@ export default class SettingsPaymentController extends Controller {
                         allow_partial_payments: this.allow_partial_payments,
                         auto_apply_wallet_credit: this.auto_apply_wallet_credit,
                         send_payment_receipt: this.send_payment_receipt,
+                    },
+                },
+                { namespace: 'ledger/int/v1' }
+            );
+            yield this.fetch.post(
+                'settings/driver-cash-settings',
+                {
+                    driverCashSettings: {
+                        limit: this.cash_limit ? Number(this.cash_limit) : null,
+                        currency: this.cash_limit_currency,
+                        tell_dispatch: this.cash_tell_dispatch,
+                        stop_cod_offers: this.cash_stop_cod_offers,
                     },
                 },
                 { namespace: 'ledger/int/v1' }

@@ -43,6 +43,8 @@ export default buildRoutes(function () {
                 });
             });
         });
+        this.route('driver-cash');
+        this.route('cash-desk');
         this.route('gateways', function () {
             this.route('index', { path: '/' });
             this.route('new');
