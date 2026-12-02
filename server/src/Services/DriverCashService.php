@@ -31,16 +31,13 @@ use Illuminate\Support\Facades\Log;
  *                         over   DEBIT  Cash in transit      CREDIT Cash over and short
  *                       A hand-in questioned after it was posted is reversed.
  *   ... and once the depot has the cash it is no longer owed to anyone: it is recognised, for
- *   the amount actually received:
+ *   the amount the orders asked for (a short or over stays on Cash over and short above, as a
+ *   loss or gain, rather than changing revenue):
  *                       an order on a Ledger invoice with a balance settles it, through Ledger's
  *                       own payment path (`InvoiceService::recordPayment`):
  *                         DEBIT  Cash on delivery collected  CREDIT Accounts receivable
  *                       the rest is revenue:
  *                         DEBIT  Cash on delivery collected  CREDIT Cash on delivery revenue
- *                       short: what never arrived clears the liability against the difference
- *                         DEBIT  Cash on delivery collected  CREDIT Cash over and short
- *                       over:  the extra is revenue too
- *                         DEBIT  Cash over and short         CREDIT Cash on delivery revenue
  *                       Posted once per hand-in; questioned afterwards, it is reversed with the
  *                       hand-in, and an invoice it settled owes that amount again.
  *
@@ -285,14 +282,14 @@ class DriverCashService
 
     /**
      * The cash the depot received is no longer owed: settle the invoices waiting for these
-     * orders' cash, and recognise the rest as revenue, for the amount actually received.
+     * orders' cash, and recognise the rest as revenue, for the amount the orders asked for. A
+     * short or over was already posted to Cash over and short with the hand-in and stays there.
      */
     protected function recogniseHandin($handover): void
     {
         $company   = $handover->company_uuid;
         $currency  = $handover->currency ?: $this->companyCurrency($company);
         $expected  = (int) $handover->amount_expected;
-        $received  = $handover->amount_counted !== null ? (int) $handover->amount_counted : $expected;
         $at        = $handover->confirmed_at ?? now();
         $collected = $this->collectedAccount($company);
         $meta      = array_filter([
@@ -302,8 +299,8 @@ class DriverCashService
         ]);
         $options = fn (string $type) => ['company_uuid' => $company, 'currency' => $currency, 'journal_type' => $type, 'reference' => $handover->public_id, 'entry_date' => $at, 'meta' => array_merge($meta, ['subject_uuid' => $handover->uuid, 'subject_type' => static::HANDOVER_CLASS])];
 
-        // What the depot has of the cash the orders asked for.
-        $room    = max(0, min($expected, $received));
+        // The cash the orders asked for: all of it is no longer owed once the hand-in is confirmed.
+        $room    = max(0, $expected);
         $settled = 0;
         foreach ((array) $handover->orders as $row) {
             $orderUuid = $row['uuid'] ?? null;
@@ -341,11 +338,6 @@ class DriverCashService
         $owed    = $room - $settled;
         if ($owed > 0) {
             $this->ledgerService->createJournalEntry($collected, $revenue, $owed, "Cash on delivery revenue from {$name} - {$handover->public_id}", $options(static::TYPE_REVENUE));
-        }
-        if ($received < $expected) {
-            $this->ledgerService->createJournalEntry($collected, $this->overShortAccount($company), $expected - $received, "Cash on delivery not received from {$name} - {$handover->public_id}", $options(static::TYPE_REVENUE_DIFFERENCE));
-        } elseif ($received > $expected) {
-            $this->ledgerService->createJournalEntry($this->overShortAccount($company), $revenue, $received - $expected, "Cash on delivery received over from {$name} - {$handover->public_id}", $options(static::TYPE_REVENUE_DIFFERENCE));
         }
     }
 
