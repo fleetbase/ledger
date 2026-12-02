@@ -9,9 +9,7 @@
         <Button @type="primary" @size="sm" @text={{t "driver-cash.open-desk"}} @onClick={{this.openDesk}} />
     </div>
 
-    {{#if (not this.available)}}
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.needs-fleet-ops"}}</p>
-    {{else}}
+    {{#if this.available}}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3.5 flex flex-col gap-1">
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{t "driver-cash.held-now"}}</span>
@@ -140,5 +138,7 @@
                 {{/if}}
             </section>
         </div>
+    {{else}}
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.needs-fleet-ops"}}</p>
     {{/if}}
 </div>

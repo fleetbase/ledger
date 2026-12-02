@@ -135,7 +135,7 @@ export default class DriverCashOverviewComponent extends Component {
                 money(handin.amount_expected, handin.currency),
                 handin.amount_counted === null ? '' : money(handin.amount_counted, handin.currency),
                 handin.statusText,
-                handin.isHeld ? t('held') : (handin.journal?.number ?? ''),
+                handin.isHeld ? t('held') : handin.journal?.number ?? '',
             ]);
         }
         const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');

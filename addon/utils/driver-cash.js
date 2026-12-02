@@ -59,5 +59,9 @@ export function limitState(settings, holding, currency) {
 
 /** First name, for "Message Sam". */
 export function firstName(name) {
-    return String(name ?? '').trim().split(/\s+/)[0] || name;
+    return (
+        String(name ?? '')
+            .trim()
+            .split(/\s+/)[0] || name
+    );
 }

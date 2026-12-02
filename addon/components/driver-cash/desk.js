@@ -115,7 +115,10 @@ export default class DriverCashDeskComponent extends Component {
             const state = limitState(this.settings, total, currency);
             const orders = driver.orders ?? [];
             const ids = orders.map((order) => order.tracking_number ?? order.id);
-            const oldest = orders.map((order) => order.collected_at).filter(Boolean).sort()[0];
+            const oldest = orders
+                .map((order) => order.collected_at)
+                .filter(Boolean)
+                .sort()[0];
             let subline = ids.length > 2 ? `${ids.slice(0, 2).join(', ')}, +${ids.length - 2}` : ids.join(', ');
             if (state === 'over') {
                 subline = this.intl.t('driver-cash.orders-oldest', {
