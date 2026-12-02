@@ -26,7 +26,7 @@
             <div class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3.5 flex flex-col gap-1">
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{t (concat "driver-cash.handed-in-" this.period)}}</span>
                 <span class="text-[22px] leading-7 font-extrabold text-gray-900 dark:text-white">{{if this.figures (format-currency this.figures.handed_in.amount this.currency) "—"}}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{if this.figures (t "driver-cash.handed-in-sub" count=this.figures.handed_in.count)}}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{this.handedInSub}}</span>
             </div>
             <div class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3.5 flex flex-col gap-1">
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{t (concat "driver-cash.differences-" this.period)}}</span>

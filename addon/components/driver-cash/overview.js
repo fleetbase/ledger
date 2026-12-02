@@ -99,6 +99,22 @@ export default class DriverCashOverviewComponent extends Component {
         });
     }
 
+    /** "31 hand-ins", and what they recognised: revenue, and invoices they settled. */
+    get handedInSub() {
+        const handedIn = this.figures?.handed_in;
+        if (!handedIn) {
+            return null;
+        }
+        const parts = [this.intl.t('driver-cash.handed-in-sub', { count: handedIn.count })];
+        if (handedIn.revenue) {
+            parts.push(this.intl.t('driver-cash.handed-in-revenue', { amount: money(handedIn.revenue, this.currency) }));
+        }
+        if (handedIn.invoiced) {
+            parts.push(this.intl.t('driver-cash.handed-in-invoiced', { amount: money(handedIn.invoiced, this.currency) }));
+        }
+        return parts.join(' · ');
+    }
+
     get differenceAmount() {
         const amount = this.figures?.differences?.amount ?? 0;
         return money(amount, this.currency).replace('-', '−');
