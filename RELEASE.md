@@ -1,19 +1,16 @@
-> v0.1.0 ~ "Laravel 12 and core-api 2.0"
+> v0.1.1 ~ "Driver cash"
 
 ---
 ## Highlights
 
-- **Laravel 12.** The server package now runs on Laravel 12 with Carbon 3 and requires `fleetbase/core-api` ^2.0. It installs into the Laravel 12 Fleetbase API (fleetbase/fleetbase v0.8.0); Laravel 10 installs stay on the v0.0.13 line.
-- **No security advisory exceptions.** `composer audit` reports no advisories on the Laravel 12 dependency set, so the Composer advisory workarounds are gone.
-- **Fleet-Ops orders and payments.**
-  - A customer of a Fleet-Ops order can get its invoice from `GET ledger/v1/customers/orders/{id}/invoice`, using their `Customer-Token`, and pay it through the public invoice page.
-  - A paid invoice settles the order's transaction, so the order shows `payment_status: paid`.
-  - Order configs gain a `send_invoice` trigger action that sends an order's draft invoice straight away, for example when the order is completed.
-- **Cash gateway `staff_confirm_only`.** Only staff can confirm cash payments, and customers can't mark a cash invoice paid themselves.
+- **Driver cash.** Payments > Driver cash shows each driver's cash float: what they collected on cash-on-delivery orders, what they handed in, and what they still hold. Each hand-in is a journal entry.
+- **Cash desk.** Payments > Cash desk is where staff confirm a driver's hand-in. A confirmed hand-in becomes revenue, or pays the order's invoice when there is one. Shorts and overs post to Cash over and short as a loss or gain, and a hand-in can be reversed.
+- **Revenue for the amount asked.** COD revenue is recognised for the amount the orders asked for, not the amount handed in, so a short never hides as lower revenue.
+- **Cash limit per driver.** An organization can set how much cash a driver may hold. Past it, dispatch is told and the driver gets no more cash-on-delivery offers.
+- **Journal numbers per company.** Journal entry numbers are unique per company rather than across the install. The migration replaces the global index, and a clash is retried.
 
 ---
 ## Upgrading
 
-- **Requires fleetbase/core-api v2.0.0** (Laravel 12, PHP 8.2 or later). Upgrade the API to fleetbase/fleetbase v0.8.0 first, then this extension.
-- **Requires** `fleetbase/fleetops-api` ^0.7.0. Install those Laravel 12 releases first.
-- Run `php artisan migrate` after upgrading.
+- **Requires** fleetbase/core-api ^2.0 and fleetbase/fleetops-api ^0.7.0, as v0.1.0 did. Driver cash is posted from FleetOps cash events, which arrive with fleetbase/fleetops v0.7.4; install that release to use it.
+- Run `php artisan migrate` after upgrading (journal number index).

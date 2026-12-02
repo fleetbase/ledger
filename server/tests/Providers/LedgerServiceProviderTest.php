@@ -13,8 +13,13 @@ use Fleetbase\Ledger\Events\RefundProcessed;
 use Fleetbase\Ledger\Listeners\HandleFailedPayment;
 use Fleetbase\Ledger\Listeners\HandleProcessedRefund;
 use Fleetbase\Ledger\Listeners\HandleSuccessfulPayment;
+use Fleetbase\Ledger\Listeners\PostCashHandover;
+use Fleetbase\Ledger\Listeners\PostDriverCashCollected;
+use Fleetbase\Ledger\Listeners\RefreshDriverCashLimit;
+use Fleetbase\Ledger\Notifications\DriverCashLimitReached;
 use Fleetbase\Ledger\PaymentGatewayManager;
 use Fleetbase\Ledger\Providers\LedgerServiceProvider;
+use Fleetbase\Ledger\Services\DriverCashService;
 use Fleetbase\Ledger\Services\InvoiceService;
 use Fleetbase\Ledger\Services\LedgerService;
 use Fleetbase\Ledger\Services\PaymentService;
@@ -23,6 +28,7 @@ use Fleetbase\Ledger\Services\TalerRefundVerificationService;
 use Fleetbase\Ledger\Services\WalletService;
 use Fleetbase\Providers\CoreServiceProvider;
 use Fleetbase\Services\TemplateRenderService;
+use Fleetbase\Support\NotificationRegistry;
 use Illuminate\Container\Container;
 use Illuminate\Support\Facades\Facade;
 
@@ -80,7 +86,7 @@ final class LedgerScheduleSpy
     }
 }
 
-final class LedgerServiceProviderProbe extends LedgerServiceProvider
+class LedgerServiceProviderProbe extends LedgerServiceProvider
 {
     public array $providerCalls  = [];
     public array $commandClasses = [];
@@ -130,6 +136,84 @@ final class LedgerServiceProviderProbe extends LedgerServiceProvider
     }
 }
 
+/** A Fleet-Ops driver search that takes filters, as newer Fleet-Ops releases have it. */
+final class LedgerDriverMatchingSpy
+{
+    public static array $filters = [];
+
+    public static function addFilter(string $name, callable $filter): void
+    {
+        static::$filters[$name] = $filter;
+    }
+}
+
+final class LedgerServiceProviderWithDriverMatching extends LedgerServiceProviderProbe
+{
+    protected const DRIVER_MATCHING_CLASS = LedgerDriverMatchingSpy::class;
+}
+
+/** Driver cash as the driver search filter sees it. */
+final class LedgerDriverCashFilterService extends DriverCashService
+{
+    public bool $stopOffers = true;
+    public array $over      = ['driver-over'];
+
+    public function __construct()
+    {
+    }
+
+    public function settings(string $companyUuid): array
+    {
+        return array_merge(static::DEFAULT_SETTINGS, ['stop_cod_offers' => $this->stopOffers]);
+    }
+
+    public function driversOverLimit(string $companyUuid): array
+    {
+        return $this->over;
+    }
+}
+
+/** The drivers query a filter narrows. */
+final class LedgerDriverQuerySpy
+{
+    public array $whereNotIn = [];
+
+    public function getModel(): object
+    {
+        return new class {
+            public function getTable(): string
+            {
+                return 'drivers';
+            }
+        };
+    }
+
+    public function whereNotIn(string $column, array $values): self
+    {
+        $this->whereNotIn[] = [$column, $values];
+
+        return $this;
+    }
+}
+
+function ledgerDriverCashOrder(int $codAmount): object
+{
+    return new class($codAmount) {
+        public string $company_uuid = 'company-1';
+        public object $payload;
+
+        public function __construct(int $codAmount)
+        {
+            $this->payload = (object) ['cod_amount' => $codAmount, 'cod_payment_method' => 'cash'];
+        }
+
+        public function relationLoaded(string $relation): bool
+        {
+            return true;
+        }
+    };
+}
+
 function ledgerProvider(): array
 {
     $app    = Container::getInstance();
@@ -151,6 +235,7 @@ test('Ledger service provider registers singleton accounting and gateway depende
         ->and($app->bound(InvoiceService::class))->toBeTrue()
         ->and($app->bound(RevenueLifecycleService::class))->toBeTrue()
         ->and($app->bound(TalerRefundVerificationService::class))->toBeTrue()
+        ->and($app->bound(DriverCashService::class))->toBeTrue()
         ->and($app->bound(PaymentGatewayManager::class))->toBeTrue()
         ->and($app->isAlias('ledger.gateway'))->toBeTrue()
         ->and($app->bound(PaymentService::class))->toBeTrue()
@@ -171,10 +256,13 @@ test('Ledger service provider boots package assets events template schema comman
         ['views', dirname(__DIR__, 2) . '/src/Providers/../../resources/views', 'ledger'],
     )
         ->and($events->listeners)->toBe([
-            PaymentSucceeded::class                        => HandleSuccessfulPayment::class,
-            Fleetbase\Ledger\Events\InvoicePaid::class     => Fleetbase\Ledger\Listeners\SettleOrderTransaction::class,
-            PaymentFailed::class                           => HandleFailedPayment::class,
-            RefundProcessed::class                         => HandleProcessedRefund::class,
+            PaymentSucceeded::class                           => HandleSuccessfulPayment::class,
+            Fleetbase\Ledger\Events\InvoicePaid::class        => Fleetbase\Ledger\Listeners\SettleOrderTransaction::class,
+            PaymentFailed::class                              => HandleFailedPayment::class,
+            RefundProcessed::class                            => HandleProcessedRefund::class,
+            'Fleetbase\\FleetOps\\Events\\CashCollected'      => PostDriverCashCollected::class,
+            'Fleetbase\\FleetOps\\Events\\CashHandoverSaved'  => PostCashHandover::class,
+            'Fleetbase\\FleetOps\\Events\\OrderCompleted'     => RefreshDriverCashLimit::class,
         ])
         ->and($provider->commandClasses)->toBe([
             ProvisionLedgerDefaults::class,
@@ -201,4 +289,41 @@ test('Ledger service provider boots package assets events template schema comman
         ->and($contexts['invoice']['variables'])->toHaveCount(30)
         ->and(array_column($contexts['invoice']['variables'], 'path'))
         ->toContain('invoice.number', 'transaction.reference', 'account.balance', 'wallet.formatted_balance');
+});
+
+test('Ledger service provider registers driver cash notifications and keeps cash-on-delivery orders from drivers over the limit', function () {
+    $app = Container::getInstance();
+    $app->instance('events', new LedgerEventDispatcherSpy());
+    Facade::clearResolvedInstance('events');
+    $driverCash = new LedgerDriverCashFilterService();
+    $app->instance(DriverCashService::class, $driverCash);
+    LedgerDriverMatchingSpy::$filters = [];
+
+    (new LedgerServiceProviderWithDriverMatching($app))->boot();
+    $filter = LedgerDriverMatchingSpy::$filters['ledger.driver-cash-limit'];
+
+    $narrowed = new LedgerDriverQuerySpy();
+    $filter($narrowed, ledgerDriverCashOrder(5000));
+    $cardOrder = new LedgerDriverQuerySpy();
+    $filter($cardOrder, ledgerDriverCashOrder(0));
+    $driverCash->over = [];
+    $nobodyOver       = new LedgerDriverQuerySpy();
+    $filter($nobodyOver, ledgerDriverCashOrder(5000));
+    $driverCash->stopOffers = false;
+    $driverCash->over       = ['driver-over'];
+    $offersKept             = new LedgerDriverQuerySpy();
+    $filter($offersKept, ledgerDriverCashOrder(5000));
+
+    expect(array_keys(LedgerDriverMatchingSpy::$filters))->toBe(['ledger.driver-cash-limit'])
+        ->and(NotificationRegistry::findNotificationRegistrationByDefinition(DriverCashLimitReached::class))->toMatchArray([
+            'definition' => DriverCashLimitReached::class,
+            'name'       => 'Driver Over Cash Limit',
+            'package'    => 'ledger',
+        ])
+        ->and($narrowed->whereNotIn)->toBe([['drivers.uuid', ['driver-over']]])
+        ->and($cardOrder->whereNotIn)->toBe([])
+        ->and($nobodyOver->whereNotIn)->toBe([])
+        ->and($offersKept->whereNotIn)->toBe([]);
+
+    $app->forgetInstance(DriverCashService::class);
 });

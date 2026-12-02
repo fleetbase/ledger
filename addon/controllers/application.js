@@ -55,6 +55,20 @@ export default class ApplicationController extends Controller {
                         keywords: ['balances', 'top ups', 'payouts'],
                     },
                     {
+                        label: 'Driver cash',
+                        description: 'Cash on delivery drivers hold, and their hand-ins as journal entries.',
+                        icon: 'money-bill-wave',
+                        route: 'console.ledger.payments.driver-cash',
+                        keywords: ['cash on delivery', 'cod', 'driver float', 'hand-in', 'cash in transit'],
+                    },
+                    {
+                        label: 'Cash desk',
+                        description: 'Take cash from drivers at the depot: your hand-over code, counts and confirmations.',
+                        icon: 'cash-register',
+                        route: 'console.ledger.payments.cash-desk',
+                        keywords: ['cash on delivery', 'cod', 'depot', 'hand-over code', 'count'],
+                    },
+                    {
                         label: 'Gateways',
                         description: 'Configure payment gateway integrations.',
                         icon: 'credit-card',

@@ -9,8 +9,11 @@ use Fleetbase\Traits\HasMetaAttributes;
 use Fleetbase\Traits\HasPublicId;
 use Fleetbase\Traits\HasUuid;
 use Fleetbase\Traits\TracksApiCredential;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 class Journal extends Model
 {
@@ -92,7 +95,19 @@ class Journal extends Model
     protected $hidden = [];
 
     /**
-     * Auto-generate a sequential journal entry number on creation.
+     * How many times an insert is tried again with the next number when another entry took the
+     * number first.
+     */
+    public const NUMBER_ATTEMPTS = 5;
+
+    /**
+     * Whether this entry's number was generated here (and so may be generated again).
+     */
+    protected bool $numberGenerated = false;
+
+    /**
+     * Auto-generate a sequential journal entry number on creation. Numbers count per
+     * organisation: unique on (company_uuid, number).
      */
     protected static function boot()
     {
@@ -100,8 +115,8 @@ class Journal extends Model
 
         static::creating(function (Journal $journal) {
             if (empty($journal->number)) {
-                $count           = static::where('company_uuid', $journal->company_uuid)->count() + 1;
-                $journal->number = 'JE-' . str_pad($count, 5, '0', STR_PAD_LEFT);
+                $journal->number          = static::nextNumber($journal->company_uuid);
+                $journal->numberGenerated = true;
             }
             if (empty($journal->status)) {
                 $journal->status = 'posted';
@@ -110,6 +125,38 @@ class Journal extends Model
                 $journal->type = 'general';
             }
         });
+    }
+
+    /**
+     * The organisation's next journal entry number: one past the highest it has used, deleted
+     * entries included.
+     */
+    public static function nextNumber(?string $companyUuid): string
+    {
+        $highest = (int) static::withTrashed()
+            ->where('company_uuid', $companyUuid)
+            ->where('number', 'like', 'JE-%')
+            ->max(DB::raw('CAST(SUBSTRING(number, 4) AS UNSIGNED)'));
+
+        return 'JE-' . str_pad($highest + 1, 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Insert, and when two entries for the same organisation were numbered at the same moment,
+     * give the later one the next number and try again.
+     */
+    protected function performInsert(Builder $query)
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return parent::performInsert($query);
+            } catch (UniqueConstraintViolationException $e) {
+                if (!$this->numberGenerated || $attempt >= static::NUMBER_ATTEMPTS || !str_contains($e->getMessage(), 'company_uuid_number_unique')) {
+                    throw $e;
+                }
+                $this->number = static::nextNumber($this->company_uuid);
+            }
+        }
     }
 
     /**

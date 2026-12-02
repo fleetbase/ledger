@@ -1,0 +1,144 @@
+<div class="driver-cash px-6 py-5 space-y-4" ...attributes>
+    <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+            <span class="text-[11px] leading-4 font-bold tracking-wider uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.payments"}}</span>
+            <h1 class="text-[22px] leading-7 font-bold text-gray-900 dark:text-white">{{t "driver-cash.title"}}</h1>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.subtitle"}}</p>
+        </div>
+        <Button @size="sm" @text={{t "driver-cash.export"}} @onClick={{this.export}} @disabled={{not this.handins.length}} />
+        <Button @type="primary" @size="sm" @text={{t "driver-cash.open-desk"}} @onClick={{this.openDesk}} />
+    </div>
+
+    {{#if this.available}}
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3.5 flex flex-col gap-1">
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{t "driver-cash.held-now"}}</span>
+                <span class="text-[22px] leading-7 font-extrabold text-gray-900 dark:text-white">{{if this.figures (format-currency this.figures.held.amount this.currency) "—"}}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{if this.figures (t "driver-cash.held-sub" drivers=this.figures.held.drivers orders=this.figures.held.orders)}}</span>
+            </div>
+            <div class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3.5 flex flex-col gap-1">
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{t "driver-cash.waiting-desk"}}</span>
+                <span class="text-[22px] leading-7 font-extrabold text-gray-900 dark:text-white">{{if this.figures (format-currency this.figures.waiting.amount this.currency) "—"}}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{if this.figures (t "driver-cash.waiting-sub" count=this.figures.waiting.count)}}</span>
+            </div>
+            <div class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3.5 flex flex-col gap-1">
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{t (concat "driver-cash.handed-in-" this.period)}}</span>
+                <span class="text-[22px] leading-7 font-extrabold text-gray-900 dark:text-white">{{if this.figures (format-currency this.figures.handed_in.amount this.currency) "—"}}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{this.handedInSub}}</span>
+            </div>
+            <div class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3.5 flex flex-col gap-1">
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{t (concat "driver-cash.differences-" this.period)}}</span>
+                <span class="text-[22px] leading-7 font-extrabold {{if this.differenceIsNegative 'text-red-600 dark:text-red-300' 'text-gray-900 dark:text-white'}}">{{if this.figures this.differenceAmount "—"}}</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400">
+                    {{if this.figures (t "driver-cash.differences-sub" short=this.figures.differences.short over=this.figures.differences.over questioned=this.figures.differences.questioned)}}
+                </span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-4 items-start">
+            <section class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden" aria-label={{t "driver-cash.float"}}>
+                <h4 class="flex items-center gap-2 px-3.5 py-2.5 text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700">
+                    {{t "driver-cash.float"}}
+                    <span class="flex-1"></span>
+                    {{#if this.limitText}}
+                        <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{this.limitText}}</span>
+                    {{else if this.loaded}}
+                        <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                            {{t "driver-cash.no-limit"}} ·
+                            <LinkTo @route="settings.payment" class="text-blue-600 dark:text-blue-300">{{t "driver-cash.set-limit"}}</LinkTo>
+                        </span>
+                    {{/if}}
+                </h4>
+                {{#if this.drivers.length}}
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                                <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.driver"}}</th>
+                                <th scope="col" class="text-right px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.orders"}}</th>
+                                <th scope="col" class="text-right px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.holding"}}</th>
+                                <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.since"}}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            {{#each this.drivers as |driver|}}
+                                <tr>
+                                    <td class="px-3 py-2 font-semibold text-gray-900 dark:text-gray-100">{{driver.name}}</td>
+                                    <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-200">{{driver.orders}}</td>
+                                    <td class="px-3 py-2 text-right whitespace-nowrap">
+                                        {{#if driver.isOver}}
+                                            <span class="font-semibold text-red-600 dark:text-red-300">{{format-currency driver.holding driver.currency}}</span>
+                                            <Badge @status="red" @hideStatusDot={{true}} @disableHumanize={{true}} @text={{t "driver-cash.over-limit"}} />
+                                        {{else}}
+                                            <span class="text-gray-700 dark:text-gray-200">{{format-currency driver.holding driver.currency}}</span>
+                                            {{#if driver.isNear}}
+                                                <Badge @status="yellow" @hideStatusDot={{true}} @disableHumanize={{true}} @text={{t "driver-cash.near-limit"}} />
+                                            {{/if}}
+                                        {{/if}}
+                                        {{#if driver.waiting}}
+                                            <Badge @status="yellow" @hideStatusDot={{true}} @disableHumanize={{true}} @text={{t "driver-cash.waiting"}} />
+                                        {{/if}}
+                                    </td>
+                                    <td class="px-3 py-2 text-gray-700 dark:text-gray-200 whitespace-nowrap">{{driver.sinceText}}</td>
+                                </tr>
+                            {{/each}}
+                        </tbody>
+                    </table>
+                {{else if this.loaded}}
+                    <p class="px-3.5 py-3 text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.nobody-holding"}}</p>
+                {{/if}}
+            </section>
+
+            <section class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden" aria-label={{t "driver-cash.handins"}}>
+                <h4 class="flex items-center gap-2 px-3.5 py-2 text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700">
+                    {{t "driver-cash.handins"}}
+                    <span class="flex-1"></span>
+                    <select class="form-select form-input form-input-sm w-36 h-7 py-0 text-xs" aria-label={{t "driver-cash.when"}} {{on "change" this.setPeriod}}>
+                        {{#each this.periods as |period|}}
+                            <option value={{period}} selected={{eq period this.period}}>{{t (concat "driver-cash.period-" period)}}</option>
+                        {{/each}}
+                    </select>
+                </h4>
+                {{#if this.handins.length}}
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                                <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.when"}}</th>
+                                <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.driver"}}</th>
+                                <th scope="col" class="text-right px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.app-says"}}</th>
+                                <th scope="col" class="text-right px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.counted"}}</th>
+                                <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.status"}}</th>
+                                <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.entry"}}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            {{#each this.handins as |handin|}}
+                                <tr>
+                                    <td class="px-3 py-2 text-gray-700 dark:text-gray-200 whitespace-nowrap">{{handin.whenText}}</td>
+                                    <td class="px-3 py-2 text-gray-900 dark:text-gray-100">{{handin.driver.name}}</td>
+                                    <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-200 whitespace-nowrap">{{format-currency handin.amount_expected handin.currency}}</td>
+                                    <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                                        {{#if (eq handin.amount_counted null)}}—{{else}}{{format-currency handin.amount_counted handin.currency}}{{/if}}
+                                    </td>
+                                    <td class="px-3 py-2"><Badge @status={{handin.statusColour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{handin.statusText}} /></td>
+                                    <td class="px-3 py-2">
+                                        {{#if handin.isHeld}}
+                                            <span class="text-gray-500 dark:text-gray-400">{{t "driver-cash.held"}}</span>
+                                        {{else if handin.journal}}
+                                            <LinkTo @route="accounting.journal.index.details" @model={{handin.journal.id}} class="font-mono text-blue-600 dark:text-blue-300">{{handin.journal.number}}</LinkTo>
+                                        {{else}}
+                                            <span class="text-gray-500 dark:text-gray-400">—</span>
+                                        {{/if}}
+                                    </td>
+                                </tr>
+                            {{/each}}
+                        </tbody>
+                    </table>
+                {{else if this.loaded}}
+                    <p class="px-3.5 py-3 text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.no-handins"}}</p>
+                {{/if}}
+            </section>
+        </div>
+    {{else}}
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.needs-fleet-ops"}}</p>
+    {{/if}}
+</div>

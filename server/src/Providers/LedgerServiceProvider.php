@@ -9,8 +9,13 @@ use Fleetbase\Ledger\Events\RefundProcessed;
 use Fleetbase\Ledger\Listeners\HandleFailedPayment;
 use Fleetbase\Ledger\Listeners\HandleProcessedRefund;
 use Fleetbase\Ledger\Listeners\HandleSuccessfulPayment;
+use Fleetbase\Ledger\Listeners\PostCashHandover;
+use Fleetbase\Ledger\Listeners\PostDriverCashCollected;
+use Fleetbase\Ledger\Listeners\RefreshDriverCashLimit;
 use Fleetbase\Ledger\Listeners\SettleOrderTransaction;
+use Fleetbase\Ledger\Notifications\DriverCashLimitReached;
 use Fleetbase\Ledger\PaymentGatewayManager;
+use Fleetbase\Ledger\Services\DriverCashService;
 use Fleetbase\Ledger\Services\InvoiceService;
 use Fleetbase\Ledger\Services\LedgerService;
 use Fleetbase\Ledger\Services\PaymentService;
@@ -19,6 +24,7 @@ use Fleetbase\Ledger\Services\TalerRefundVerificationService;
 use Fleetbase\Ledger\Services\WalletService;
 use Fleetbase\Providers\CoreServiceProvider;
 use Fleetbase\Services\TemplateRenderService;
+use Fleetbase\Support\NotificationRegistry;
 use Illuminate\Support\Facades\Event;
 
 if (!class_exists(CoreServiceProvider::class)) {
@@ -49,6 +55,11 @@ class LedgerServiceProvider extends CoreServiceProvider
     ];
 
     /**
+     * Fleet-Ops' driver search, which Ledger adds the driver cash limit filter to when it takes filters.
+     */
+    protected const DRIVER_MATCHING_CLASS = 'Fleetbase\\FleetOps\\Support\\DriverMatching';
+
+    /**
      * Register any application services.
      *
      * Within the register method, you should only bind things into the
@@ -71,6 +82,7 @@ class LedgerServiceProvider extends CoreServiceProvider
         $this->app->singleton(InvoiceService::class);
         $this->app->singleton(RevenueLifecycleService::class);
         $this->app->singleton(TalerRefundVerificationService::class);
+        $this->app->singleton(DriverCashService::class);
 
         // Payment gateway system
         // The PaymentGatewayManager is bound as a singleton and also aliased
@@ -108,6 +120,11 @@ class LedgerServiceProvider extends CoreServiceProvider
         // Order configs can send an order's invoice from one of their triggers.
         $this->registerOrderConfigActions();
 
+        // Cash on delivery drivers hold, and their hand-ins at the depot, in the books.
+        if (DriverCashService::available()) {
+            $this->registerDriverCash();
+        }
+
         // Register the ledger-invoice context type with the template builder so
         // the frontend variable picker knows which variables are available when
         // designing invoice templates. The TemplateRenderService also uses this
@@ -131,6 +148,37 @@ class LedgerServiceProvider extends CoreServiceProvider
                     ->everyFifteenMinutes()
                     ->name('ledger-taler-verify-refunds')
                     ->withoutOverlapping();
+            });
+        }
+    }
+
+    /**
+     * Driver cash, when Fleet-Ops is installed: Ledger listens to Fleet-Ops' cash events and
+     * posts them (DriverCashService), tells dispatch when a driver goes over the cash limit,
+     * and keeps cash-on-delivery orders from drivers over it when the organisation asks.
+     * Fleet-Ops fires the events either way; without Ledger nothing listens.
+     */
+    private function registerDriverCash(): void
+    {
+        Event::listen('Fleetbase\\FleetOps\\Events\\CashCollected', PostDriverCashCollected::class);
+        Event::listen('Fleetbase\\FleetOps\\Events\\CashHandoverSaved', PostCashHandover::class);
+        Event::listen('Fleetbase\\FleetOps\\Events\\OrderCompleted', RefreshDriverCashLimit::class);
+
+        if (class_exists(NotificationRegistry::class)) {
+            NotificationRegistry::register([DriverCashLimitReached::class]);
+        }
+
+        $matching = static::DRIVER_MATCHING_CLASS;
+        if (class_exists($matching) && method_exists($matching, 'addFilter')) {
+            $matching::addFilter('ledger.driver-cash-limit', function ($query, $order) {
+                $driverCash = app(DriverCashService::class);
+                if (!$driverCash->settings($order->company_uuid)['stop_cod_offers']) {
+                    return;
+                }
+                $over = $driverCash->driversOverLimit($order->company_uuid);
+                if ($over && DriverCashService::isCashOnDelivery($order)) {
+                    $query->whereNotIn($query->getModel()->getTable() . '.uuid', $over);
+                }
             });
         }
     }

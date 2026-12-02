@@ -1,0 +1,7 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    <div class="modal-body-container">
+        <InputGroup @name={{@options.messageLabel}}>
+            <Textarea @value={{@options.message}} class="form-input w-full" rows="4" {{on "input" @options.setMessage}} />
+        </InputGroup>
+    </div>
+</Modal::Default>

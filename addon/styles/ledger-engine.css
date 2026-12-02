@@ -759,3 +759,8 @@ body[data-theme='dark'] .ledger-report-link:hover {
         width: 100%;
     }
 }
+
+/* Cash desk: a count that differs from what the app says (board s237, state 1). */
+.driver-cash-count-differs .form-input {
+    border-color: #f87171;
+}
