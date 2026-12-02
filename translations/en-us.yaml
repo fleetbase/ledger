@@ -122,6 +122,8 @@ driver-cash:
   handed-in-last_week: Handed in, last week
   handed-in-month: Handed in, this month
   handed-in-sub: '{count, plural, one {# hand-in} other {# hand-ins}}'
+  handed-in-revenue: '{amount} revenue'
+  handed-in-invoiced: '{amount} to invoices'
   differences-today: Differences, today
   differences-week: Differences, this week
   differences-last_week: Differences, last week

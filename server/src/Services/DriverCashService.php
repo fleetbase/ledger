@@ -3,7 +3,9 @@
 namespace Fleetbase\Ledger\Services;
 
 use Fleetbase\Ledger\Models\Account;
+use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Models\Journal;
+use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Models\Company;
 use Fleetbase\Models\Setting;
 use Illuminate\Support\Carbon;
@@ -28,6 +30,19 @@ use Illuminate\Support\Facades\Log;
  *                         short  DEBIT  Cash over and short  CREDIT Cash held by drivers
  *                         over   DEBIT  Cash in transit      CREDIT Cash over and short
  *                       A hand-in questioned after it was posted is reversed.
+ *   ... and once the depot has the cash it is no longer owed to anyone: it is recognised, for
+ *   the amount actually received:
+ *                       an order on a Ledger invoice with a balance settles it, through Ledger's
+ *                       own payment path (`InvoiceService::recordPayment`):
+ *                         DEBIT  Cash on delivery collected  CREDIT Accounts receivable
+ *                       the rest is revenue:
+ *                         DEBIT  Cash on delivery collected  CREDIT Cash on delivery revenue
+ *                       short: what never arrived clears the liability against the difference
+ *                         DEBIT  Cash on delivery collected  CREDIT Cash over and short
+ *                       over:  the extra is revenue too
+ *                         DEBIT  Cash over and short         CREDIT Cash on delivery revenue
+ *                       Posted once per hand-in; questioned afterwards, it is reversed with the
+ *                       hand-in, and an invoice it settled owes that amount again.
  *
  * An order completed with cash on delivery that the driver never recorded in the app has no
  * collection entry; it is posted when its hand-in is (marked `catch_up`), so the driver's
@@ -50,6 +65,14 @@ class DriverCashService
     public const TYPE_HANDIN             = 'cash_handin';
     public const TYPE_HANDIN_DIFFERENCE  = 'cash_handin_difference';
     public const TYPE_HANDIN_REVERSAL    = 'cash_handin_reversal';
+    public const TYPE_REVENUE            = 'cod_revenue';
+    public const TYPE_REVENUE_DIFFERENCE = 'cod_revenue_difference';
+    public const TYPE_REVENUE_REVERSAL   = 'cod_revenue_reversal';
+    /** Ledger's own invoice payment type, as `InvoiceService::recordPayment` posts it. */
+    public const TYPE_INVOICE_PAYMENT    = 'invoice_payment';
+
+    /** Invoices that can't take a payment, as Ledger's own invoice pages have them. */
+    public const UNPAYABLE_INVOICE_STATUSES = ['draft', 'paid', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled', 'canceled'];
 
     /** Hand-overs the depot confirmed one way or the other, so the cash reached it. */
     public const POSTED_STATUSES = ['confirmed', 'short', 'over'];
@@ -67,7 +90,7 @@ class DriverCashService
         'stop_cod_offers'    => false,
     ];
 
-    public function __construct(protected LedgerService $ledgerService)
+    public function __construct(protected LedgerService $ledgerService, protected InvoiceService $invoiceService)
     {
     }
 
@@ -96,6 +119,11 @@ class DriverCashService
     public function overShortAccount(string $companyUuid): Account
     {
         return $this->systemAccount($companyUuid, 'CASH-OVER-SHORT', 'Cash over and short', Account::TYPE_EXPENSE, 'Differences between the cash a driver handed in and what the app says they collected.');
+    }
+
+    public function revenueAccount(string $companyUuid): Account
+    {
+        return $this->systemAccount($companyUuid, 'COD-REVENUE', 'Cash on delivery revenue', Account::TYPE_REVENUE, 'Cash on delivery the depot received from drivers that no invoice was waiting for.');
     }
 
     protected function systemAccount(string $companyUuid, string $code, string $name, string $type, string $description): Account
@@ -180,18 +208,38 @@ class DriverCashService
      */
     public function handoverChanged($handover): void
     {
-        $posted = $this->handinJournals($handover->uuid);
-        $active = $posted->filter(fn (Journal $journal) => !data_get($journal->meta, 'reversed_by'));
+        $isActive = fn (Journal $journal) => !data_get($journal->meta, 'reversed_by');
 
-        if (in_array($handover->status, static::POSTED_STATUSES, true) && $posted->isEmpty()) {
-            DB::transaction(fn () => $this->postHandin($handover));
-        } elseif ($handover->status === 'disputed' && $active->isNotEmpty()) {
-            DB::transaction(function () use ($active, $handover) {
-                foreach ($active as $journal) {
+        if (in_array($handover->status, static::POSTED_STATUSES, true)) {
+            DB::transaction(function () use ($handover, $isActive) {
+                // Two saves of the same hand-over at once post it once.
+                $this->lockHandover($handover);
+                $posted = $this->handinJournals($handover->uuid);
+                if ($posted->isEmpty()) {
+                    $this->postHandin($handover);
+                    $this->recogniseHandin($handover);
+                } elseif ($posted->contains($isActive) && $this->recognitionJournals($handover->uuid)->isEmpty()) {
+                    // Posted before the cash was recognised on hand-in.
+                    $this->recogniseHandin($handover);
+                }
+            });
+        } elseif ($handover->status === 'disputed') {
+            DB::transaction(function () use ($handover, $isActive) {
+                $this->lockHandover($handover);
+                foreach ($this->handinJournals($handover->uuid)->filter($isActive) as $journal) {
                     $this->reverse($journal, static::TYPE_HANDIN_REVERSAL, 'Hand-in questioned - ' . $handover->public_id);
+                }
+                foreach ($this->recognitionJournals($handover->uuid)->filter($isActive) as $journal) {
+                    $this->reverseRecognition($journal, $handover);
                 }
             });
         }
+    }
+
+    protected function lockHandover($handover): void
+    {
+        $handoverClass = static::HANDOVER_CLASS;
+        $handoverClass::where('uuid', $handover->uuid)->lockForUpdate()->first(['uuid']);
     }
 
     protected function postHandin($handover): void
@@ -232,6 +280,113 @@ class DriverCashService
             $this->ledgerService->createJournalEntry($this->overShortAccount($company), $float, $expected - $counted, "Cash short from {$name} - {$handover->public_id}", $options(static::TYPE_HANDIN_DIFFERENCE));
         } elseif ($counted > $expected) {
             $this->ledgerService->createJournalEntry($transit, $this->overShortAccount($company), $counted - $expected, "Cash over from {$name} - {$handover->public_id}", $options(static::TYPE_HANDIN_DIFFERENCE));
+        }
+    }
+
+    /**
+     * The cash the depot received is no longer owed: settle the invoices waiting for these
+     * orders' cash, and recognise the rest as revenue, for the amount actually received.
+     */
+    protected function recogniseHandin($handover): void
+    {
+        $company   = $handover->company_uuid;
+        $currency  = $handover->currency ?: $this->companyCurrency($company);
+        $expected  = (int) $handover->amount_expected;
+        $received  = $handover->amount_counted !== null ? (int) $handover->amount_counted : $expected;
+        $at        = $handover->confirmed_at ?? now();
+        $collected = $this->collectedAccount($company);
+        $meta      = array_filter([
+            'handover_uuid' => $handover->uuid,
+            'handover_id'   => $handover->public_id,
+            'driver_uuid'   => $handover->driver_uuid,
+        ]);
+        $options = fn (string $type) => ['company_uuid' => $company, 'currency' => $currency, 'journal_type' => $type, 'reference' => $handover->public_id, 'entry_date' => $at, 'meta' => array_merge($meta, ['subject_uuid' => $handover->uuid, 'subject_type' => static::HANDOVER_CLASS])];
+
+        // What the depot has of the cash the orders asked for.
+        $room    = max(0, min($expected, $received));
+        $settled = 0;
+        foreach ((array) $handover->orders as $row) {
+            $orderUuid = $row['uuid'] ?? null;
+            $amount    = min((int) ($row['amount'] ?? 0), $room - $settled);
+            if (!$orderUuid || $amount <= 0) {
+                continue;
+            }
+            $invoice = $this->openInvoiceFor($company, $orderUuid, $row['currency'] ?? $currency);
+            if (!$invoice) {
+                continue;
+            }
+            $pay = min($amount, (int) $invoice->balance);
+            if ($pay <= 0) {
+                continue;
+            }
+            $this->invoiceService->recordPayment($invoice, $pay, [
+                'debit_account'  => $collected,
+                'payment_method' => 'cash',
+                'reference'      => $handover->public_id,
+                'entry_date'     => $at,
+                'meta'           => array_merge($meta, [
+                    'order_uuid'            => $orderUuid,
+                    'order_id'              => $row['id'] ?? null,
+                    'invoice_uuid'          => $invoice->uuid,
+                    'invoice_number'        => $invoice->number,
+                    'invoice_status_before' => $invoice->getOriginal('status'),
+                    'cash_on_delivery'      => true,
+                ]),
+            ]);
+            $settled += $pay;
+        }
+
+        $name    = optional($handover->relationLoaded('driver') ? $handover->driver : $handover->driver()->first())->name ?? 'a driver';
+        $revenue = $this->revenueAccount($company);
+        $owed    = $room - $settled;
+        if ($owed > 0) {
+            $this->ledgerService->createJournalEntry($collected, $revenue, $owed, "Cash on delivery revenue from {$name} - {$handover->public_id}", $options(static::TYPE_REVENUE));
+        }
+        if ($received < $expected) {
+            $this->ledgerService->createJournalEntry($collected, $this->overShortAccount($company), $expected - $received, "Cash on delivery not received from {$name} - {$handover->public_id}", $options(static::TYPE_REVENUE_DIFFERENCE));
+        } elseif ($received > $expected) {
+            $this->ledgerService->createJournalEntry($this->overShortAccount($company), $revenue, $received - $expected, "Cash on delivery received over from {$name} - {$handover->public_id}", $options(static::TYPE_REVENUE_DIFFERENCE));
+        }
+    }
+
+    /** The order's latest Ledger invoice still waiting for money, in the cash's currency. */
+    protected function openInvoiceFor(string $companyUuid, string $orderUuid, ?string $currency): ?Invoice
+    {
+        return Invoice::where('company_uuid', $companyUuid)
+            ->where('order_uuid', $orderUuid)
+            ->whereNotIn('status', static::UNPAYABLE_INVOICE_STATUSES)
+            ->where('balance', '>', 0)
+            ->when($currency, fn ($q) => $q->where(fn ($q) => $q->whereNull('currency')->orWhere('currency', $currency)))
+            ->latest()
+            ->first();
+    }
+
+    /** Every entry that recognised a hand-over's cash (revenue, invoice payments), reversals left out. */
+    public function recognitionJournals(string $handoverUuid): Collection
+    {
+        return Journal::whereIn('type', [static::TYPE_REVENUE, static::TYPE_REVENUE_DIFFERENCE, static::TYPE_INVOICE_PAYMENT])->where('meta->handover_uuid', $handoverUuid)->orderBy('created_at')->get();
+    }
+
+    /** Take back a recognition; an invoice it paid owes that amount again. */
+    protected function reverseRecognition(Journal $journal, $handover): void
+    {
+        $this->reverse($journal, static::TYPE_REVENUE_REVERSAL, 'Hand-in questioned - ' . $handover->public_id);
+        if ($journal->type !== static::TYPE_INVOICE_PAYMENT) {
+            return;
+        }
+
+        if ($journal->transaction_uuid) {
+            Transaction::where('uuid', $journal->transaction_uuid)->update(['status' => Transaction::STATUS_REVERSED]);
+        }
+        $invoice = Invoice::where('uuid', data_get($journal->meta, 'invoice_uuid'))->first();
+        if ($invoice) {
+            $invoice->amount_paid = max(0, (int) $invoice->amount_paid - (int) $journal->amount);
+            $invoice->balance     = (int) $invoice->total_amount - (int) $invoice->amount_paid;
+            if ($invoice->balance > 0) {
+                $invoice->paid_at = null;
+                $invoice->status  = $invoice->amount_paid > 0 ? 'partial' : (data_get($journal->meta, 'invoice_status_before') ?: 'sent');
+            }
+            $invoice->save();
         }
     }
 
@@ -542,6 +697,15 @@ class DriverCashService
 
         $differences = $settled->whereIn('status', ['short', 'over']);
 
+        // What the period's hand-ins recognised: revenue, and invoices they settled.
+        $revenueAccountUuid = Account::where('company_uuid', $companyUuid)->where('code', 'COD-REVENUE')->value('uuid');
+        $recognised         = Journal::where('company_uuid', $companyUuid)
+            ->whereIn('type', [static::TYPE_REVENUE, static::TYPE_REVENUE_DIFFERENCE, static::TYPE_INVOICE_PAYMENT])
+            ->whereIn('meta->handover_uuid', $settled->pluck('uuid')->all() ?: ['-'])
+            ->where('currency', $currency)
+            ->get()
+            ->filter(fn (Journal $journal) => !data_get($journal->meta, 'reversed_by'));
+
         return [
             'available' => true,
             'period'    => ['name' => $period, 'from' => $from->toISOString(), 'to' => $to->toISOString()],
@@ -550,7 +714,12 @@ class DriverCashService
             'figures'   => [
                 'held'        => ['amount' => (int) $floats->where('currency', $currency)->sum('holding'), 'drivers' => $floats->count(), 'orders' => (int) $floats->sum('orders') + $waiting->sum(fn ($h) => count((array) $h->orders))],
                 'waiting'     => ['amount' => (int) $waiting->where('currency', $currency)->sum('amount_expected'), 'count' => $waiting->count()],
-                'handed_in'   => ['amount' => (int) $settled->where('currency', $currency)->sum(fn ($h) => (int) ($h->amount_counted ?? $h->amount_expected)), 'count' => $settled->count()],
+                'handed_in'   => [
+                    'amount'   => (int) $settled->where('currency', $currency)->sum(fn ($h) => (int) ($h->amount_counted ?? $h->amount_expected)),
+                    'count'    => $settled->count(),
+                    'revenue'  => (int) $recognised->where('credit_account_uuid', $revenueAccountUuid ?? '-')->sum('amount'),
+                    'invoiced' => (int) $recognised->where('type', static::TYPE_INVOICE_PAYMENT)->sum('amount'),
+                ],
                 'differences' => [
                     'amount'     => (int) $differences->where('currency', $currency)->sum('difference'),
                     'short'      => $differences->where('status', 'short')->count(),

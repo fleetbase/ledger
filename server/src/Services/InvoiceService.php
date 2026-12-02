@@ -358,12 +358,16 @@ class InvoiceService
      * Creates the double-entry journal entry (Debit Cash, Credit Accounts Receivable)
      * and updates the invoice's paid amount, balance, and status accordingly.
      *
+     * The money is debited to the default Cash account unless `$options['debit_account']` names
+     * the account it was received into (cash on delivery a driver collected, for example).
+     *
      * @param int $amount Amount in smallest currency unit (e.g. cents).
      */
     public function recordPayment(Invoice $invoice, int $amount, array $options = []): Invoice
     {
         return DB::transaction(function () use ($invoice, $amount, $options) {
-            $cashAccount = $this->getCashAccount($invoice->company_uuid);
+            $cashAccount = data_get($options, 'debit_account') instanceof Account ? $options['debit_account'] : $this->getCashAccount($invoice->company_uuid);
+            unset($options['debit_account']);
             $arAccount   = $this->getAccountsReceivableAccount($invoice->company_uuid);
 
             // Create the authoritative Transaction record first so it appears in the Transactions list.
