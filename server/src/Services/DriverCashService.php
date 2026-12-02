@@ -309,10 +309,7 @@ class DriverCashService
                 continue;
             }
             $invoice = $this->openInvoiceFor($company, $orderUuid, $row['currency'] ?? $currency);
-            if (!$invoice) {
-                continue;
-            }
-            $pay = min($amount, (int) $invoice->balance);
+            $pay     = $invoice ? min($amount, (int) $invoice->balance) : 0;
             if ($pay <= 0) {
                 continue;
             }

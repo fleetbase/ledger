@@ -55,6 +55,11 @@ class LedgerServiceProvider extends CoreServiceProvider
     ];
 
     /**
+     * Fleet-Ops' driver search, which Ledger adds the driver cash limit filter to when it takes filters.
+     */
+    protected const DRIVER_MATCHING_CLASS = 'Fleetbase\\FleetOps\\Support\\DriverMatching';
+
+    /**
      * Register any application services.
      *
      * Within the register method, you should only bind things into the
@@ -116,7 +121,9 @@ class LedgerServiceProvider extends CoreServiceProvider
         $this->registerOrderConfigActions();
 
         // Cash on delivery drivers hold, and their hand-ins at the depot, in the books.
-        $this->registerDriverCash();
+        if (DriverCashService::available()) {
+            $this->registerDriverCash();
+        }
 
         // Register the ledger-invoice context type with the template builder so
         // the frontend variable picker knows which variables are available when
@@ -153,10 +160,6 @@ class LedgerServiceProvider extends CoreServiceProvider
      */
     private function registerDriverCash(): void
     {
-        if (!DriverCashService::available()) {
-            return;
-        }
-
         Event::listen('Fleetbase\\FleetOps\\Events\\CashCollected', PostDriverCashCollected::class);
         Event::listen('Fleetbase\\FleetOps\\Events\\CashHandoverSaved', PostCashHandover::class);
         Event::listen('Fleetbase\\FleetOps\\Events\\OrderCompleted', RefreshDriverCashLimit::class);
@@ -165,7 +168,7 @@ class LedgerServiceProvider extends CoreServiceProvider
             NotificationRegistry::register([DriverCashLimitReached::class]);
         }
 
-        $matching = 'Fleetbase\\FleetOps\\Support\\DriverMatching';
+        $matching = static::DRIVER_MATCHING_CLASS;
         if (class_exists($matching) && method_exists($matching, 'addFilter')) {
             $matching::addFilter('ledger.driver-cash-limit', function ($query, $order) {
                 $driverCash = app(DriverCashService::class);

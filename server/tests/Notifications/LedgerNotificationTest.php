@@ -2,9 +2,11 @@
 
 use Fleetbase\Ledger\Models\GatewayTransaction;
 use Fleetbase\Ledger\Models\Invoice;
+use Fleetbase\Ledger\Notifications\DriverCashLimitReached;
 use Fleetbase\Ledger\Notifications\InvoiceSent;
 use Fleetbase\Ledger\Notifications\RefundUriAvailable;
 use Fleetbase\Models\Company;
+use Fleetbase\Support\Utils;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Collection;
@@ -223,4 +225,54 @@ test('ledger notifications resolve and cache the invoice company when not preloa
         ->and($invoiceNotification->lookupCompany()?->uuid)->toBe('company-1')
         ->and($refundNotification->lookupCompany()?->name)->toBe('Database Merchant')
         ->and($refundNotification->lookupCompany()?->uuid)->toBe('company-1');
+});
+
+/** Money formatting reads the ISO currency list from where Laravel's money config points. */
+function useMoneyCurrencies(): void
+{
+    config()->set('money.isoCurrenciesPath', dirname((new ReflectionClass(Money\Currencies\ISOCurrencies::class))->getFileName(), 3) . '/resources/currency.php');
+}
+
+test('driver cash limit reached tells dispatch by mail and in the console who is over and what happens next', function () {
+    useMoneyCurrencies();
+    $driver       = (object) ['uuid' => 'driver-uuid', 'public_id' => 'driver_public', 'name' => 'Bat Erdene'];
+    $context      = ['holding' => 650000, 'limit' => 500000, 'currency' => 'MNT', 'stop_cod_offers' => true];
+    $notification = new DriverCashLimitReached($driver, $context);
+
+    $mail  = $notification->toMail((object) []);
+    $array = $notification->toArray((object) []);
+
+    expect($notification->via((object) []))->toBe(['mail', 'database'])
+        ->and(DriverCashLimitReached::$package)->toBe('ledger')
+        ->and($mail->subject)->toBe('Bat Erdene is over the cash limit')
+        ->and($mail->introLines)->toBe([
+            'Bat Erdene holds ' . Utils::moneyFormat(650000, 'MNT') . ', over the ' . Utils::moneyFormat(500000, 'MNT') . ' limit.',
+            'New cash-on-delivery orders are not offered to them until they hand in.',
+        ])
+        ->and($array)->toBe([
+            'event'       => 'driver.cash_limit_reached',
+            'driver_id'   => 'driver_public',
+            'driver_uuid' => 'driver-uuid',
+            'context'     => $context,
+            'message'     => $mail->introLines[0] . ' ' . $mail->introLines[1],
+        ]);
+});
+
+test('driver cash limit reached names an unnamed driver by id, or as a driver, in dollars by default', function () {
+    useMoneyCurrencies();
+    $byId    = new DriverCashLimitReached((object) ['public_id' => 'driver_public'], ['holding' => 1500, 'limit' => 1000]);
+    $unknown = new DriverCashLimitReached((object) []);
+
+    expect($byId->toMail((object) [])->subject)->toBe('A driver is over the cash limit')
+        ->and($byId->toMail((object) [])->introLines)->toBe([
+            'driver_public holds ' . Utils::moneyFormat(1500, 'USD') . ', over the ' . Utils::moneyFormat(1000, 'USD') . ' limit.',
+            'Ask them to hand in at the depot.',
+        ])
+        ->and($unknown->toArray((object) []))->toMatchArray([
+            'driver_id'   => null,
+            'driver_uuid' => null,
+            'context'     => [],
+            'message'     => 'A driver holds ' . Utils::moneyFormat(0, 'USD') . ', over the ' . Utils::moneyFormat(0, 'USD') . ' limit. Ask them to hand in at the depot.',
+        ])
+        ->and(Utils::moneyFormat(1500, 'USD'))->toBe('$15.00');
 });
