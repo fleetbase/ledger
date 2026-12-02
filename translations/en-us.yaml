@@ -105,3 +105,119 @@ invoice:
     send: Send Invoice
     void: Void Invoice
     edit: Edit Invoice
+
+driver-cash:
+  payments: Payments
+  title: Driver cash
+  subtitle: Cash on delivery drivers hold, and what was handed in at the depot. Each hand-in posts to the Cash in transit account.
+  export: Export
+  open-desk: Open the cash desk
+  needs-fleet-ops: Driver cash comes from Fleet-Ops. Install Fleet-Ops to see the cash drivers hold.
+  held-now: Held by drivers now
+  held-sub: '{drivers, plural, one {# driver} other {# drivers}} · {orders, plural, one {# order} other {# orders}}'
+  waiting-desk: Waiting at the desk
+  waiting-sub: '{count, plural, =0 {Nothing to confirm} one {# hand-in to confirm} other {# hand-ins to confirm}}'
+  handed-in-today: Handed in, today
+  handed-in-week: Handed in, this week
+  handed-in-last_week: Handed in, last week
+  handed-in-month: Handed in, this month
+  handed-in-sub: '{count, plural, one {# hand-in} other {# hand-ins}}'
+  differences-today: Differences, today
+  differences-week: Differences, this week
+  differences-last_week: Differences, last week
+  differences-month: Differences, this month
+  differences-sub: '{short} short · {over} over · {questioned} questioned'
+  float: Driver float
+  limit-per-driver: Limit {amount} per driver
+  no-limit: No cash limit
+  set-limit: Set one
+  driver: Driver
+  orders: Orders
+  holding: Holding
+  since: Since
+  over-limit: Over limit
+  near-limit: Near limit
+  waiting: Waiting
+  nobody-holding: No driver is holding cash.
+  handins: Hand-ins
+  period-today: Today
+  period-week: This week
+  period-last_week: Last week
+  period-month: This month
+  when: When
+  app-says: App says
+  counted: Counted
+  status: Status
+  entry: Entry
+  held: held
+  no-handins: No cash was handed in in this period.
+  today-at: Today {time}
+  yesterday: Yesterday
+  yesterday-at: Yesterday {time}
+  status-waiting: Waiting
+  status-confirmed: Confirmed
+  status-short: Short
+  status-over: Over
+  status-disputed: Questioned
+  status-short-amount: Short {amount}
+  status-over-amount: Over {amount}
+  csv-name: driver-cash-hand-ins
+  desk-title: Cash desk
+  signed-in-as: Signed in as {name}
+  your-code: Your hand-over code
+  code-help: A driver handing cash to you types this code on their phone. It changes once it is used.
+  code-until: Good until {time}
+  new-code: New code
+  waiting-for-you: Waiting for you
+  nothing-waiting: No hand-overs are waiting to be confirmed.
+  orders-count: '{count, plural, one {# order} other {# orders}}'
+  method-code: by code
+  method-signature: signature
+  method-console: in the console
+  taken-method-code: code
+  taken-method-signature: signature
+  taken-method-console: in the console
+  waiting-for: waiting {duration}
+  minutes: '{count} min'
+  hours: '{hours} h {minutes} min'
+  confirm: Confirm
+  question: Question it
+  confirmed: Hand-over from {name} confirmed.
+  questioned: Hand-over from {name} questioned.
+  short-by: '{amount} short'
+  over-by: '{amount} over'
+  short-help: Confirming records it as Short. The difference is kept on the hand-in and the driver is told; nothing is taken from their pay here.
+  over-help: Confirming records it as Over. The difference is kept on the hand-in and the driver is told.
+  your-note: Your note
+  confirm-as-short: Confirm as short
+  confirm-as-over: Confirm as over
+  count-again: Count again
+  holding-title: Drivers holding cash
+  over-amount: Over {amount}
+  orders-oldest: '{orders} · oldest since {date}'
+  you-counted: You counted {amount}
+  record-count: Record count
+  count-recorded: Count recorded for {name}.
+  count-help: Enter what you counted before the driver confirms. If it differs from what the app says, the driver sees the difference and sends it with a note or counts again with you.
+  recent: Recent hand-ins
+  all-in-driver-cash: All in Driver cash
+  nothing-recent: No cash has been handed in yet.
+  taken-by: Taken by
+  over-banner: '{name} holds {amount}, over the {limit} limit.'
+  over-banner-stop: New cash-on-delivery orders are not offered to them until they hand in.
+  over-banner-tell: Dispatch has been told.
+  over-banner-none: Ask them to hand in at the depot.
+  message: Message {name}
+  message-title: Message {name}
+  message-send: Send
+  message-heading: Cash to hand in
+  message-body: You hold {amount}, over the {limit} limit. Please hand in your cash at the depot.
+  message-label: Message
+  message-sent: Message sent to {name}.
+  settings-title: Driver cash
+  settings-limit: Most cash a driver may hold
+  settings-limit-help: Zero is no limit. Drivers near it (90%) and over it are marked on Driver cash and the Cash desk.
+  settings-when-over: When a driver goes over
+  settings-tell-dispatch: Tell dispatch
+  settings-stop-cod: Stop COD offers
+  settings-when-over-help: Tell dispatch sends the Driver Over Cash Limit notification to whoever it is set up for. Stop COD offers keeps new cash-on-delivery orders from the driver until they hand in.

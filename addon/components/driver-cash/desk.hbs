@@ -1,0 +1,194 @@
+<div class="driver-cash-desk px-6 py-5 space-y-4" ...attributes>
+    <div class="flex items-end gap-3">
+        <div class="flex flex-col gap-0.5 flex-1 min-w-0">
+            <span class="text-[11px] leading-4 font-bold tracking-wider uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.payments"}}</span>
+            <h1 class="text-[22px] leading-7 font-bold text-gray-900 dark:text-white">{{t "driver-cash.desk-title"}}</h1>
+        </div>
+        {{#if this.me}}
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{t "driver-cash.signed-in-as" name=this.me.name}}</span>
+        {{/if}}
+    </div>
+
+    {{#each this.overLimit as |row|}}
+        <div class="px-3.5 py-3 rounded-md bg-red-50 border border-red-200 dark:bg-red-950 dark:border-red-900 flex flex-wrap items-center gap-3">
+            <span class="flex-1 min-w-64 text-sm text-red-800 dark:text-red-200">
+                <span class="font-bold">{{t "driver-cash.over-banner" name=row.driver.name amount=(format-currency row.total row.currency) limit=this.limitAmount}}</span><br />
+                {{this.overBannerLine}}
+            </span>
+            <Button @size="sm" @text={{t "driver-cash.message" name=row.first}} @onClick={{fn this.message row}} />
+        </div>
+    {{/each}}
+
+    <section class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden" aria-label={{t "driver-cash.your-code"}}>
+        <h4 class="px-3.5 py-2.5 text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700">{{t "driver-cash.your-code"}}</h4>
+        <div class="flex flex-wrap items-center gap-5 p-3.5">
+            <div class="flex gap-2" aria-label={{this.codeLabel}}>
+                {{#each this.codeDigits as |digit|}}
+                    <span class="w-10 h-12 flex items-center justify-center rounded-lg border border-blue-500 bg-gray-50 dark:bg-gray-900 text-[26px] font-mono font-semibold text-gray-900 dark:text-white">{{digit}}</span>
+                {{/each}}
+            </div>
+            <span class="flex-1 min-w-64 text-sm text-gray-700 dark:text-gray-300">
+                {{t "driver-cash.code-help"}}
+                {{#if this.code.expires_at}}
+                    <br /><span class="text-xs text-gray-500 dark:text-gray-400">{{t "driver-cash.code-until" time=(format-date-fns this.code.expires_at "HH:mm")}}</span>
+                {{/if}}
+            </span>
+            <Button @size="sm" @text={{t "driver-cash.new-code"}} @onClick={{perform this.rotateCode}} @isLoading={{this.rotateCode.isRunning}} />
+        </div>
+    </section>
+
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <section class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden" aria-label={{t "driver-cash.waiting-for-you"}}>
+            <h4 class="flex items-center gap-2 px-3.5 py-2.5 text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700">
+                {{t "driver-cash.waiting-for-you"}}
+                {{#if this.waiting.length}}
+                    <Badge @status="yellow" @hideStatusDot={{true}} @disableHumanize={{true}} @text={{this.waiting.length}} />
+                {{/if}}
+            </h4>
+            {{#if this.waitingRows.length}}
+                <div class="divide-y divide-gray-200 dark:divide-gray-700">
+                    {{#each this.waitingRows as |row|}}
+                        <div>
+                            <div class="flex flex-wrap items-center gap-3.5 px-3.5 py-3">
+                                <span class="flex flex-col gap-0.5 flex-1 min-w-48">
+                                    <span class="font-semibold text-gray-900 dark:text-gray-100">{{row.handover.driver.name}}</span>
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">{{row.subline}}</span>
+                                    {{#if row.handover.note}}
+                                        <span class="text-xs text-amber-700 dark:text-amber-200">"{{row.handover.note}}"</span>
+                                    {{/if}}
+                                </span>
+                                <span class="text-right">
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">{{t "driver-cash.app-says"}}</span><br />
+                                    <span class="font-bold text-gray-900 dark:text-gray-100">{{format-currency row.handover.amount_expected row.handover.currency}}</span>
+                                </span>
+                                <MoneyInput
+                                    @wrapperClass="w-36 {{if row.difference 'driver-cash-count-differs'}}"
+                                    @currency={{row.handover.currency}}
+                                    @value={{get this.counts row.handover.id}}
+                                    @onChange={{fn this.setCount row.handover.id}}
+                                    aria-label={{concat (t "driver-cash.counted") " · " row.handover.driver.name}}
+                                />
+                                {{#unless row.difference}}
+                                    <Button @type="primary" @size="sm" @text={{t "driver-cash.confirm"}} @onClick={{perform this.confirm row.handover}} @isLoading={{this.confirm.isRunning}} />
+                                    <Button @size="sm" @text={{t "driver-cash.question"}} @onClick={{perform this.dispute row.handover}} @disabled={{this.dispute.isRunning}} />
+                                {{/unless}}
+                            </div>
+                            {{#if row.difference}}
+                                <div class="mx-3.5 mb-3.5 px-3 py-2.5 rounded-md bg-red-50 border border-red-200 dark:bg-red-950 dark:border-red-900 flex flex-col gap-2">
+                                    <span class="text-sm font-bold text-red-800 dark:text-red-200">{{row.differenceText}}</span>
+                                    <span class="text-xs text-red-800 dark:text-red-200">{{if row.isShort (t "driver-cash.short-help") (t "driver-cash.over-help")}}</span>
+                                    <label for="depot-note-{{row.handover.id}}" class="text-xs font-semibold text-gray-900 dark:text-gray-100">{{t "driver-cash.your-note"}}</label>
+                                    <input
+                                        id="depot-note-{{row.handover.id}}"
+                                        type="text"
+                                        class="form-input w-full"
+                                        value={{get this.notes row.handover.id}}
+                                        {{on "input" (fn this.setNote row.handover.id)}}
+                                    />
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <Button
+                                            @type="primary"
+                                            @size="sm"
+                                            @text={{if row.isShort (t "driver-cash.confirm-as-short") (t "driver-cash.confirm-as-over")}}
+                                            @onClick={{perform this.confirm row.handover}}
+                                            @isLoading={{this.confirm.isRunning}}
+                                        />
+                                        <Button @size="sm" @text={{t "driver-cash.count-again"}} @onClick={{fn this.countAgain row.handover.id}} />
+                                        <Button @size="sm" @text={{t "driver-cash.question"}} @onClick={{perform this.dispute row.handover}} @disabled={{this.dispute.isRunning}} />
+                                    </div>
+                                </div>
+                            {{/if}}
+                        </div>
+                    {{/each}}
+                </div>
+            {{else if this.loaded}}
+                <p class="px-3.5 py-3 text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.nothing-waiting"}}</p>
+            {{/if}}
+        </section>
+
+        <section class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden" aria-label={{t "driver-cash.holding-title"}}>
+            <h4 class="px-3.5 py-2.5 text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700">{{t "driver-cash.holding-title"}}</h4>
+            {{#if this.holdingRows.length}}
+                <div class="divide-y divide-gray-200 dark:divide-gray-700">
+                    {{#each this.holdingRows as |row|}}
+                        <div class="flex flex-wrap items-center gap-3.5 px-3.5 py-3">
+                            <span class="flex flex-col gap-0.5 flex-1 min-w-48">
+                                <span class="font-semibold text-gray-900 dark:text-gray-100">
+                                    {{row.driver.name}}
+                                    {{#if row.isOver}}
+                                        <Badge @status="red" @hideStatusDot={{true}} @disableHumanize={{true}} @text={{t "driver-cash.over-amount" amount=this.limitAmount}} />
+                                    {{else if row.isNear}}
+                                        <Badge @status="yellow" @hideStatusDot={{true}} @disableHumanize={{true}} @text={{t "driver-cash.near-limit"}} />
+                                    {{/if}}
+                                </span>
+                                <span class="text-xs text-gray-500 dark:text-gray-400 {{if row.plainIds 'font-mono'}}">{{row.subline}}</span>
+                            </span>
+                            <span class="text-right">
+                                {{#each row.driver.held as |held|}}
+                                    <span class="font-bold {{if row.isOver 'text-red-600 dark:text-red-300' 'text-gray-900 dark:text-gray-100'}}">{{format-currency held.amount held.currency}}</span><br />
+                                {{/each}}
+                                {{#if row.driver.count}}
+                                    <span class="text-xs text-amber-600 dark:text-amber-300">{{t "driver-cash.you-counted" amount=(format-currency row.driver.count.amount row.currency)}}</span>
+                                {{/if}}
+                            </span>
+                            <MoneyInput
+                                @wrapperClass="w-32"
+                                @currency={{row.currency}}
+                                @value={{get this.counts row.driver.id}}
+                                @onChange={{fn this.setCount row.driver.id}}
+                                aria-label={{concat (t "driver-cash.record-count") " · " row.driver.name}}
+                            />
+                            <Button @size="sm" @text={{t "driver-cash.record-count"}} @onClick={{perform this.recordCount row.driver}} @isLoading={{this.recordCount.isRunning}} />
+                        </div>
+                    {{/each}}
+                </div>
+                <p class="px-3.5 py-2.5 text-xs text-gray-500 dark:text-gray-400 border-t border-gray-200 dark:border-gray-700">{{t "driver-cash.count-help"}}</p>
+            {{else if this.loaded}}
+                <p class="px-3.5 py-3 text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.nobody-holding"}}</p>
+            {{/if}}
+        </section>
+    </div>
+
+    <section class="rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden" aria-label={{t "driver-cash.recent"}}>
+        <h4 class="flex items-center gap-2 px-3.5 py-2.5 text-sm font-bold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700">
+            {{t "driver-cash.recent"}}
+            <span class="flex-1"></span>
+            <LinkTo @route="payments.driver-cash" class="text-xs font-medium text-blue-600 dark:text-blue-300">{{t "driver-cash.all-in-driver-cash"}} ›</LinkTo>
+        </h4>
+        {{#if this.recentRows.length}}
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                        <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.driver"}}</th>
+                        <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.taken-by"}}</th>
+                        <th scope="col" class="text-right px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.app-says"}}</th>
+                        <th scope="col" class="text-right px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.counted"}}</th>
+                        <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.status"}}</th>
+                        <th scope="col" class="text-left px-3 py-2 text-[11px] font-bold tracking-wide uppercase text-gray-500 dark:text-gray-400">{{t "driver-cash.when"}}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    {{#each this.recentRows as |row|}}
+                        <tr>
+                            <td class="px-3 py-2 text-gray-900 dark:text-gray-100">{{row.handover.driver.name}}</td>
+                            <td class="px-3 py-2 text-gray-900 dark:text-gray-100">
+                                {{row.handover.received_by.name}}
+                                <span class="text-xs text-gray-500 dark:text-gray-400">· {{t (concat "driver-cash.taken-method-" row.handover.method)}}</span>
+                            </td>
+                            <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-200 whitespace-nowrap">{{format-currency row.handover.amount_expected row.handover.currency}}</td>
+                            <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-200 whitespace-nowrap">
+                                {{#if (eq row.handover.amount_counted null)}}—{{else}}{{format-currency row.handover.amount_counted row.handover.currency}}{{/if}}
+                            </td>
+                            <td class="px-3 py-2">
+                                <Badge @status={{row.statusColour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{t (concat "driver-cash.status-" row.handover.status)}} />
+                            </td>
+                            <td class="px-3 py-2 text-gray-700 dark:text-gray-200 whitespace-nowrap">{{row.when}}</td>
+                        </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        {{else if this.loaded}}
+            <p class="px-3.5 py-3 text-sm text-gray-500 dark:text-gray-400">{{t "driver-cash.nothing-recent"}}</p>
+        {{/if}}
+    </section>
+</div>

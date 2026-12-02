@@ -185,7 +185,16 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                     // Accounting settings
                                     $router->get('accounting-settings', 'SettingController@getAccountingSettings');
                                     $router->post('accounting-settings', 'SettingController@saveAccountingSettings');
+
+                                    // Driver cash: the most a driver may hold, and what happens when they go over
+                                    $router->get('driver-cash-settings', 'DriverCashController@getSettings');
+                                    $router->post('driver-cash-settings', 'DriverCashController@saveSettings');
                                 });
+
+                                // ----------------------------------------------------------------
+                                // Driver cash (cash on delivery drivers hold, hand-ins at the depot)
+                                // ----------------------------------------------------------------
+                                $router->get('driver-cash', 'DriverCashController@summary');
 
                                 // ----------------------------------------------------------------
                                 // Search
