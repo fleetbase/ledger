@@ -2,6 +2,29 @@ import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
+
+const pad = (n) => String(n).padStart(2, '0');
+
+/**
+ * The period a month back from `now` covers, as the list's `created_at` filter
+ * ("2026-11-01,2026-11-30 23:59:59"), the summary's start and end, and a label.
+ */
+export function monthPeriod(offset = 0, now = new Date()) {
+    const first = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+    const start = `${first.getFullYear()}-${pad(first.getMonth() + 1)}-01`;
+    const end = `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(last.getDate())}`;
+
+    return {
+        id: `${start.slice(0, 7)}`,
+        start,
+        end,
+        filter: `${start},${end} 23:59:59`,
+        label: first.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        month: first.toLocaleDateString('en-US', { month: 'short' }),
+    };
+}
 
 export default class BillingInvoicesIndexController extends Controller {
     @service invoiceActions;
@@ -22,6 +45,55 @@ export default class BillingInvoicesIndexController extends Controller {
     @tracked due_date = null;
     @tracked amount = null;
     @tracked table = null;
+
+    /** S4: on the canvas the invoices are a list card beside the open invoice's document. */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
+
+    get canvasViews() {
+        return [
+            { id: 'list', label: this.intl.t('invoice.canvas.list') },
+            { id: 'aging', label: this.intl.t('invoice.canvas.aging') },
+        ];
+    }
+
+    /** The months the Period menu offers: this one and the five before it. */
+    get periods() {
+        return [0, 1, 2, 3, 4, 5].map((offset) => monthPeriod(offset));
+    }
+
+    /** The month the list is filtered to, if `created_at` is one of the offered months. */
+    get period() {
+        return this.periods.find((period) => period.filter === this.created_at) ?? null;
+    }
+
+    get periodLabel() {
+        return this.intl.t('invoice.canvas.period', { period: this.period?.label ?? this.intl.t('invoice.canvas.all-time') });
+    }
+
+    get periodItems() {
+        return [
+            ...this.periods.map((period) => ({ label: period.label, checked: this.period?.id === period.id, action: () => this.setPeriod(period) })),
+            { separator: true },
+            { label: this.intl.t('invoice.canvas.all-time'), checked: !this.created_at, action: () => this.setPeriod(null) },
+        ];
+    }
+
+    @action setPeriod(period) {
+        this.created_at = period?.filter ?? null;
+        this.page = 1;
+    }
+
+    @action switchView(id) {
+        if (id === 'aging') {
+            return this.hostRouter.transitionTo('console.ledger.reports.ar-aging');
+        }
+    }
+
+    @action createInvoice() {
+        return this.invoiceActions.transition.create();
+    }
 
     get actionButtons() {
         return [

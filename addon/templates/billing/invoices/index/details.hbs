@@ -1,16 +1,29 @@
-<Layout::Resource::Panel
-    @registry="ledger:invoice:details"
-    @resource={{@model}}
-    @controller={{this}}
-    @headerComponent={{component "invoice/panel-header" resource=@model}}
-    @actionButtons={{this.actionButtons}}
-    @onPressCancel={{transition-to "billing.invoices.index"}}
-    @onOverlayReady={{fn (mut this.overlay)}}
-    @headerClass="no-bottom-border"
-    @bodyClass="no-scroll"
-    @width="700px"
->
-    <TabNavigation @tabs={{this.tabs}} @contentClass="scrollable" @tablistClass="pl-2">
-        {{outlet}}
-    </TabNavigation>
-</Layout::Resource::Panel>
+{{#if this.isCanvas}}
+    {{! S4: on the canvas the invoice opens as its document beside the list. }}
+    <Invoice::DocumentPane
+        @invoice={{@model}}
+        @onDownload={{this.downloadPdf}}
+        @sendLabel={{this.sendLabel}}
+        @onSend={{this.sendInvoice}}
+        @canRecordPayment={{this.canRecordPayment}}
+        @onRecordPayment={{this.recordPayment}}
+        @moreItems={{this.canvasMoreItems}}
+    />
+{{else}}
+    <Layout::Resource::Panel
+        @registry="ledger:invoice:details"
+        @resource={{@model}}
+        @controller={{this}}
+        @headerComponent={{component "invoice/panel-header" resource=@model}}
+        @actionButtons={{this.actionButtons}}
+        @onPressCancel={{transition-to "billing.invoices.index"}}
+        @onOverlayReady={{fn (mut this.overlay)}}
+        @headerClass="no-bottom-border"
+        @bodyClass="no-scroll"
+        @width="700px"
+    >
+        <TabNavigation @tabs={{this.tabs}} @contentClass="scrollable" @tablistClass="pl-2">
+            {{outlet}}
+        </TabNavigation>
+    </Layout::Resource::Panel>
+{{/if}}

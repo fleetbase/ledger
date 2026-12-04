@@ -92,6 +92,41 @@ menu:
 
 invoice:
   no-transactions: No transactions recorded for this invoice.
+  canvas:
+    view: View
+    list: List
+    aging: Aging
+    period: "Period: {period}"
+    all-time: All time
+    new-invoice: New invoice
+    invoices: Invoices
+    outstanding: Outstanding
+    overdue: "Overdue · {count}"
+    paid: Paid
+    paid-in: "Paid in {month}"
+    invoice: Invoice
+    customer: Customer
+    due: Due
+    amount: Amount
+    status: Status
+    empty: No invoices in this period.
+    pick: Pick an invoice to see it here.
+    document: "Invoice {number}"
+    viewed: "Viewed · {at}"
+    download-pdf: Download PDF
+    send: Send invoice
+    send-reminder: Send reminder
+    more: More invoice actions
+    invoice-title: INVOICE
+    bill-to: Bill to
+    issued-due: Issued · Due
+    order: Order
+    description: Description
+    qty: Qty
+    rate: Rate
+    subtotal: Subtotal
+    tax: Tax
+    total-due: Total due
   actions:
     preview-invoice: "Preview Invoice #{number}"
     preview-invoice-fallback: Preview Invoice

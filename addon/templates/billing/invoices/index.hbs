@@ -1,16 +1,45 @@
-<Layout::Resource::Tabular
-    @registry="ledger:invoice:table"
-    @resource="ledger-invoice"
-    @title={{t "resource.invoices"}}
-    @searchQuery={{this.query}}
-    @onSearch={{perform this.invoiceActions.controllerSearchTask this}}
-    @data={{@model}}
-    @columns={{this.columns}}
-    @page={{this.page}}
-    @onPageChange={{fn (mut this.page)}}
-    @setupTable={{fn (mut this.table)}}
-    @actionButtons={{this.actionButtons}}
-    @bulkActions={{this.bulkActions}}
-    @controller={{this}}
-/>
-{{outlet}}
+{{#if this.isCanvas}}
+    {{! S4: on the canvas the invoices are a list card on the left and the open invoice's
+        document on the right; the pill switches to Aging, picks the month and starts an invoice. }}
+    <Layout::Canvas::CenterSlot>
+        <Layout::ViewSwitch @label={{t "invoice.canvas.view"}} @views={{this.canvasViews}} @selected="list" @onChange={{this.switchView}} data-test-invoices-view-switch>
+            <:actions>
+                <Layout::ChromeMenu
+                    class="ledger-invoices-period"
+                    @label={{this.periodLabel}}
+                    @ariaLabel={{this.periodLabel}}
+                    @items={{this.periodItems}}
+                    @triggerClass="fb-view-switch-option ledger-invoices-period-trigger"
+                    data-test-invoices-period
+                />
+                {{#if (can "ledger create invoice")}}
+                    <button type="button" class="fb-view-switch-primary" {{on "click" this.createInvoice}} data-test-new-invoice>+ {{t "invoice.canvas.new-invoice"}}</button>
+                {{/if}}
+            </:actions>
+        </Layout::ViewSwitch>
+    </Layout::Canvas::CenterSlot>
+
+    <div class="ledger-invoices-canvas" data-test-invoices-canvas>
+        <Invoice::CanvasList @invoices={{@model}} @period={{this.period}} @onPageChange={{fn (mut this.page)}} />
+        <div class="ledger-invoices-canvas-pane">
+            {{outlet}}
+        </div>
+    </div>
+{{else}}
+    <Layout::Resource::Tabular
+        @registry="ledger:invoice:table"
+        @resource="ledger-invoice"
+        @title={{t "resource.invoices"}}
+        @searchQuery={{this.query}}
+        @onSearch={{perform this.invoiceActions.controllerSearchTask this}}
+        @data={{@model}}
+        @columns={{this.columns}}
+        @page={{this.page}}
+        @onPageChange={{fn (mut this.page)}}
+        @setupTable={{fn (mut this.table)}}
+        @actionButtons={{this.actionButtons}}
+        @bulkActions={{this.bulkActions}}
+        @controller={{this}}
+    />
+    {{outlet}}
+{{/if}}

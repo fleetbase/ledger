@@ -19,6 +19,7 @@ use Fleetbase\Support\Utils;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
@@ -30,6 +31,11 @@ class InvoiceController extends LedgerResourceController
      * @var string
      */
     public $resource = 'invoice';
+
+    /**
+     * Statuses of an invoice that is out and not yet settled.
+     */
+    private const OPEN_STATUSES = ['sent', 'viewed', 'partial', 'overdue'];
 
     // -------------------------------------------------------------------------
     // Lifecycle hooks — called automatically by HasApiControllerBehavior
@@ -112,6 +118,35 @@ class InvoiceController extends LedgerResourceController
         ]);
 
         return new InvoiceResource($invoice->load(['customer', 'items', 'template']));
+    }
+
+    /**
+     * The invoices page's summary tiles (S4): what is outstanding, what of it is
+     * overdue, and what was paid in the period (`start`/`end`, this month by default).
+     * Amounts are integer cents in the currency of the company's latest invoice.
+     *
+     * GET /invoices/summary
+     */
+    public function summary(Request $request): JsonResponse
+    {
+        $start    = $request->filled('start') ? Carbon::parse($request->input('start'))->startOfDay() : Carbon::now()->startOfMonth();
+        $end      = $request->filled('end') ? Carbon::parse($request->input('end'))->endOfDay() : Carbon::now()->endOfMonth();
+        $invoices = Invoice::where('company_uuid', session('company'));
+        $open     = (clone $invoices)->whereIn('status', self::OPEN_STATUSES);
+        $overdue  = (clone $open)->where(function ($query) {
+            $query->where('status', 'overdue')->orWhere(function ($query) {
+                $query->whereNotNull('due_date')->where('due_date', '<', Carbon::now()->toDateString());
+            });
+        });
+
+        return response()->json([
+            'currency'      => (clone $invoices)->latest()->value('currency'),
+            'outstanding'   => (int) (clone $open)->sum('balance'),
+            'overdue'       => (int) (clone $overdue)->sum('balance'),
+            'overdue_count' => (clone $overdue)->count(),
+            'paid'          => (int) (clone $invoices)->whereNotNull('paid_at')->whereBetween('paid_at', [$start, $end])->sum('amount_paid'),
+            'period'        => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
+        ]);
     }
 
     /**

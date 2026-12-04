@@ -101,6 +101,7 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                 $router->fleetbaseRoutes(
                                     'invoices',
                                     function ($router, $controller) {
+                                        $router->get('summary', $controller('summary'));
                                         $router->post('create-from-order', $controller('createFromOrder'));
                                         $router->post('{id}/record-payment', $controller('recordPayment'));
                                         $router->get('{id}/refund-options', $controller('refundOptions'));

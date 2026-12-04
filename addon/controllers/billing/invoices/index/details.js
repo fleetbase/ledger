@@ -2,6 +2,9 @@ import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
+
+const OPEN_STATUSES = ['sent', 'viewed', 'overdue', 'partial'];
 
 export default class BillingInvoicesIndexDetailsController extends Controller {
     @service notifications;
@@ -26,6 +29,62 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
             { label: 'Details', route: 'billing.invoices.index.details.index' },
             { label: 'Transactions', route: 'billing.invoices.index.details.transactions' },
         ];
+    }
+
+    /** S4: on the canvas the invoice is a document with a toolbar instead of a panel. */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
+
+    /** A draft is sent; an open invoice gets a reminder (sending it again); others neither. */
+    get sendLabel() {
+        const status = this.model?.status;
+
+        if (status === 'draft') {
+            return this.intl.t('invoice.canvas.send');
+        }
+
+        return OPEN_STATUSES.includes(status) ? this.intl.t('invoice.canvas.send-reminder') : null;
+    }
+
+    get canRecordPayment() {
+        return OPEN_STATUSES.includes(this.model?.status);
+    }
+
+    /** The panel's other actions for the toolbar's More menu: Edit, then the dropdown's items. */
+    get canvasMoreItems() {
+        const buttons = this.actionButtons;
+        const items = [];
+        const edit = buttons.find((button) => button.id === 'edit');
+        const more = buttons.find((button) => button.id === 'more');
+
+        if (edit) {
+            items.push({ label: edit.label, action: edit.onClick });
+        }
+
+        for (const item of more?.items ?? []) {
+            if (item.separator) {
+                items.push({ separator: true });
+            } else if (!['send-invoice', 'record-payment'].includes(item.id)) {
+                items.push({ label: item.text, action: item.fn });
+            }
+        }
+
+        return items;
+    }
+
+    @action async downloadPdf() {
+        const invoice = this.model;
+
+        try {
+            await this.fetch.download(
+                `invoices/${invoice.id}/render-pdf`,
+                {},
+                { method: 'POST', fileName: `invoice-${invoice.number ?? invoice.id}.pdf`, mimeType: 'application/pdf', namespace: 'ledger/int/v1' }
+            );
+        } catch (error) {
+            this.notifications.serverError(error);
+        }
     }
 
     get actionButtons() {

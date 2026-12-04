@@ -1,0 +1,40 @@
+<section class="ledger-invoice-list" aria-label={{t "invoice.canvas.invoices"}} data-test-invoice-list {{did-update this.loadSummary.perform @period}} ...attributes>
+    <div class="ledger-invoice-list-tiles" data-test-invoice-tiles>
+        <div class="ledger-invoice-list-tile">
+            <span class="ledger-invoice-list-tile-label">{{t "invoice.canvas.outstanding"}}</span>
+            <strong class="ledger-invoice-list-tile-value" data-test-invoice-outstanding>{{format-currency (or this.summary.outstanding 0) this.summary.currency}}</strong>
+        </div>
+        <div class="ledger-invoice-list-tile is-danger">
+            <span class="ledger-invoice-list-tile-label">{{t "invoice.canvas.overdue" count=(or this.summary.overdue_count 0)}}</span>
+            <strong class="ledger-invoice-list-tile-value" data-test-invoice-overdue>{{format-currency (or this.summary.overdue 0) this.summary.currency}}</strong>
+        </div>
+        <div class="ledger-invoice-list-tile is-success">
+            <span class="ledger-invoice-list-tile-label">{{if @period (t "invoice.canvas.paid-in" month=@period.month) (t "invoice.canvas.paid")}}</span>
+            <strong class="ledger-invoice-list-tile-value" data-test-invoice-paid>{{format-currency (or this.summary.paid 0) this.summary.currency}}</strong>
+        </div>
+    </div>
+    <div class="ledger-invoice-list-head" aria-hidden="true">
+        <span>{{t "invoice.canvas.invoice"}}</span>
+        <span>{{t "invoice.canvas.customer"}}</span>
+        <span>{{t "invoice.canvas.due"}}</span>
+        <span class="is-end">{{t "invoice.canvas.amount"}}</span>
+        <span>{{t "invoice.canvas.status"}}</span>
+    </div>
+    <div class="ledger-invoice-list-rows">
+        {{#each this.rows as |row|}}
+            <LinkTo @route="billing.invoices.index.details" @model={{row.invoice}} class="ledger-invoice-list-row" data-test-invoice-row={{row.invoice.id}}>
+                <span class="ledger-invoice-list-number">{{n-a row.invoice.number}}</span>
+                <span class="ledger-invoice-list-customer">
+                    <span class="ledger-invoice-list-customer-name">{{n-a row.invoice.customerName}}</span>
+                    {{#if row.invoice.orderTrackingLabel}}<small class="ledger-invoice-list-customer-sub">{{row.invoice.orderTrackingLabel}}</small>{{/if}}
+                </span>
+                <span class="ledger-invoice-list-muted">{{or row.invoice.dueDateShort "—"}}</span>
+                <strong class="is-end">{{format-currency row.invoice.total_amount row.invoice.currency}}</strong>
+                <span class="ledger-invoice-list-status is-{{row.tone}}" data-test-invoice-status>{{titleize row.invoice.status}}</span>
+            </LinkTo>
+        {{else}}
+            <div class="ledger-invoice-list-empty" data-test-invoice-empty>{{t "invoice.canvas.empty"}}</div>
+        {{/each}}
+    </div>
+    <Taskbar::PagerSource @meta={{@invoices.meta}} @onPageChange={{@onPageChange}} />
+</section>

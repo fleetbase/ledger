@@ -1,0 +1,104 @@
+<main
+    class="ledger-document-pane"
+    aria-label={{t "invoice.canvas.document" number=@invoice.number}}
+    data-test-invoice-document
+    {{did-update this.loadPreview.perform @invoice}}
+    ...attributes
+>
+    <div class="ledger-document-pane-toolbar">
+        <span class="ledger-invoice-list-status is-{{this.tone}}" data-test-document-status>{{titleize @invoice.status}}{{#if @invoice.sentAt}} · {{@invoice.sentAt}}{{/if}}</span>
+        {{#if @invoice.viewedAt}}
+            <span class="ledger-document-pane-note" data-test-document-viewed>{{t "invoice.canvas.viewed" at=@invoice.viewedAt}}</span>
+        {{/if}}
+        <span class="ledger-document-pane-spacer"></span>
+        {{#if @invoice.template_uuid}}
+            <button type="button" class="ledger-document-pane-button" {{on "click" @onDownload}} data-test-document-download>{{t "invoice.canvas.download-pdf"}}</button>
+        {{/if}}
+        {{#if @sendLabel}}
+            <button type="button" class="ledger-document-pane-button" {{on "click" @onSend}} data-test-document-send>{{@sendLabel}}</button>
+        {{/if}}
+        {{#if @canRecordPayment}}
+            <button type="button" class="ledger-document-pane-button is-primary" {{on "click" @onRecordPayment}} data-test-document-record-payment>{{t
+                    "invoice.actions.record-payment"
+                }}</button>
+        {{/if}}
+        {{#if @moreItems.length}}
+            <Layout::ChromeMenu
+                class="ledger-document-pane-more"
+                @ariaLabel={{t "invoice.canvas.more"}}
+                @align="right"
+                @items={{@moreItems}}
+                @triggerClass="ledger-document-pane-button ledger-document-pane-more-trigger"
+                data-test-document-more
+            >
+                <:trigger><FaIcon @icon="ellipsis-h" @size="sm" aria-hidden="true" /></:trigger>
+            </Layout::ChromeMenu>
+        {{/if}}
+    </div>
+    <div class="ledger-document-pane-desk">
+        {{#if this.previewHtml}}
+            <iframe
+                class="ledger-document-pane-paper is-rendered"
+                title={{t "invoice.canvas.document" number=@invoice.number}}
+                sandbox=""
+                srcdoc={{this.previewHtml}}
+                data-test-document-rendered
+            ></iframe>
+        {{else}}
+            <article class="ledger-document-pane-paper" data-test-document-paper>
+                <header class="ledger-paper-top">
+                    <div class="ledger-paper-company">
+                        {{#if this.companyInitial}}<span class="ledger-paper-logo" aria-hidden="true">{{this.companyInitial}}</span>{{/if}}
+                        <strong>{{this.companyName}}</strong>
+                    </div>
+                    <div class="ledger-paper-title">
+                        <strong class="ledger-paper-heading">{{t "invoice.canvas.invoice-title"}}</strong>
+                        <span class="ledger-paper-label">{{n-a @invoice.number}}</span>
+                    </div>
+                </header>
+                <div class="ledger-paper-facts">
+                    <div>
+                        <span class="ledger-paper-label">{{t "invoice.canvas.bill-to"}}</span>
+                        <strong class="ledger-paper-value">{{n-a @invoice.customerName}}</strong>
+                        {{#if @invoice.customerEmail}}<span class="ledger-paper-value is-plain">{{@invoice.customerEmail}}</span>{{/if}}
+                    </div>
+                    <div>
+                        <span class="ledger-paper-label">{{t "invoice.canvas.issued-due"}}</span>
+                        <strong class="ledger-paper-value">{{n-a @invoice.issuedAt}} · {{or @invoice.dueDate "—"}}</strong>
+                    </div>
+                    {{#if @invoice.orderTrackingLabel}}
+                        <div>
+                            <span class="ledger-paper-label">{{t "invoice.canvas.order"}}</span>
+                            <strong class="ledger-paper-value">{{@invoice.orderTrackingLabel}}</strong>
+                        </div>
+                    {{/if}}
+                </div>
+                <table class="ledger-paper-lines">
+                    <thead>
+                        <tr>
+                            <th class="ledger-paper-th" scope="col">{{t "invoice.canvas.description"}}</th>
+                            <th class="ledger-paper-th is-end" scope="col">{{t "invoice.canvas.qty"}}</th>
+                            <th class="ledger-paper-th is-end" scope="col">{{t "invoice.canvas.rate"}}</th>
+                            <th class="ledger-paper-th is-end" scope="col">{{t "invoice.canvas.amount"}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each this.items as |item|}}
+                            <tr data-test-document-line>
+                                <td class="ledger-paper-cell">{{item.description}}</td>
+                                <td class="ledger-paper-cell is-end">{{item.quantity}}</td>
+                                <td class="ledger-paper-cell is-end">{{format-currency item.unit_price @invoice.currency}}</td>
+                                <td class="ledger-paper-cell is-end"><strong>{{format-currency item.amount @invoice.currency}}</strong></td>
+                            </tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+                <dl class="ledger-paper-totals">
+                    <div><dt>{{t "invoice.canvas.subtotal"}}</dt><dd>{{format-currency @invoice.subtotal @invoice.currency}}</dd></div>
+                    <div><dt>{{t "invoice.canvas.tax"}}</dt><dd>{{format-currency @invoice.tax @invoice.currency}}</dd></div>
+                    <div class="is-total"><dt>{{t "invoice.canvas.total-due"}}</dt><dd data-test-document-total>{{format-currency @invoice.total_amount @invoice.currency}}</dd></div>
+                </dl>
+            </article>
+        {{/if}}
+    </div>
+</main>

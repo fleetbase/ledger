@@ -947,3 +947,31 @@ test('invoice transaction listing builds both direct and contextual relationship
     $descending = $controller->transactions($withDirect->public_id, $descendingRequest);
     expect($descending->resource)->toHaveCount(0);
 });
+
+test('the invoices summary totals outstanding, overdue and paid in the period for the company', function () {
+    Carbon\Carbon::setTestNow('2026-11-20 10:00:00');
+    invoiceControllerInvoice(['status' => 'sent', 'balance' => 3161, 'due_date' => '2026-12-15', 'currency' => 'SGD']);
+    invoiceControllerInvoice(['status' => 'overdue', 'balance' => 8820, 'due_date' => '2026-11-18']);
+    invoiceControllerInvoice(['status' => 'viewed', 'balance' => 4790, 'due_date' => '2026-11-15']);
+    invoiceControllerInvoice(['status' => 'paid', 'balance' => 0, 'amount_paid' => 14250, 'paid_at' => '2026-11-12 09:00:00']);
+    invoiceControllerInvoice(['status' => 'paid', 'balance' => 0, 'amount_paid' => 999, 'paid_at' => '2026-10-30 09:00:00']);
+    invoiceControllerInvoice(['status' => 'draft', 'balance' => 5600]);
+    invoiceControllerInvoice(['status' => 'sent', 'balance' => 7000, 'company_uuid' => 'another-company']);
+
+    $controller = new InvoiceController();
+    $month      = $controller->summary(Request::create('/invoices/summary'))->getData(true);
+    $october    = $controller->summary(Request::create('/invoices/summary', 'GET', ['start' => '2026-10-01', 'end' => '2026-10-31']))->getData(true);
+
+    expect($month)->toBe([
+        'currency'      => $month['currency'],
+        'outstanding'   => 16771,
+        'overdue'       => 13610,
+        'overdue_count' => 2,
+        'paid'          => 14250,
+        'period'        => ['start' => '2026-11-01', 'end' => '2026-11-30'],
+    ])
+        ->and($october['paid'])->toBe(999)
+        ->and($october['period'])->toBe(['start' => '2026-10-01', 'end' => '2026-10-31']);
+
+    Carbon\Carbon::setTestNow();
+});

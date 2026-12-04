@@ -21,12 +21,13 @@ test('Ledger registers public API internal resource action settings search and r
         $routes
     );
 
-    expect($routes)->toHaveCount(74)
+    expect($routes)->toHaveCount(75)
         ->and($signatures)->toContain(
             'POST|webhooks/{driver}|WebhookController@handle',
             'GET|invoices/{public_id}|PublicInvoiceController@show',
             'POST|wallet/topup|Api\v1\WalletApiController@topUp',
             'RESOURCE|accounts|',
+            'GET|summary|invoicesController@summary',
             'POST|{id}/record-payment|invoicesController@recordPayment',
             'POST|{id}/transfer|walletsController@transfer',
             'GET|gateways/drivers|GatewayController@drivers',
