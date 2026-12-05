@@ -1,0 +1,82 @@
+<div class="ledger-statement" data-test-ledger-statement ...attributes>
+    <div class="ledger-statement-header">
+        <nav class="ledger-statement-tabs" aria-label="Statement">
+            <LinkTo @route="reports.income-statement" class="ledger-statement-tab" @activeClass="is-active">Profit &amp; loss</LinkTo>
+            <LinkTo @route="reports.balance-sheet" class="ledger-statement-tab" @activeClass="is-active">Balance sheet</LinkTo>
+            <LinkTo @route="reports.cash-flow" class="ledger-statement-tab" @activeClass="is-active">Cash flow</LinkTo>
+        </nav>
+        <span class="ledger-statement-spacer"></span>
+        <BasicDropdown @horizontalPosition="right" as |dd|>
+            <dd.Trigger class="ledger-statement-button is-period" data-test-statement-period>
+                <FaIcon @icon="calendar" />
+                <span>{{this.periodLabel}}</span>
+                {{#if this.comparisonLabel}}<span class="ledger-statement-muted">vs {{this.comparisonLabel}}</span>{{/if}}
+                <FaIcon @icon="chevron-down" @size="xs" />
+            </dd.Trigger>
+            <dd.Content class="ledger-statement-popover">
+                <div class="ledger-statement-presets" role="listbox" aria-label="Period">
+                    {{#each this.presets as |preset|}}
+                        <button
+                            type="button"
+                            role="option"
+                            aria-selected={{if preset.selected "true" "false"}}
+                            class="ledger-statement-preset {{if preset.selected 'is-selected'}}"
+                            data-test-statement-preset={{preset.id}}
+                            {{on "click" (fn this.choosePreset preset.id dd)}}
+                        >{{preset.label}}</button>
+                    {{/each}}
+                </div>
+                <div class="ledger-statement-compare">
+                    <span class="ledger-statement-heading">Compare to</span>
+                    <div class="ledger-statement-chips" role="radiogroup" aria-label="Compare to">
+                        {{#each this.compareModes as |mode|}}
+                            <button
+                                type="button"
+                                role="radio"
+                                aria-checked={{if mode.selected "true" "false"}}
+                                class="ledger-statement-chip {{if mode.selected 'is-selected'}}"
+                                data-test-statement-compare={{mode.id}}
+                                {{on "click" (fn this.chooseCompare mode.id)}}
+                            >{{mode.label}}</button>
+                        {{/each}}
+                    </div>
+                </div>
+            </dd.Content>
+        </BasicDropdown>
+        <span class="ledger-statement-button is-static" title="Amounts in {{this.currency}}">{{this.currency}}</span>
+    </div>
+
+    <div class="ledger-statement-body">
+        {{#if this.load.isRunning}}
+            <div class="ledger-statement-state"><Spinner /></div>
+        {{else if this.error}}
+            <div class="ledger-statement-state" data-test-statement-error>The statement couldn’t load.
+                <button type="button" class="ledger-statement-link" {{on "click" (perform this.load)}}>Try again</button></div>
+        {{else}}
+            <div role="table" aria-label="Profit and loss, {{this.periodLabel}}" class="ledger-statement-table {{if this.comparison 'has-comparison'}}">
+                <div role="row" class="ledger-statement-row is-head">
+                    <span role="columnheader">Account</span>
+                    <span role="columnheader" class="is-amount">{{this.periodLabel}}</span>
+                    {{#if this.comparison}}
+                        <span role="columnheader" class="is-amount">{{this.comparisonLabel}}</span>
+                        <span role="columnheader" class="is-amount">Change</span>
+                    {{/if}}
+                </div>
+                {{#each this.rows as |row|}}
+                    {{#if (eq row.kind "section")}}
+                        <div role="row" class="ledger-statement-row is-section"><span role="rowheader">{{row.name}}</span></div>
+                    {{else}}
+                        <div role="row" class="ledger-statement-row is-{{row.kind}}" data-test-statement-row={{row.kind}}>
+                            <span role="rowheader" class="ledger-statement-account">{{row.name}}{{#if row.code}} <span class="ledger-statement-code">{{row.code}}</span>{{/if}}</span>
+                            <span role="cell" class="is-amount">{{format-currency row.amount this.currency}}</span>
+                            {{#if this.comparison}}
+                                <span role="cell" class="is-amount">{{format-currency row.previousAmount this.currency}}</span>
+                                <span role="cell" class="is-amount is-change is-{{row.tone}}">{{row.change}}</span>
+                            {{/if}}
+                        </div>
+                    {{/if}}
+                {{/each}}
+            </div>
+        {{/if}}
+    </div>
+</div>

@@ -47,6 +47,11 @@
     display: none;
 }
 
+/* On the canvas the builder's cards float over the dot grid (F3): the outlet is the grid. */
+.fb-canvas .ledger-template-builder-outlet {
+    background-color: var(--fb-canvas-bg);
+}
+
 .ledger-dashboard-widget {
     animation: ledger-widget-fade-up 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
     border-color: #e5e7eb;
@@ -1219,4 +1224,263 @@ body .ledger-document-pane-more-trigger {
 [data-theme='dark'] .ledger-document-pane-button:not(.is-primary) {
     border-color: var(--fb-border);
     background-color: var(--fb-surface);
+}
+
+/* H6: the statements on the canvas, one card: tabs, period and currency in a
+   56px header, then the statement as a table of the period, the comparison
+   period and the change. */
+.ledger-statement {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--fb-border);
+    border-radius: 16px;
+    background-color: var(--fb-surface);
+    box-shadow: var(--fb-shadow-pane);
+    color: var(--fb-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-statement-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 56px;
+    padding: 0 16px 0 18px;
+    border-bottom: 1px solid var(--fb-border);
+}
+
+.ledger-statement-tabs {
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--fb-border);
+    border-radius: 10px;
+    background-color: var(--fb-subtle);
+}
+
+.ledger-statement-tab {
+    padding: 6px 12px;
+    border-radius: 7px;
+    color: var(--fb-muted);
+    text-decoration: none;
+}
+
+.ledger-statement-tab:hover {
+    color: var(--fb-text);
+}
+
+.ledger-statement-tab.is-active {
+    background-color: var(--fb-surface);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 12%);
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+.ledger-statement-spacer {
+    flex: 1;
+}
+
+.ledger-statement-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: 9px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ledger-statement-button.is-period {
+    font-weight: 600;
+}
+
+.ledger-statement-button.is-static {
+    cursor: default;
+}
+
+.ledger-statement-muted {
+    color: var(--fb-muted);
+    font-weight: 400;
+}
+
+body.fleetbase-console .ember-basic-dropdown-content.ledger-statement-popover {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 340px;
+    margin-top: 6px;
+    padding: 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 16px;
+    background-color: var(--fb-surface);
+    box-shadow: var(--fb-shadow-sheet);
+    color: var(--fb-text);
+    font-size: 13px;
+}
+
+.ledger-statement-presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+}
+
+.ledger-statement-preset {
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fb-text);
+    text-align: left;
+}
+
+.ledger-statement-preset:hover {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-statement-preset.is-selected {
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+    font-weight: 600;
+}
+
+.ledger-statement-compare {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 4px 2px;
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-statement-heading {
+    color: var(--fb-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ledger-statement-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ledger-statement-chip {
+    padding: 5px 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fb-text);
+}
+
+.ledger-statement-chip.is-selected {
+    border-color: transparent;
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+    font-weight: 600;
+}
+
+.ledger-statement-body {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 0;
+    overflow-y: auto;
+}
+
+.ledger-statement-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 80px 0;
+    color: var(--fb-muted);
+}
+
+.ledger-statement-link {
+    border: 0;
+    background: transparent;
+    color: var(--fb-accent);
+    font-weight: 600;
+}
+
+.ledger-statement-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 170px;
+    gap: 12px;
+    align-items: center;
+    height: 36px;
+    padding: 0 24px;
+}
+
+.ledger-statement-table.has-comparison .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 170px 170px 110px;
+}
+
+.ledger-statement-row.is-head,
+.ledger-statement-row.is-section {
+    color: var(--fb-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ledger-statement-row.is-section {
+    height: 34px;
+}
+
+.ledger-statement-account {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-statement-row.is-line .ledger-statement-account {
+    padding-left: 22px;
+}
+
+.ledger-statement-row.is-subtotal {
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-subtle);
+    font-weight: 700;
+}
+
+.ledger-statement-row.is-total {
+    height: 48px;
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-ok-subtle);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.ledger-statement-code {
+    margin-left: 6px;
+    color: var(--fb-muted);
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.ledger-statement-row .is-amount {
+    text-align: right;
+}
+
+.ledger-statement-row .is-change.is-good {
+    color: var(--fb-ok);
+}
+
+.ledger-statement-row .is-change.is-bad {
+    color: var(--fb-critical);
+}
+
+.ledger-statement-row .is-change.is-neutral {
+    color: var(--fb-muted);
 }
