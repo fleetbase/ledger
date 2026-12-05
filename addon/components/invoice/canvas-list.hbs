@@ -26,7 +26,7 @@
                 <span class="ledger-invoice-list-number">{{n-a row.invoice.number}}</span>
                 <span class="ledger-invoice-list-customer">
                     <span class="ledger-invoice-list-customer-name">{{n-a row.invoice.customerName}}</span>
-                    {{#if row.invoice.orderTrackingLabel}}<small class="ledger-invoice-list-customer-sub">{{row.invoice.orderTrackingLabel}}</small>{{/if}}
+                    {{#if (or row.invoice.order_tracking_number row.invoice.order_public_id)}}<small class="ledger-invoice-list-customer-sub">{{or row.invoice.order_tracking_number row.invoice.order_public_id}}</small>{{/if}}
                 </span>
                 <span class="ledger-invoice-list-muted">{{or row.invoice.dueDateShort "—"}}</span>
                 <strong class="is-end">{{format-currency row.invoice.total_amount row.invoice.currency}}</strong>

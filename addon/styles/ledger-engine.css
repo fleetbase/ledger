@@ -797,6 +797,7 @@ body[data-theme='dark'] .ledger-report-link:hover {
 }
 
 .ledger-invoice-list-tiles {
+    flex: none;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
@@ -849,6 +850,7 @@ body[data-theme='dark'] .ledger-report-link:hover {
 }
 
 .ledger-invoice-list-head {
+    flex: none;
     height: 34px;
     border-bottom: 1px solid var(--fb-border);
     background-color: var(--fb-subtle);
@@ -867,6 +869,7 @@ body[data-theme='dark'] .ledger-report-link:hover {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-width: thin;
 }
 
 .ledger-invoice-list-row,

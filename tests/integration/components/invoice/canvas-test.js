@@ -36,7 +36,7 @@ const invoice = (overrides = {}) => ({
     status: 'sent',
     currency: 'SGD',
     customerName: 'Alice Tan',
-    orderTrackingLabel: 'FLE9883231951SG',
+    order_tracking_number: 'FLE9883231951SG',
     dueDateShort: '15 Dec',
     total_amount: 3161,
     subtotal: 2900,
@@ -68,7 +68,7 @@ module('Integration | Component | invoice canvas (S4)', function (hooks) {
 
     module('the list card', function () {
         test('tiles for the period over rows that open an invoice; the taskbar pages them', async function (assert) {
-            const invoices = [invoice(), invoice({ id: 'inv_2', number: 'INV-2026-0410', status: 'overdue', orderTrackingLabel: null, dueDateShort: null })];
+            const invoices = [invoice(), invoice({ id: 'inv_2', number: 'INV-2026-0410', status: 'overdue', order_tracking_number: null, dueDateShort: null })];
             invoices.meta = { current_page: 1, last_page: 6, total: 41 };
             this.invoices = invoices;
             this.period = { start: '2026-11-01', end: '2026-11-30', month: 'Nov' };
