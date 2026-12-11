@@ -37,6 +37,18 @@ use Illuminate\Support\Manager;
 class PaymentGatewayManager extends Manager
 {
     /**
+     * The optional diagnostic methods a driver may implement, keyed by the console action
+     * (and the POST gateways/{id}/<action> endpoint) that calls each one.
+     *
+     * @var array<string, string>
+     */
+    public const DIAGNOSTIC_ACTIONS = [
+        'test-credentials'  => 'testCredentials',
+        'register-webhook'  => 'registerWebhook',
+        'create-test-order' => 'createTestOrder',
+    ];
+
+    /**
      * Resolve and initialize a gateway driver from a persisted Gateway model.
      *
      * Accepts either a Gateway UUID, a public_id (e.g., 'gateway_abc123'),
@@ -109,18 +121,64 @@ class PaymentGatewayManager extends Manager
             try {
                 $driver       = $this->driver($code);
                 $manifest[]   = [
-                    'code'          => $driver->getCode(),
-                    'name'          => $driver->getName(),
-                    'capabilities'  => $driver->getCapabilities(),
-                    'config_schema' => $driver->getConfigSchema(),
-                    'webhook_url'   => Utils::apiUrl('/ledger/webhooks/' . $driver->getCode()),
+                    'code'               => $driver->getCode(),
+                    'name'               => $driver->getName(),
+                    'capabilities'       => $driver->getCapabilities(),
+                    'config_schema'      => static::normalizeConfigSchema($driver->getConfigSchema()),
+                    'diagnostic_actions' => static::diagnosticActionsFor($driver),
+                    'webhook_url'        => Utils::apiUrl('/ledger/webhooks/' . $driver->getCode()),
                 ];
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 // Skip drivers that fail to instantiate
             }
         }
 
         return $manifest;
+    }
+
+    /**
+     * The diagnostic actions the driver registered under this code implements, e.g.
+     * ['test-credentials', 'register-webhook']. Empty when the driver cannot be resolved.
+     *
+     * @return string[]
+     */
+    public function getDiagnosticActions(string $driverCode): array
+    {
+        try {
+            return static::diagnosticActionsFor($this->driver($driverCode));
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * The diagnostic actions a driver implements, in the order the console shows them.
+     *
+     * @return string[]
+     */
+    public static function diagnosticActionsFor(object $driver): array
+    {
+        return array_keys(array_filter(self::DIAGNOSTIC_ACTIONS, fn (string $method) => method_exists($driver, $method)));
+    }
+
+    /**
+     * Give every config field a 'hint', the helper text the console shows under it. Drivers
+     * written against the interface set 'hint'; a field that only sets 'description' keeps
+     * it and gets the same text as its hint.
+     *
+     * @param array<int, array<string, mixed>> $schema
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function normalizeConfigSchema(array $schema): array
+    {
+        return array_map(function ($field) {
+            if (is_array($field) && !isset($field['hint']) && isset($field['description'])) {
+                $field['hint'] = $field['description'];
+            }
+
+            return $field;
+        }, $schema);
     }
 
     /**

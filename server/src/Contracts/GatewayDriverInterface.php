@@ -15,7 +15,20 @@ use Illuminate\Http\Request;
  * charging, refunding, webhook handling, and optional tokenization.
  *
  * To add a new payment gateway, create a class that extends AbstractGatewayDriver
- * and implements this interface. No other core files need to be modified.
+ * and implements this interface, then register it with PaymentGatewayManager::extend()
+ * from your service provider. No other core files need to be modified.
+ *
+ * Optional diagnostics. A driver that also has any of these public methods gets the
+ * matching action on the gateway's Diagnostics tab in the console (and the endpoint
+ * POST ledger/int/v1/gateways/{id}/<action>); the others are not shown:
+ *   - testCredentials(): array                     → 'test-credentials'
+ *     Returns ['ok' => bool, 'status' => string, 'message' => ?string, 'metadata' => ?array].
+ *   - registerWebhook(array $options = []): array  → 'register-webhook'
+ *     $options: webhook_url, company_uuid, gateway_id, gateway_uuid. Returns ['ok' => bool,
+ *     'status' => string, 'message' => ?string, 'payload' => ['url' => the registered URL]].
+ *   - createTestOrder(array $options = []): GatewayResponse → 'create-test-order'
+ *     $options: amount (minor units, default 1), metadata, and currency and description when
+ *     the caller gives them; the driver picks its own defaults for those two.
  */
 interface GatewayDriverInterface
 {
@@ -62,6 +75,11 @@ interface GatewayDriverInterface
      *   - 'required' : Whether the field is required (bool)
      *   - 'options'  : (optional) Array of options for 'select' type
      *   - 'hint'     : (optional) Helper text shown below the field
+     *   - 'default'  : (optional) Value the form starts with
+     *   - 'placeholder' : (optional) Placeholder for text and password inputs
+     *
+     * 'description' is accepted in place of 'hint': the driver manifest copies it into
+     * 'hint' when a field has no hint of its own.
      *
      * @return array<int, array<string, mixed>>
      */
