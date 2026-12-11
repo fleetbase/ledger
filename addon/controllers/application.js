@@ -301,7 +301,7 @@ export default class ApplicationController extends Controller {
             section,
             // The navigator marks an item active by its route; these all share the virtual one.
             route: undefined,
-            label: menuItem.intl ? this.intl.t(menuItem.intl) : (menuItem.title ?? menuItem.label),
+            label: menuItem.intl ? this.intl.t(menuItem.intl) : menuItem.title ?? menuItem.label,
             description: menuItem.description,
             icon: menuItem.icon,
             iconPrefix: menuItem.iconPrefix,
