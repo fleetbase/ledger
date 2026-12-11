@@ -744,3 +744,40 @@ test('gateway diagnostics return explicit empty state before provider activity',
         ->and($data['last_refund'])->toBeNull()
         ->and($data['last_settlement'])->toBeNull();
 });
+
+test('test orders leave currency and description to the driver when the request has none', function () {
+    bootGatewayControllerDatabase();
+    $gateway                   = gatewayControllerGateway(['driver' => 'acme-pay']);
+    $driver                    = new GatewayControllerDriver();
+    $driver->testOrderResponse = GatewayResponse::pending('test-order-two');
+    Container::getInstance()->instance(PaymentGatewayManager::class, new GatewayControllerManager($driver));
+    $controller = new GatewayController(new GatewayControllerPaymentService());
+
+    $controller->createTestOrder(gatewayControllerRequest(), $gateway->uuid);
+    $controller->createTestOrder(gatewayControllerRequest(['currency' => 'usd', 'description' => 'Check']), $gateway->uuid);
+
+    expect($driver->calls[1][1])->toHaveKeys(['amount', 'metadata'])
+        ->and($driver->calls[1][1])->not->toHaveKey('currency')
+        ->and($driver->calls[1][1])->not->toHaveKey('description')
+        ->and($driver->calls[1][1]['amount'])->toBe(1)
+        ->and($driver->calls[3][1])->toMatchArray(['currency' => 'USD', 'description' => 'Check']);
+});
+
+test('gateway diagnostics list the actions the gateway driver implements', function () {
+    bootGatewayControllerDatabase();
+    $gateway    = gatewayControllerGateway(['driver' => 'acme-pay']);
+    $controller = new GatewayController(new GatewayControllerPaymentService());
+    $actions    = fn () => $controller->diagnostics(gatewayControllerRequest(), $gateway->uuid)->getData(true)['gateway']['diagnostic_actions'];
+
+    Container::getInstance()->instance(PaymentGatewayManager::class, new GatewayControllerManager(new GatewayControllerDriver()));
+    expect($actions())->toBe(['test-credentials', 'register-webhook', 'create-test-order']);
+
+    Container::getInstance()->instance(PaymentGatewayManager::class, new GatewayControllerManager(new GatewayControllerUnsupportedDriver()));
+    expect($actions())->toBe([]);
+
+    Container::getInstance()->instance(PaymentGatewayManager::class, new GatewayControllerManager(new GatewayControllerDriver(), throw: true));
+    expect($actions())->toBe([]);
+
+    Container::getInstance()->bind(PaymentGatewayManager::class, fn () => throw new RuntimeException('manager unavailable'));
+    expect($actions())->toBe([]);
+});
