@@ -10,6 +10,8 @@ use Fleetbase\Ledger\Services\PaymentService;
 use Illuminate\Container\Container;
 use Illuminate\Http\Request;
 
+require_once __DIR__ . '/InvoiceControllerSupport.php';
+
 class PublicInvoiceGatewayManager extends PaymentGatewayManager
 {
     public function __construct(public mixed $testDriver)

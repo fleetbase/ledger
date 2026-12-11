@@ -74,6 +74,9 @@ test('the webhook catalogue names every invoice event an endpoint can subscribe 
 });
 
 test('the listener builds a core lifecycle event named for the invoice moment', function () {
+    // Core's event reads the request, session and database; the accounting harness sets them up,
+    // so this file also runs on its own.
+    Fleetbase\Ledger\Tests\Accounting\AccountingSyncWorld::boot();
     $invoice = (new Invoice())->forceFill(['uuid' => 'invoice-webhook', 'public_id' => 'invoice_webhook', 'status' => 'sent']);
     $method  = new ReflectionMethod(SendInvoiceLifecycleWebhook::class, 'lifecycleEvent');
     $method->setAccessible(true);
@@ -82,4 +85,6 @@ test('the listener builds a core lifecycle event named for the invoice moment', 
 
     expect($event)->toBeInstanceOf(Fleetbase\Events\ResourceLifecycleEvent::class)
         ->and($event->broadcastAs())->toBe('invoice.sent');
+
+    Fleetbase\Ledger\Tests\Accounting\AccountingSyncWorld::tearDown();
 });
