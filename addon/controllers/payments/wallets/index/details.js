@@ -1,8 +1,10 @@
 import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
+import { registeredTabs } from '../../../../utils/extension-registry';
 
 export default class PaymentsWalletsIndexDetailsController extends Controller {
+    @service('universe/menu-service') menuService;
     @service notifications;
     @service modalsManager;
     @service fetch;
@@ -12,6 +14,7 @@ export default class PaymentsWalletsIndexDetailsController extends Controller {
         return [
             { label: 'Overview', route: 'payments.wallets.index.details.index' },
             { label: 'Transactions', route: 'payments.wallets.index.details.transactions' },
+            ...registeredTabs(this.menuService, 'ledger:component:wallet:details', 'payments.wallets.index.details.virtual'),
         ];
     }
 

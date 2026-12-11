@@ -2,8 +2,11 @@ import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
+import { registeredTabs } from '../../../../utils/extension-registry';
 
 export default class BillingInvoicesIndexDetailsController extends Controller {
+    @service('universe/menu-service') menuService;
+    @service universe;
     @service notifications;
     @service modalsManager;
     @service fetch;
@@ -20,11 +23,15 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
      * "Line Items" has been removed — they are now displayed inline inside
      * the Invoice::Details component.  "Transactions" remains as its own tab
      * because it loads asynchronously from a separate endpoint.
+     *
+     * Tabs other extensions registered in `ledger:component:invoice:details`
+     * follow Ledger's own.
      */
     get tabs() {
         return [
             { label: 'Details', route: 'billing.invoices.index.details.index' },
             { label: 'Transactions', route: 'billing.invoices.index.details.transactions' },
+            ...registeredTabs(this.menuService, 'ledger:component:invoice:details', 'billing.invoices.index.details.virtual'),
         ];
     }
 
@@ -159,68 +166,16 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         try {
             await this.fetch.post(`invoices/${invoice.id}/send`, {}, { namespace: 'ledger/int/v1' });
             this.notifications.success('Invoice sent successfully.');
+            await this.reloadInvoice(invoice);
+            this.universe.trigger('ledger.invoice.sent', invoice);
             this.hostRouter.refresh();
         } catch (error) {
             this.notifications.serverError(error);
         }
     }
 
-    @action async recordPayment() {
-        const invoice = this.model;
-        const options = {
-            title: this.intl.t('invoice.actions.record-payment-title', { number: invoice.number }),
-            acceptButtonText: this.intl.t('invoice.actions.record-payment'),
-            acceptButtonIcon: 'check-circle',
-            invoice,
-            amount: invoice.balance ?? 0,
-            paymentMethod: 'bank_transfer',
-            reference: '',
-            paymentMethodOptions: [
-                { label: 'Bank Transfer', value: 'bank_transfer' },
-                { label: 'Cash', value: 'cash' },
-                { label: 'Cheque', value: 'cheque' },
-                { label: 'Credit Card', value: 'credit_card' },
-                { label: 'Debit Card', value: 'debit_card' },
-                { label: 'PayPal', value: 'paypal' },
-                { label: 'Stripe', value: 'stripe' },
-                { label: 'Other', value: 'other' },
-            ],
-            setAmount: (centsValue) => {
-                options.amount = centsValue;
-            },
-            setPaymentMethod: (value) => {
-                options.paymentMethod = value;
-            },
-            setReference: (event) => {
-                options.reference = event.target.value;
-            },
-            confirm: async (modal) => {
-                if (!options.amount || options.amount <= 0) {
-                    this.notifications.warning('Please enter a valid payment amount greater than zero.');
-                    return;
-                }
-                modal.startLoading();
-                try {
-                    await this.fetch.post(
-                        `invoices/${invoice.id}/record-payment`,
-                        {
-                            amount: options.amount,
-                            payment_method: options.paymentMethod,
-                            reference: options.reference || null,
-                        },
-                        { namespace: 'ledger/int/v1' }
-                    );
-                    this.notifications.success('Payment recorded successfully.');
-                    await invoice.reload();
-                    modal.done();
-                } catch (error) {
-                    this.notifications.serverError(error);
-                    modal.stopLoading();
-                }
-            },
-        };
-
-        this.modalsManager.show('modals/record-payment', options);
+    @action recordPayment() {
+        return this.invoiceActions.recordPayment(this.model);
     }
 
     @action async issueRefund() {
@@ -426,6 +381,19 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
     }
 
+    /**
+     * Bring the record up to date before other extensions are told about a
+     * change, so listeners read the new status. The request it follows has
+     * already succeeded, so a failed reload is not an error to show.
+     */
+    async reloadInvoice(invoice) {
+        try {
+            await invoice.reload();
+        } catch {
+            // The route refresh that follows loads the invoice again.
+        }
+    }
+
     @action async voidInvoice() {
         const invoice = this.model;
         this.modalsManager.confirm({
@@ -436,6 +404,8 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
                 try {
                     await this.fetch.post(`invoices/${invoice.id}/void`, {}, { namespace: 'ledger/int/v1' });
                     this.notifications.success('Invoice voided.');
+                    await this.reloadInvoice(invoice);
+                    this.universe.trigger('ledger.invoice.voided', invoice);
                     this.hostRouter.refresh();
                     modal.done();
                 } catch (error) {

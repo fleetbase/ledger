@@ -5,6 +5,7 @@ common:
   ledger: Ledger
   overview: Overview
   transactions: Transactions
+  unauthorized-access: You are not authorized to access this resource.
 
 resource:
   account: Account
@@ -89,6 +90,7 @@ menu:
   invoice-settings: Invoice Settings
   payment-settings: Payment Settings
   accounting-settings: Accounting Settings
+  extensions: Extensions
 
 invoice:
   no-transactions: No transactions recorded for this invoice.
@@ -223,3 +225,179 @@ driver-cash:
   settings-tell-dispatch: Tell dispatch
   settings-stop-cod: Stop COD offers
   settings-when-over-help: Tell dispatch sends the Driver Over Cash Limit notification to whoever it is set up for. Stop COD offers keeps new cash-on-delivery orders from the driver until they hand in.
+accounting-sync:
+  title: Accounting sync
+  subtitle: Keep an accounting system in step with Ledger's invoices and payments.
+  menu-description: Connect an accounting system and follow what was sent to it.
+  accounting-system: the accounting system
+  loading: Loading…
+  load-failed: Accounting sync could not be loaded.
+  try-again: Try again
+  save: Save
+  close: Close
+  empty-title: No accounting extension is installed
+  empty-body: Install an accounting extension, such as Xero or QuickBooks Online, to send invoices and payments to your accounting system.
+  connect-first: Connect an accounting system first.
+  provider: Accounting system
+  provider-description: Send invoices and payments to {label}.
+  tab-connection: Connection
+  tab-mapping: Mapping
+  tab-options: Options
+  tab-log: Log
+  state-connected: Connected
+  state-pending: Choose an organisation
+  state-needs_reconnect: Needs reconnect
+  state-paused: Paused
+  state-not_connected: Not connected
+  state-not_configured: Not set up
+  connect: Connect {label}
+  reconnect: Reconnect
+  disconnect: Disconnect
+  disconnect-title: Disconnect {label}?
+  disconnect-body: Nothing more is sent to {label} or read from it. What was already sent stays there.
+  pause: Pause
+  resume: Resume
+  start-again: Start again
+  choose-tenant: This sign-in reaches more than one {label} organisation. Choose the one to connect.
+  use-tenant: Connect this one
+  no-tenants: No organisation came back. Start again.
+  not-configured: An administrator must add {label} app credentials.
+  needs-reconnect: '{label} needs to be reconnected. Records are held, and resume once you reconnect.'
+  paused-until: '{label} is paused until {time}; it resumes by itself.'
+  organisation: Organisation
+  connected-by: Connected by
+  last-sync: Last sync
+  last-pull: Payments last checked
+  last-error: 'Last error:'
+  never: Never
+  connected-notice: '{label} is connected.'
+  pending-notice: Choose the {label} organisation to connect.
+  error-notice: '{label} could not be connected.'
+  paused-notice: '{label} is paused.'
+  resumed-notice: '{label} is syncing again.'
+  disconnected-notice: '{label} is disconnected.'
+  mapping-incomplete: Mapping for {label} is incomplete
+  open-mapping: Open Mapping
+  mapping-sales: Sales account
+  mapping-sales-help: The {label} account invoice lines are posted to.
+  mapping-sales-row: Invoice lines
+  mapping-payments: Payment accounts
+  mapping-payments-help: The {label} account a payment lands in, by how it was paid.
+  mapping-payment-method: Payment method
+  mapping-payment-default: Any other method
+  mapping-taxes: Tax rates
+  mapping-taxes-help: The {label} tax rate for each tax percentage used on invoices.
+  mapping-tax: Tax
+  mapping-no-taxes: No tax is used on invoices yet.
+  mapping-ledger: Ledger
+  mapping-choose: Choose…
+  mapping-refresh: Refresh from {label}
+  mapping-refreshed: Lists refreshed from {label}.
+  mapping-fetched: Lists from {label} as of {time}.
+  mapping-saved: Mapping saved.
+  mapping-archived: This is archived in {label}. Choose another.
+  archived: archived
+  options-invoices: Invoices
+  options-payments: Payments and contacts
+  options-provider: '{label} options'
+  options-saved: Options saved.
+  trigger: Send invoices
+  trigger-help: When an invoice goes to {label}.
+  trigger-on_send: When they are sent in Ledger
+  trigger-manual: Only when someone clicks Sync now
+  start-date: Start date
+  start-date-help: Invoices dated before this are not sent by themselves. Empty is no limit.
+  push-payments: Send payments
+  push-payments-help: Send a payment recorded in Ledger to {label}.
+  pull-payments: Read payments
+  pull-payments-help: Record in Ledger a payment entered in {label}.
+  update-contacts: Update contacts
+  update-contacts-help: Change a contact in {label} when the customer changes in Ledger. Off, a contact is only created or linked.
+  filter-state: State
+  filter-record: Record
+  filter-from: From
+  filter-to: To
+  filter-all: All
+  filter-clear: Clear
+  job-in_progress: In progress
+  job-queued: Queued
+  job-running: Running
+  job-waiting: Retrying
+  job-held: Held
+  job-blocked: Blocked
+  job-succeeded: Synced
+  job-skipped: Skipped
+  job-failed: Failed
+  job-cancelled: Cancelled
+  record-customer: Customer
+  record-invoice: Invoice
+  record-payment: Payment
+  action-push_contact: Send contact
+  action-push_invoice: Send invoice
+  action-void_invoice: Void invoice
+  action-push_payment: Send payment
+  action-pull_payments: Read payments
+  log-when: When
+  log-record: Record
+  log-action: Action
+  log-state: State
+  log-message: Message
+  log-actions: Actions
+  log-attempts: '{count, plural, one {# attempt} other {# attempts}}'
+  log-showing: '{from}–{to} of {total}'
+  log-page: Page {page} of {pages}
+  log-previous: Previous page
+  log-next: Next page
+  log-empty: Nothing has been queued yet.
+  log-no-match: Nothing matches these filters.
+  retry: Retry
+  retry-all: Retry all failed
+  retry-queued: Queued again.
+  retry-all-queued: '{count, plural, =0 {Nothing to retry.} one {# record queued again.} other {# records queued again.}}'
+  backfill: Sync invoices since a date
+  backfill-help: Queue every invoice dated on or after a day that {label} does not have yet.
+  backfill-since: Since
+  backfill-button: Sync invoices
+  backfill-none: There are no invoices to sync since {since}.
+  backfill-title: Sync invoices to {label}?
+  backfill-body: '{count, plural, one {# invoice} other {# invoices}} since {since} will be queued for {label}.'
+  backfill-confirm: '{count, plural, one {Sync # invoice} other {Sync # invoices}}'
+  backfill-queued: '{count, plural, one {# invoice queued.} other {# invoices queued.}}'
+  job-title: Sync of {record}
+  job-next-attempt: Next attempt {time}
+  job-message: Message from {label}
+  job-link: In {label}
+  job-attempts: Attempts
+  job-attempt: Attempt {number}
+  job-no-attempts: Not attempted yet.
+  open-in-ledger: Open in Ledger
+  view-in: View in {label}
+  link-pending: Pending
+  link-synced: Synced
+  link-failed: Failed
+  link-needs_attention: Changed there
+  link-out_of_sync: Out of sync
+  link-skipped: Skipped
+  link-voided: Voided
+  link-deleted_there: Deleted there
+  link-none: Not synced
+  resolve-overwrite: Overwrite
+  resolve-stop: Stop syncing this invoice
+  resolve-recreate: Recreate
+  resolved-overwrite: Queued to overwrite.
+  resolved-stop: This record is no longer synced.
+  resolved-recreate: Queued to be created again.
+  column: Sync
+  sync-now: Sync now
+  sync-queued: Queued to sync.
+  reset: Reset
+  reset-title: Reset {label}?
+  reset-body: 'What Ledger knows about {organisation} is deleted: which invoices and payments were sent, the mapping and the lists read from it. Nothing changes in {label}. After this a different organisation can be connected.'
+  reset-notice: '{label} is reset.'
+  still-linked: Still linked to {organisation}. Connect it again to carry on, or reset to use a different organisation.
+  credentials-add: Add app credentials
+  credentials-edit: App credentials
+  credentials-title: '{label} app credentials'
+  credentials-help: The credentials of the app this instance registered with {label}. Every organisation on this instance connects through it.
+  credentials-env: '{label} is set up from the server''s environment. Nothing is saved here yet.'
+  credentials-saved: '{label} app credentials saved.'

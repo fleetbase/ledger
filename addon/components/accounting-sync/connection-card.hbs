@@ -1,0 +1,208 @@
+<section class="rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800" aria-label={{@provider.label}} ...attributes>
+    <div class="flex items-start gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+        {{#if @provider.logo}}
+            <img src={{@provider.logo}} alt="" class="h-9 w-9 flex-shrink-0 rounded-md object-contain" />
+        {{else}}
+            <div
+                class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+            >
+                <FaIcon @icon="building-columns" />
+            </div>
+        {{/if}}
+        <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100">{{@provider.label}}</h3>
+            <p class="text-xs leading-5 text-gray-500 dark:text-gray-300">{{or @provider.description (t "accounting-sync.provider-description" label=@provider.label)}}</p>
+        </div>
+        <Badge @status={{this.stateColour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{this.stateLabel}} />
+    </div>
+
+    <div class="space-y-3 px-4 py-3">
+        {{#if this.failure}}
+            <InfoBlock @type="danger" @icon="triangle-exclamation">
+                {{or this.failure.message (t "accounting-sync.error-notice" label=@provider.label)}}
+            </InfoBlock>
+        {{/if}}
+
+        {{#if this.notConfigured}}
+            <InfoBlock @type="warning" @icon="key">
+                {{t "accounting-sync.not-configured" label=@provider.label}}
+            </InfoBlock>
+            {{#if this.canEditCredentials}}
+                <Button
+                    @size="sm"
+                    @type="primary"
+                    @icon="key"
+                    @text={{t "accounting-sync.credentials-add"}}
+                    @onClick={{this.editCredentials}}
+                    @isLoading={{@controller.editCredentials.isRunning}}
+                />
+            {{/if}}
+        {{else if this.isPending}}
+            <p class="text-sm text-gray-700 dark:text-gray-200">{{t "accounting-sync.choose-tenant" label=@provider.label}}</p>
+            {{#if @provider.tenantPicker}}
+                <LazyEngineComponent @component={{@provider.tenantPicker}} as |TenantPicker|>
+                    <TenantPicker
+                        @connection={{this.connection}}
+                        @provider={{@provider}}
+                        @controller={{@controller}}
+                        @tenants={{this.tenants}}
+                        @onSelect={{this.selectTenant}}
+                        @disabled={{not this.canManage}}
+                    />
+                </LazyEngineComponent>
+            {{else}}
+                <ul class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+                    {{#each this.tenants as |tenant|}}
+                        <li class="flex items-center gap-3 px-3 py-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{{tenant.name}}</div>
+                                <div class="text-xs text-gray-500 dark:text-gray-400">{{tenant.country}} {{tenant.currency}}</div>
+                            </div>
+                            <Button
+                                @size="xs"
+                                @type="primary"
+                                @text={{t "accounting-sync.use-tenant"}}
+                                @onClick={{fn this.selectTenant tenant.id}}
+                                @isLoading={{@controller.selectTenant.isRunning}}
+                                @disabled={{not this.canManage}}
+                            />
+                        </li>
+                    {{else}}
+                        <li class="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">{{t "accounting-sync.no-tenants"}}</li>
+                    {{/each}}
+                </ul>
+            {{/if}}
+            <div>
+                <Button @size="xs" @text={{t "accounting-sync.start-again"}} @onClick={{this.connect}} @isLoading={{@controller.connect.isRunning}} @disabled={{not this.canManage}} />
+            </div>
+        {{else if this.isLinked}}
+            {{#if this.needsReconnect}}
+                <InfoBlock @type="warning" @icon="triangle-exclamation">
+                    {{t "accounting-sync.needs-reconnect" label=@provider.label}}
+                </InfoBlock>
+            {{/if}}
+            {{#if this.pausedUntil}}
+                <InfoBlock @type="info" @icon="clock">
+                    {{t "accounting-sync.paused-until" label=@provider.label time=(format-date-fns this.pausedUntil "d MMM HH:mm")}}
+                </InfoBlock>
+            {{/if}}
+
+            <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                <div>
+                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.organisation"}}</dt>
+                    <dd class="font-semibold text-gray-900 dark:text-gray-100">{{n-a this.connection.external_name}}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.connected-by"}}</dt>
+                    <dd class="text-gray-900 dark:text-gray-100">
+                        {{n-a this.connectedBy}}{{#if this.connection.connected_at}} · {{format-date-fns this.connection.connected_at "d MMM yyyy"}}{{/if}}
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.last-sync"}}</dt>
+                    <dd class="text-gray-900 dark:text-gray-100">
+                        {{#if this.connection.last_synced_at}}{{format-date-fns this.connection.last_synced_at "d MMM yyyy HH:mm"}}{{else}}{{t "accounting-sync.never"}}{{/if}}
+                    </dd>
+                </div>
+                {{#if this.connection.last_pulled_at}}
+                    <div>
+                        <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.last-pull"}}</dt>
+                        <dd class="text-gray-900 dark:text-gray-100">{{format-date-fns this.connection.last_pulled_at "d MMM yyyy HH:mm"}}</dd>
+                    </div>
+                {{/if}}
+            </dl>
+
+            {{#if this.connection.last_error}}
+                <p class="text-xs text-red-600 dark:text-red-300">
+                    {{t "accounting-sync.last-error"}}
+                    {{this.connection.last_error}}{{#if this.connection.last_error_at}} · {{format-date-fns this.connection.last_error_at "d MMM HH:mm"}}{{/if}}
+                </p>
+            {{/if}}
+
+            <div class="flex flex-wrap items-center gap-2">
+                {{#if this.needsReconnect}}
+                    {{#if @provider.connectButton}}
+                        <LazyEngineComponent @component={{@provider.connectButton}} as |ConnectButton|>
+                            <ConnectButton
+                                @connection={{this.connection}}
+                                @provider={{@provider}}
+                                @controller={{@controller}}
+                                @onConnect={{this.connect}}
+                                @isLoading={{@controller.connect.isRunning}}
+                                @disabled={{not this.canManage}}
+                            />
+                        </LazyEngineComponent>
+                    {{else}}
+                        <Button
+                            @size="xs"
+                            @type="primary"
+                            @icon="plug"
+                            @text={{t "accounting-sync.reconnect"}}
+                            @onClick={{this.connect}}
+                            @isLoading={{@controller.connect.isRunning}}
+                            @disabled={{not this.canManage}}
+                        />
+                    {{/if}}
+                {{else if this.isPaused}}
+                    <Button
+                        @size="xs"
+                        @icon="play"
+                        @text={{t "accounting-sync.resume"}}
+                        @onClick={{this.resume}}
+                        @isLoading={{@controller.resume.isRunning}}
+                        @disabled={{not this.canManage}}
+                    />
+                {{else}}
+                    <Button
+                        @size="xs"
+                        @icon="pause"
+                        @text={{t "accounting-sync.pause"}}
+                        @onClick={{this.pause}}
+                        @isLoading={{@controller.pause.isRunning}}
+                        @disabled={{not this.canManage}}
+                    />
+                {{/if}}
+                <Button @size="xs" @type="danger" @icon="link-slash" @text={{t "accounting-sync.disconnect"}} @onClick={{this.disconnect}} @disabled={{not this.canManage}} />
+            </div>
+        {{else}}
+            {{#if @provider.connectButton}}
+                <LazyEngineComponent @component={{@provider.connectButton}} as |ConnectButton|>
+                    <ConnectButton
+                        @connection={{this.connection}}
+                        @provider={{@provider}}
+                        @controller={{@controller}}
+                        @onConnect={{this.connect}}
+                        @isLoading={{@controller.connect.isRunning}}
+                        @disabled={{not this.canManage}}
+                    />
+                </LazyEngineComponent>
+            {{else}}
+                <Button
+                    @size="sm"
+                    @type="primary"
+                    @icon="plug"
+                    @text={{if this.failure (t "accounting-sync.try-again") (t "accounting-sync.connect" label=@provider.label)}}
+                    @onClick={{this.connect}}
+                    @isLoading={{@controller.connect.isRunning}}
+                    @disabled={{not this.canManage}}
+                />
+            {{/if}}
+            {{#if this.keptOrganisation}}
+                <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                    <span>{{t "accounting-sync.still-linked" organisation=this.keptOrganisation}}</span>
+                    <Button @size="xs" @icon="eraser" @text={{t "accounting-sync.reset"}} @onClick={{this.reset}} @disabled={{not this.canManage}} />
+                </div>
+            {{/if}}
+        {{/if}}
+
+        {{#if (and this.canEditCredentials (not this.notConfigured))}}
+            <div>
+                <Button @size="xs" @icon="key" @text={{t "accounting-sync.credentials-edit"}} @onClick={{this.editCredentials}} @isLoading={{@controller.editCredentials.isRunning}} />
+            </div>
+        {{/if}}
+
+        <RegistryYield @registry="ledger:component:accounting-sync:connection" as |RegistryComponent|>
+            <RegistryComponent @connection={{this.connection}} @provider={{@provider}} @controller={{@controller}} />
+        </RegistryYield>
+    </div>
+</section>

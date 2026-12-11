@@ -5,6 +5,7 @@ common:
   ledger: Головна книга
   overview: Огляд
   transactions: Транзакції
+  unauthorized-access: Ви не маєте дозволу на доступ до цього ресурсу.
 
 resource:
   account: Рахунок
@@ -89,6 +90,7 @@ menu:
   invoice-settings: Налаштування рахунків
   payment-settings: Налаштування платежів
   accounting-settings: Бухгалтерські налаштування
+  extensions: Розширення
 
 invoice:
   no-transactions: Для цього рахунка-фактури немає записаних транзакцій.
@@ -105,3 +107,179 @@ invoice:
     send: Надіслати рахунок
     void: Анулювати рахунок
     edit: Редагувати рахунок
+accounting-sync:
+  title: Синхронізація з бухгалтерією
+  subtitle: Передавайте рахунки та платежі з Ledger до бухгалтерської системи.
+  menu-description: Підключіть бухгалтерську систему та стежте за тим, що до неї надіслано.
+  accounting-system: бухгалтерська система
+  loading: Завантаження…
+  load-failed: Не вдалося завантажити синхронізацію з бухгалтерією.
+  try-again: Спробувати ще раз
+  save: Зберегти
+  close: Закрити
+  empty-title: Розширення для бухгалтерії не встановлено
+  empty-body: Встановіть розширення для бухгалтерії, наприклад Xero або QuickBooks Online, щоб надсилати рахунки та платежі до вашої бухгалтерської системи.
+  connect-first: Спершу підключіть бухгалтерську систему.
+  provider: Бухгалтерська система
+  provider-description: Надсилати рахунки та платежі до {label}.
+  tab-connection: Підключення
+  tab-mapping: Відповідності
+  tab-options: Параметри
+  tab-log: Журнал
+  state-connected: Підключено
+  state-pending: Виберіть організацію
+  state-needs_reconnect: Потрібно підключити знову
+  state-paused: Призупинено
+  state-not_connected: Не підключено
+  state-not_configured: Не налаштовано
+  connect: Підключити {label}
+  reconnect: Підключити знову
+  disconnect: Відключити
+  disconnect-title: Відключити {label}?
+  disconnect-body: До {label} більше нічого не надсилатиметься і з неї нічого не зчитуватиметься. Уже надіслане залишиться там.
+  pause: Призупинити
+  resume: Відновити
+  start-again: Почати знову
+  choose-tenant: Цей вхід відкриває доступ до кількох організацій {label}. Виберіть ту, яку слід підключити.
+  use-tenant: Підключити цю
+  no-tenants: Жодної організації не отримано. Почніть знову.
+  not-configured: Адміністратор має додати облікові дані застосунку {label}.
+  needs-reconnect: '{label} потрібно підключити знову. Записи утримуються й будуть надіслані після повторного підключення.'
+  paused-until: '{label} призупинено до {time}; синхронізація відновиться сама.'
+  organisation: Організація
+  connected-by: Підключив(ла)
+  last-sync: Остання синхронізація
+  last-pull: Платежі востаннє перевірено
+  last-error: 'Остання помилка:'
+  never: Ніколи
+  connected-notice: '{label} підключено.'
+  pending-notice: Виберіть організацію {label} для підключення.
+  error-notice: Не вдалося підключити {label}.
+  paused-notice: '{label} призупинено.'
+  resumed-notice: '{label} знову синхронізується.'
+  disconnected-notice: '{label} відключено.'
+  mapping-incomplete: Відповідності для {label} неповні
+  open-mapping: Відкрити відповідності
+  mapping-sales: Рахунок продажів
+  mapping-sales-help: Рахунок у {label}, на який проводяться рядки рахунків.
+  mapping-sales-row: Рядки рахунків
+  mapping-payments: Рахунки для платежів
+  mapping-payments-help: Рахунок у {label}, на який надходить платіж, залежно від способу оплати.
+  mapping-payment-method: Спосіб оплати
+  mapping-payment-default: Будь-який інший спосіб
+  mapping-taxes: Податкові ставки
+  mapping-taxes-help: Податкова ставка в {label} для кожного відсотка податку в рахунках.
+  mapping-tax: Податок
+  mapping-no-taxes: У рахунках ще не використовується жоден податок.
+  mapping-ledger: Ledger
+  mapping-choose: Виберіть…
+  mapping-refresh: Оновити з {label}
+  mapping-refreshed: Списки оновлено з {label}.
+  mapping-fetched: Списки з {label} станом на {time}.
+  mapping-saved: Відповідності збережено.
+  mapping-archived: У {label} це заархівовано. Виберіть інше.
+  archived: заархівовано
+  options-invoices: Рахунки
+  options-payments: Платежі та контакти
+  options-provider: Параметри {label}
+  options-saved: Параметри збережено.
+  trigger: Надсилати рахунки
+  trigger-help: Коли рахунок надсилається до {label}.
+  trigger-on_send: Коли їх надіслано в Ledger
+  trigger-manual: Лише після натискання «Синхронізувати»
+  start-date: Дата початку
+  start-date-help: Рахунки з ранішою датою не надсилаються автоматично. Порожнє поле означає без обмеження.
+  push-payments: Надсилати платежі
+  push-payments-help: Надсилати платіж, записаний у Ledger, до {label}.
+  pull-payments: Зчитувати платежі
+  pull-payments-help: Записувати в Ledger платіж, внесений у {label}.
+  update-contacts: Оновлювати контакти
+  update-contacts-help: Змінювати контакт у {label}, коли клієнт змінюється в Ledger. Якщо вимкнено, контакт лише створюється або пов’язується.
+  filter-state: Стан
+  filter-record: Запис
+  filter-from: Від
+  filter-to: До
+  filter-all: Усі
+  filter-clear: Очистити
+  job-in_progress: У процесі
+  job-queued: У черзі
+  job-running: Виконується
+  job-waiting: Повторна спроба
+  job-held: Утримується
+  job-blocked: Заблоковано
+  job-succeeded: Синхронізовано
+  job-skipped: Пропущено
+  job-failed: Помилка
+  job-cancelled: Скасовано
+  record-customer: Клієнт
+  record-invoice: Рахунок
+  record-payment: Платіж
+  action-push_contact: Надіслати контакт
+  action-push_invoice: Надіслати рахунок
+  action-void_invoice: Анулювати рахунок
+  action-push_payment: Надіслати платіж
+  action-pull_payments: Зчитати платежі
+  log-when: Коли
+  log-record: Запис
+  log-action: Дія
+  log-state: Стан
+  log-message: Повідомлення
+  log-actions: Дії
+  log-attempts: '{count, plural, one {# спроба} few {# спроби} many {# спроб} other {# спроби}}'
+  log-showing: '{from}–{to} із {total}'
+  log-page: Сторінка {page} з {pages}
+  log-previous: Попередня сторінка
+  log-next: Наступна сторінка
+  log-empty: У черзі ще нічого не було.
+  log-no-match: Немає записів за цими фільтрами.
+  retry: Повторити
+  retry-all: Повторити всі з помилкою
+  retry-queued: Знову додано до черги.
+  retry-all-queued: '{count, plural, =0 {Немає чого повторювати.} one {# запис знову додано до черги.} few {# записи знову додано до черги.} many {# записів знову додано до черги.} other {# запису знову додано до черги.}}'
+  backfill: Синхронізувати рахунки від дати
+  backfill-help: Додати до черги всі рахунки з цієї дати, яких ще немає в {label}.
+  backfill-since: Від
+  backfill-button: Синхронізувати рахунки
+  backfill-none: Від {since} немає рахунків для синхронізації.
+  backfill-title: Синхронізувати рахунки з {label}?
+  backfill-body: '{count, plural, one {# рахунок} few {# рахунки} many {# рахунків} other {# рахунку}} від {since} буде додано до черги для {label}.'
+  backfill-confirm: '{count, plural, one {Синхронізувати # рахунок} few {Синхронізувати # рахунки} many {Синхронізувати # рахунків} other {Синхронізувати # рахунку}}'
+  backfill-queued: '{count, plural, one {# рахунок додано до черги.} few {# рахунки додано до черги.} many {# рахунків додано до черги.} other {# рахунку додано до черги.}}'
+  job-title: 'Синхронізація: {record}'
+  job-next-attempt: Наступна спроба {time}
+  job-message: Повідомлення від {label}
+  job-link: У {label}
+  job-attempts: Спроби
+  job-attempt: Спроба {number}
+  job-no-attempts: Спроб ще не було.
+  open-in-ledger: Відкрити в Ledger
+  view-in: Переглянути в {label}
+  link-pending: Очікує
+  link-synced: Синхронізовано
+  link-failed: Помилка
+  link-needs_attention: Змінено там
+  link-out_of_sync: Не синхронізовано
+  link-skipped: Пропущено
+  link-voided: Анульовано
+  link-deleted_there: Видалено там
+  link-none: Не синхронізовано
+  resolve-overwrite: Перезаписати
+  resolve-stop: Не синхронізувати цей рахунок
+  resolve-recreate: Створити знову
+  resolved-overwrite: Додано до черги для перезапису.
+  resolved-stop: Цей запис більше не синхронізується.
+  resolved-recreate: Додано до черги для повторного створення.
+  column: Синхронізація
+  sync-now: Синхронізувати
+  sync-queued: Додано до черги синхронізації.
+  reset: Скинути
+  reset-title: Скинути {label}?
+  reset-body: 'Усе, що Ledger знає про {organisation}, буде видалено: які рахунки та платежі надіслано, відповідності та зчитані списки. У {label} нічого не зміниться. Після цього можна підключити іншу організацію.'
+  reset-notice: '{label} скинуто.'
+  still-linked: Досі пов’язано з {organisation}. Підключіть її знову, щоб продовжити, або скиньте, щоб використати іншу організацію.
+  credentials-add: Додати облікові дані застосунку
+  credentials-edit: Облікові дані застосунку
+  credentials-title: Облікові дані застосунку {label}
+  credentials-help: Облікові дані застосунку, який цей екземпляр зареєстрував у {label}. Через нього підключаються всі організації цього екземпляра.
+  credentials-env: '{label} налаштовано через середовище сервера. Тут ще нічого не збережено.'
+  credentials-saved: Облікові дані застосунку {label} збережено.

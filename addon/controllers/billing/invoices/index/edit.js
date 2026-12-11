@@ -10,6 +10,7 @@ export default class BillingInvoicesIndexEditController extends Controller {
     @service modalsManager;
     @service intl;
     @service events;
+    @service universe;
 
     @tracked overlay;
 
@@ -36,6 +37,7 @@ export default class BillingInvoicesIndexEditController extends Controller {
                 this.formRef.resetItems(invoice);
             }
             this.events.trackResourceUpdated(invoice);
+            this.universe.trigger('ledger.invoice.updated', invoice);
             this.overlay?.close();
             yield this.hostRouter.transitionTo('console.ledger.billing.invoices.index.details', invoice);
             this.notifications.success(

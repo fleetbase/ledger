@@ -1,11 +1,29 @@
 import Controller from '@ember/controller';
 import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
+import { isArray } from '@ember/array';
+import { MENU_REGISTRY, MENU_SECTIONS, UNSECTIONED, panelSlug } from '../utils/extension-registry';
+import { VIEW_PERMISSION } from '../utils/accounting-sync';
 
 export default class ApplicationController extends Controller {
     @service fetch;
+    @service universe;
+    @service('universe/menu-service') menuService;
+    @service abilities;
+    @service intl;
 
+    routePrefix = 'console.ledger.';
+
+    /**
+     * The sidebar: Ledger's own sections, each with the items other extensions
+     * registered for it in `engine:ledger`, then an "Extensions" group for
+     * registered items with no section, then one group per registered menu panel.
+     */
     get navigationItems() {
+        return [...this.coreNavigationItems, this.extensionsBranch, ...this.registryPanelItems].filter((item) => item.children?.length || item.route || item.url || item.onClick);
+    }
+
+    get coreNavigationItems() {
         return [
             {
                 label: 'Dashboard',
@@ -15,10 +33,11 @@ export default class ApplicationController extends Controller {
                 keywords: ['overview', 'metrics', 'finance dashboard'],
             },
             {
+                id: 'billing',
                 label: 'Billing',
                 description: 'Invoices and reusable invoice templates.',
                 icon: 'file-invoice-dollar',
-                children: [
+                children: this.withRegistryItems('billing', [
                     {
                         label: 'Invoices',
                         description: 'Create, send, and manage customer invoices.',
@@ -33,13 +52,14 @@ export default class ApplicationController extends Controller {
                         route: 'console.ledger.billing.invoice-templates.index',
                         keywords: ['templates', 'invoice design', 'documents'],
                     },
-                ],
+                ]),
             },
             {
+                id: 'payments',
                 label: 'Payments',
                 description: 'Transactions, wallets, and payment gateways.',
                 icon: 'money-bill-transfer',
-                children: [
+                children: this.withRegistryItems('payments', [
                     {
                         label: 'Transactions',
                         description: 'Review payment and wallet transaction history.',
@@ -75,13 +95,14 @@ export default class ApplicationController extends Controller {
                         route: 'console.ledger.payments.gateways.index',
                         keywords: ['stripe', 'payment providers', 'checkout'],
                     },
-                ],
+                ]),
             },
             {
+                id: 'accounting',
                 label: 'Accounting',
                 description: 'Chart of accounts, journals, and general ledger.',
                 icon: 'calculator',
-                children: [
+                children: this.withRegistryItems('accounting', [
                     {
                         label: 'Chart of Accounts',
                         description: 'Manage the ledger account structure.',
@@ -103,13 +124,14 @@ export default class ApplicationController extends Controller {
                         route: 'console.ledger.accounting.general-ledger',
                         keywords: ['ledger', 'posted transactions', 'account activity'],
                     },
-                ],
+                ]),
             },
             {
+                id: 'reports',
                 label: 'Reports',
                 description: 'Financial statements and operational reports.',
                 icon: 'chart-line',
-                children: [
+                children: this.withRegistryItems('reports', [
                     {
                         label: 'Income Statement',
                         description: 'Revenue, expenses, and net income.',
@@ -152,13 +174,14 @@ export default class ApplicationController extends Controller {
                         route: 'console.ledger.reports.wallet-summary',
                         keywords: ['wallet report', 'balances'],
                     },
-                ],
+                ]),
             },
             {
+                id: 'settings',
                 label: 'Settings',
                 description: 'Ledger billing, payment, and accounting settings.',
                 icon: 'gear',
-                children: [
+                children: this.withRegistryItems('settings', [
                     {
                         label: 'Invoice Settings',
                         description: 'Configure invoice numbering, defaults, and templates.',
@@ -180,9 +203,154 @@ export default class ApplicationController extends Controller {
                         route: 'console.ledger.settings.accounting',
                         keywords: ['journal automation', 'posting', 'accounts'],
                     },
-                ],
+                    {
+                        label: this.intl.t('accounting-sync.title'),
+                        description: this.intl.t('accounting-sync.menu-description'),
+                        icon: 'rotate',
+                        route: 'console.ledger.settings.accounting-sync',
+                        permission: VIEW_PERMISSION,
+                        keywords: ['xero', 'quickbooks', 'accounting system', 'sync', 'integration'],
+                    },
+                ]),
             },
         ];
+    }
+
+    get registeredMenuItems() {
+        const menuItems = this.menuService.getMenuItems(MENU_REGISTRY);
+
+        return isArray(menuItems) ? [...menuItems] : [];
+    }
+
+    get registeredMenuPanels() {
+        const menuPanels = this.menuService.getMenuPanels(MENU_REGISTRY);
+
+        return isArray(menuPanels) ? [...menuPanels] : [];
+    }
+
+    /** Registered items with no section, or with one Ledger does not have. */
+    get unsectionedMenuItems() {
+        return this.registeredMenuItems.filter((menuItem) => !MENU_SECTIONS.includes(menuItem.section));
+    }
+
+    get extensionsBranch() {
+        return {
+            id: UNSECTIONED,
+            label: this.intl.t('menu.extensions'),
+            icon: 'puzzle-piece',
+            children: this.sortByPriority(this.unsectionedMenuItems.filter((menuItem) => !menuItem.renderComponentInPlace).map((menuItem) => this.registryItem(menuItem))),
+        };
+    }
+
+    get registryPanelItems() {
+        return this.sortByPriority(
+            this.registeredMenuPanels.map((panel) => {
+                const slug = panelSlug(panel);
+                const children = this.sortByPriority((panel.items ?? []).filter((menuItem) => !menuItem.renderComponentInPlace).map((menuItem) => this.registryItem(menuItem, slug)));
+
+                return {
+                    id: slug,
+                    label: panel.intl ? this.intl.t(panel.intl) : panel.title,
+                    icon: panel.icon,
+                    visible: panel.visible,
+                    permission: panel.permission,
+                    priority: panel.priority,
+                    keywords: [panel.slug, panel.title, panel.intl].filter(Boolean),
+                    children,
+                };
+            })
+        );
+    }
+
+    /**
+     * Registered items that render their component in the sidebar footer instead
+     * of opening a page, keyed by the section being viewed (`root` at the top level).
+     */
+    get footerRegistryComponents() {
+        const inPlace = (menuItems) => menuItems.filter((menuItem) => menuItem.renderComponentInPlace && menuItem.component && this.canSee(menuItem));
+        const components = { root: inPlace(this.unsectionedMenuItems) };
+
+        components[UNSECTIONED] = components.root;
+        MENU_SECTIONS.forEach((section) => {
+            components[section] = inPlace(this.registeredMenuItems.filter((menuItem) => menuItem.section === section));
+        });
+        this.registeredMenuPanels.forEach((panel) => {
+            components[panelSlug(panel)] = inPlace(panel.items ?? []);
+        });
+
+        return components;
+    }
+
+    canSee(menuItem) {
+        if (menuItem.visible === false) {
+            return false;
+        }
+
+        return !menuItem.permission || this.abilities.can(menuItem.permission);
+    }
+
+    /**
+     * A sidebar item for a registered menu item. Clicking it opens the item's
+     * component on the `virtual` route, at `/ledger/<section>/<slug>`.
+     */
+    registryItem(menuItem, fallbackSection = UNSECTIONED) {
+        const section = menuItem.section ?? fallbackSection;
+        const registryMenuItem = {
+            ...menuItem,
+            _virtual: true,
+            section,
+            // The navigator marks an item active by its route; these all share the virtual one.
+            route: undefined,
+            label: menuItem.intl ? this.intl.t(menuItem.intl) : (menuItem.title ?? menuItem.label),
+            description: menuItem.description,
+            icon: menuItem.icon,
+            iconPrefix: menuItem.iconPrefix,
+            permission: menuItem.permission,
+            visible: menuItem.visible,
+            keywords: [menuItem.slug, menuItem.view, section, menuItem.title, menuItem.label, menuItem.intl, ...(menuItem.keywords ?? [])].filter(Boolean),
+            activeWhen: ({ routeName, router }) => this.isVirtualRouteActive(routeName, router, section, menuItem.slug, menuItem.view),
+        };
+
+        registryMenuItem.onClick = () => this.universe.transitionMenuItem(`${this.routePrefix}virtual`, registryMenuItem);
+
+        return registryMenuItem;
+    }
+
+    isVirtualRouteActive(routeName, router, section, slug, view = null) {
+        if (routeName !== `${this.routePrefix}virtual`) {
+            return false;
+        }
+
+        const { params = {}, queryParams = {} } = router?.currentRoute ?? {};
+
+        return params.section === section && params.slug === slug && (!view || queryParams.view === view);
+    }
+
+    /**
+     * Ledger's own items of a section, with the items registered for that section
+     * merged in by `priority`. Ledger's items take their position as priority
+     * (0, 1, 2…); a registered item defaults to 9, so it goes last unless it
+     * asks for a place, e.g. `priority: 0.5` to sit second.
+     */
+    withRegistryItems(section, items) {
+        const registryItems = this.registeredMenuItems.filter((menuItem) => menuItem.section === section && !menuItem.renderComponentInPlace).map((menuItem) => this.registryItem(menuItem));
+
+        return this.sortByPriority([...items.map((item, index) => ({ priority: index, ...item })), ...registryItems]);
+    }
+
+    sortByPriority(items = []) {
+        return [...items]
+            .map((item, index) => ({ item, index }))
+            .sort((a, b) => {
+                const priorityOrder = (a.item.priority ?? 0) - (b.item.priority ?? 0);
+
+                if (priorityOrder !== 0) {
+                    return priorityOrder;
+                }
+
+                return a.index - b.index;
+            })
+            .map(({ item }) => item);
     }
 
     @action

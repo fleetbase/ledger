@@ -19,6 +19,7 @@ export default buildRoutes(function () {
                     this.route('index', { path: '/' });
                     this.route('line-items');
                     this.route('transactions');
+                    this.route('virtual', { path: '/:slug' });
                 });
             });
         });
@@ -30,6 +31,7 @@ export default buildRoutes(function () {
             this.route('index', { path: '/' }, function () {
                 this.route('details', { path: '/:id' }, function () {
                     this.route('index', { path: '/' });
+                    this.route('virtual', { path: '/:slug' });
                 });
             });
         });
@@ -40,6 +42,7 @@ export default buildRoutes(function () {
                 this.route('details', { path: '/:id' }, function () {
                     this.route('index', { path: '/' });
                     this.route('transactions');
+                    this.route('virtual', { path: '/:slug' });
                 });
             });
         });
@@ -54,6 +57,7 @@ export default buildRoutes(function () {
                 this.route('setup');
                 this.route('diagnostics');
                 this.route('webhooks');
+                this.route('virtual', { path: '/:slug' });
             });
         });
     });
@@ -67,6 +71,7 @@ export default buildRoutes(function () {
                 this.route('details', { path: '/:id' }, function () {
                     this.route('index', { path: '/' });
                     this.route('ledger');
+                    this.route('virtual', { path: '/:slug' });
                 });
             });
         });
@@ -76,6 +81,7 @@ export default buildRoutes(function () {
                 this.route('edit', { path: '/:id/edit' });
                 this.route('details', { path: '/:id' }, function () {
                     this.route('index', { path: '/' });
+                    this.route('virtual', { path: '/:slug' });
                 });
             });
         });
@@ -97,5 +103,10 @@ export default buildRoutes(function () {
         this.route('invoice');
         this.route('payment');
         this.route('accounting');
+        this.route('accounting-sync');
     });
+
+    // Pages other extensions add to the sidebar through the `engine:ledger` registry.
+    // Last, and only two dynamic segments: every route above is more specific, so it wins.
+    this.route('virtual', { path: '/:section/:slug' });
 });

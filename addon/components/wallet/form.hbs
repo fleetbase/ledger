@@ -136,8 +136,16 @@
                 />
             </InputGroup>
 
+            <RegistryYield @registry="ledger:component:wallet:form:details" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+
         </div>
     </ContentPanel>
+
+    <RegistryYield @registry="ledger:component:wallet:form" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
 
     <Spacer @height="100px" />
 </div>

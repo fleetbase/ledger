@@ -11,6 +11,7 @@ export default class BillingInvoicesIndexNewController extends Controller {
     @service notifications;
     @service intl;
     @service events;
+    @service universe;
     @service currentUser;
 
     @tracked overlay;
@@ -81,6 +82,7 @@ export default class BillingInvoicesIndexNewController extends Controller {
                 this.formRef.resetItems(invoice);
             }
             this.events.trackResourceCreated(invoice);
+            this.universe.trigger('ledger.invoice.created', invoice);
             this.overlay?.close();
             yield this.hostRouter.refresh();
             yield this.hostRouter.transitionTo('console.ledger.billing.invoices.index.details', invoice);

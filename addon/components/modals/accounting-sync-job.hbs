@@ -1,0 +1,90 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}} as |options modal|>
+    <div class="modal-body-container space-y-4">
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-semibold text-gray-900 dark:text-white">{{options.labels.action}}</span>
+            <Badge @status={{options.labels.colour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{options.labels.state}} />
+            {{#if this.job.next_attempt_at}}
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.job-next-attempt" time=(format-date-fns this.job.next_attempt_at "d MMM HH:mm")}}</span>
+            {{/if}}
+            <span class="flex-1"></span>
+            {{#if this.canOpenRecord}}
+                <Button @size="xs" @icon="file-invoice-dollar" @text={{t "accounting-sync.open-in-ledger"}} @onClick={{fn this.openRecord modal}} />
+            {{/if}}
+            {{#if this.link.external_url}}
+                <a href={{this.link.external_url}} target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-default">
+                    <FaIcon @icon="arrow-up-right-from-square" class="mr-1" />
+                    {{t "accounting-sync.view-in" label=this.providerLabel}}
+                </a>
+            {{/if}}
+        </div>
+
+        {{#if this.job.error_message}}
+            <InfoBlock @type="danger" @icon="triangle-exclamation">
+                <div class="font-semibold">{{t "accounting-sync.job-message" label=this.providerLabel}}</div>
+                <div class="mt-1 break-words">{{this.job.error_message}}</div>
+            </InfoBlock>
+        {{/if}}
+
+        {{#if this.link}}
+            <div class="rounded-md border border-gray-200 p-3 dark:border-gray-700">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.job-link" label=this.providerLabel}}</span>
+                    {{#if this.link.external_number}}
+                        <span class="font-mono text-xs text-gray-900 dark:text-gray-100">{{this.link.external_number}}</span>
+                    {{/if}}
+                    {{#if this.linkState}}
+                        <Badge @status={{this.linkColour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{this.linkState}} />
+                    {{/if}}
+                </div>
+                {{#if this.link.state_reason}}
+                    <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">{{this.link.state_reason}}</p>
+                {{/if}}
+                {{#if this.resolutions.length}}
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        {{#each this.resolutions as |resolution|}}
+                            <Button @size="xs" @type={{resolution.type}} @text={{resolution.label}} @onClick={{fn this.resolve resolution modal}} @disabled={{not this.canManage}} />
+                        {{/each}}
+                    </div>
+                {{/if}}
+            </div>
+        {{/if}}
+
+        <div>
+            <h4 class="mb-1 text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{t "accounting-sync.job-attempts"}}</h4>
+            <ul class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+                {{#each this.attempts as |attempt|}}
+                    <li class="px-3 py-2">
+                        <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                            {{#if attempt.attempt}}
+                                <span class="font-semibold text-gray-900 dark:text-gray-100">{{t "accounting-sync.job-attempt" number=attempt.attempt}}</span>
+                            {{/if}}
+                            {{#if attempt.created_at}}
+                                <span>{{format-date-fns attempt.created_at "d MMM yyyy HH:mm:ss"}}</span>
+                            {{/if}}
+                            {{#if attempt.provider_status}}
+                                <span class="font-mono">HTTP {{attempt.provider_status}}</span>
+                            {{/if}}
+                            {{#if attempt.duration_ms}}
+                                <span>{{attempt.duration_ms}} ms</span>
+                            {{/if}}
+                        </div>
+                        <p class="mt-0.5 text-sm text-gray-900 dark:text-gray-100">{{attempt.summary}}</p>
+                        {{#if attempt.provider_body}}
+                            <pre
+                                class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-gray-50 p-2 font-mono text-[11px] text-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                            >{{attempt.provider_body}}</pre>
+                        {{/if}}
+                    </li>
+                {{else}}
+                    <li class="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">{{t "accounting-sync.job-no-attempts"}}</li>
+                {{/each}}
+            </ul>
+        </div>
+
+        {{#if this.canRetry}}
+            <div>
+                <Button @size="sm" @type="primary" @icon="rotate" @text={{t "accounting-sync.retry"}} @onClick={{fn this.retry modal}} @disabled={{not this.canManage}} />
+            </div>
+        {{/if}}
+    </div>
+</Modal::Default>

@@ -2,16 +2,22 @@ import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
+import { registeredTabs } from '../../../../utils/extension-registry';
 
 export default class AccountingJournalIndexDetailsController extends Controller {
+    @service('universe/menu-service') menuService;
     @service notifications;
     @service modalsManager;
     @service hostRouter;
+    @service events;
 
     @tracked overlay = null;
 
     get tabs() {
-        return [{ label: 'Overview', route: 'accounting.journal.index.details.index' }];
+        return [
+            { label: 'Overview', route: 'accounting.journal.index.details.index' },
+            ...registeredTabs(this.menuService, 'ledger:component:journal:details', 'accounting.journal.index.details.virtual'),
+        ];
     }
 
     get actionButtons() {
@@ -38,6 +44,7 @@ export default class AccountingJournalIndexDetailsController extends Controller 
                 modal.startLoading();
                 try {
                     await entry.destroyRecord();
+                    this.events.trackResourceDeleted(entry);
                     this.notifications.success('Journal entry deleted.');
                     this.hostRouter.transitionTo('accounting.journal.index');
                     modal.done();

@@ -95,6 +95,10 @@
                 />
             </InputGroup>
 
+            <RegistryYield @registry="ledger:component:journal:form:details" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+
         </div>
     </ContentPanel>
 
@@ -179,6 +183,10 @@
             </InputGroup>
         </div>
     </ContentPanel>
+
+    <RegistryYield @registry="ledger:component:journal:form" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
 
     <Spacer @height="100px" />
 </div>
