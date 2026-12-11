@@ -268,17 +268,6 @@ if (!class_exists('Fleetbase\Ai\Support\AiRelativeDateResolver') && class_exists
     eval('namespace Fleetbase\Ai\Support; class AiRelativeDateResolver { public function __construct($parser = null) {} public function resolveDateTime(string $prompt, ?string $timezone = null): ?\Illuminate\Support\Carbon { if (preg_match("/(\d+)\s+days?\s+from\s+now/i", $prompt, $matches)) { return \Illuminate\Support\Carbon::now($timezone)->addDays((int) $matches[1]); } return null; } public function resolveWindow(string $prompt, ?string $timezone = null): ?array { $timezone = $timezone ?: date_default_timezone_get(); $now = \Illuminate\Support\Carbon::now($timezone); if (str_contains(strtolower($prompt), "last week")) { $start = $now->copy()->subWeek()->startOfWeek(); $end = $now->copy()->subWeek()->endOfWeek(); return ["label" => "last week", "timezone" => $timezone, "start" => $start, "end" => $end]; } if (str_contains(strtolower($prompt), "yesterday")) { $start = $now->copy()->subDay()->startOfDay(); $end = $now->copy()->subDay()->endOfDay(); return ["label" => "yesterday", "timezone" => $timezone, "start" => $start, "end" => $end]; } return null; } }');
 }
 
-// Fleet-Ops' cash hand-overs (driver cash), for the Fleet-Ops releases that don't ship them yet:
-// the hand-over model on its `cash_handovers` table, and `CashHandovers::heldOrders()`, which
-// here returns the rows a test puts in `CashHandovers::$held` under the driver's uuid.
-if (!class_exists('Fleetbase\FleetOps\Models\CashHandover') && class_exists('Illuminate\Database\Eloquent\Model')) {
-    eval('namespace Fleetbase\FleetOps\Models; class CashHandover extends \Illuminate\Database\Eloquent\Model { use \Illuminate\Database\Eloquent\SoftDeletes; protected $table = "cash_handovers"; protected $primaryKey = "uuid"; public $incrementing = false; protected $keyType = "string"; protected $guarded = []; protected $casts = ["orders" => "array", "meta" => "array", "amount_expected" => "integer", "amount_counted" => "integer", "difference" => "integer", "handed_at" => "datetime", "confirmed_at" => "datetime"]; public function driver(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(Driver::class, "driver_uuid", "uuid"); } }');
-}
-
-if (!class_exists('Fleetbase\FleetOps\Support\CashHandovers') && class_exists('Illuminate\Support\Collection')) {
-    eval('namespace Fleetbase\FleetOps\Support; class CashHandovers { public const LOOKBACK_DAYS = 45; public static array $held = []; public static function heldOrders($driver): \Illuminate\Support\Collection { return collect(static::$held[$driver->uuid] ?? []); } }');
-}
-
 set_error_handler(function (int $severity, string $message): bool {
     if (str_contains($message, '/pestphp/pest/vendor/autoload.php')) {
         return true;
