@@ -1,4 +1,4 @@
-> v0.2.0 ~ "Extension points and accounting sync"
+> v0.1.2 ~ "Extension points and accounting sync"
 
 ---
 ## Highlights
