@@ -1,6 +1,17 @@
 <EmberWormhole @to="sidebar-menu-items">
-    <Layout::Sidebar::Navigator @items={{this.navigationItems}} @searchPlaceholder="Search Ledger..." @searchProvider={{this.searchNavigation}} />
+    <Layout::Sidebar::Navigator @items={{this.navigationItems}} @searchPlaceholder="Search Ledger..." @searchProvider={{this.searchNavigation}}>
+        <:footer as |state|>
+            {{#each (get this.footerRegistryComponents (or state.currentParent.id "root")) as |menuItem|}}
+                {{component (lazy-engine-component menuItem.component) params=menuItem.componentParams}}
+            {{/each}}
+        </:footer>
+    </Layout::Sidebar::Navigator>
 </EmberWormhole>
 <Layout::Section::Container>
     {{outlet}}
 </Layout::Section::Container>
+
+{{! template-lint-disable no-potential-path-strings }}
+<RegistryYield @registry="@fleetbase/ledger-engine" as |RegistryComponent|>
+    <RegistryComponent @controller={{this}} />
+</RegistryYield>

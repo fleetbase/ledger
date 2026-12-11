@@ -3,9 +3,10 @@
 namespace Fleetbase\Ledger\Observers;
 
 use Fleetbase\Ledger\Events\InvoiceCreated;
-use Fleetbase\Ledger\Events\InvoicePaid;
+use Fleetbase\Ledger\Events\InvoiceDeleted;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Services\RevenueLifecycleService;
+use Fleetbase\Ledger\Support\InvoiceEvents;
 
 class InvoiceObserver
 {
@@ -30,13 +31,17 @@ class InvoiceObserver
      */
     public function updated(Invoice $invoice)
     {
-        // Fire InvoicePaid event if status changed to paid
-        if ($invoice->wasChanged('status') && $invoice->status === 'paid') {
-            event(new InvoicePaid($invoice));
+        if (!$invoice->wasChanged('status')) {
+            return;
         }
 
-        if ($invoice->wasChanged('status') && in_array($invoice->status, ['void', 'voided', 'cancelled', 'canceled'], true)) {
-            $this->revenueLifecycleService->handleInvoiceCanceled($invoice, (string) $invoice->getOriginal('status'));
+        $previousStatus = (string) $invoice->getOriginal('status');
+
+        // InvoiceStatusChanged, then InvoiceSent, InvoicePaid or InvoiceVoided for the status reached.
+        InvoiceEvents::statusChanged($invoice, $previousStatus);
+
+        if (InvoiceEvents::isVoidStatus($invoice->status)) {
+            $this->revenueLifecycleService->handleInvoiceCanceled($invoice, $previousStatus);
         }
     }
 
@@ -47,6 +52,15 @@ class InvoiceObserver
         }
 
         $this->revenueLifecycleService->handleInvoiceDeleting($invoice);
+    }
+
+    public function deleted(Invoice $invoice): void
+    {
+        if ($invoice->isForceDeleting()) {
+            return;
+        }
+
+        event(new InvoiceDeleted($invoice));
     }
 
     public function restored(Invoice $invoice): void

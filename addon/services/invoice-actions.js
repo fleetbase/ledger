@@ -1,7 +1,31 @@
 import ResourceActionService from '@fleetbase/ember-core/services/resource-action';
+import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
+import { isArray } from '@ember/array';
+import { registeredPanelTabs } from '../utils/extension-registry';
+
+/**
+ * What the Record Payment form offers when `GET ledger/int/v1/payment-methods`
+ * cannot be reached. The same list the API returns when no extension has
+ * registered a payment method of its own.
+ */
+export const DEFAULT_PAYMENT_METHODS = [
+    { label: 'Bank Transfer', value: 'bank_transfer' },
+    { label: 'Cash', value: 'cash' },
+    { label: 'Cheque', value: 'cheque' },
+    { label: 'Credit Card', value: 'credit_card' },
+    { label: 'Debit Card', value: 'debit_card' },
+    { label: 'PayPal', value: 'paypal' },
+    { label: 'Stripe', value: 'stripe' },
+    { label: 'Other', value: 'other' },
+];
 
 export default class InvoiceActionsService extends ResourceActionService {
+    @service('universe/menu-service') menuService;
+
+    /** The payment methods the API returned, kept for the session. */
+    paymentMethods = null;
+
     constructor() {
         super(...arguments);
         this.initialize('ledger-invoice', {
@@ -22,7 +46,12 @@ export default class InvoiceActionsService extends ResourceActionService {
             return this.resourceContextPanel.open({
                 content: 'invoice/form',
                 title: this.intl.t('common.create-a-new-resource', { resource: this.intl.t('resource.invoice')?.toLowerCase() }),
-                saveOptions: { callback: this.refresh },
+                saveOptions: {
+                    callback: (saved) => {
+                        this.universe.trigger('ledger.invoice.created', saved ?? invoice);
+                        this.refresh();
+                    },
+                },
                 resource: invoice,
                 ...options,
             });
@@ -32,7 +61,12 @@ export default class InvoiceActionsService extends ResourceActionService {
             return this.resourceContextPanel.open({
                 content: 'invoice/form',
                 title: this.intl.t('common.edit-resource-name', { resourceName: invoice.public_id }),
-                saveOptions: { callback: this.refresh },
+                saveOptions: {
+                    callback: (saved) => {
+                        this.universe.trigger('ledger.invoice.updated', saved ?? invoice);
+                        this.refresh();
+                    },
+                },
                 resource: invoice,
                 ...options,
             });
@@ -41,38 +75,106 @@ export default class InvoiceActionsService extends ResourceActionService {
         view: (invoice, options = {}) => {
             return this.resourceContextPanel.open({
                 resource: invoice,
-                tabs: [{ label: this.intl.t('common.overview'), component: 'invoice/details' }],
+                tabs: [{ label: this.intl.t('common.overview'), component: 'invoice/details' }, ...registeredPanelTabs(this.menuService, 'ledger:component:invoice:details')],
                 ...options,
             });
         },
     };
 
     /**
-     * Render the invoice using its assigned template and display the HTML
-     * in a modal, with Print and Download PDF actions in the footer.
+     * Delete an invoice after a confirmation, then tell other extensions with
+     * the `ledger.invoice.deleted` universe event.
+     */
+    @action delete(invoice, options = {}, deleteOptions = {}) {
+        const taskOptions = { ...deleteOptions, ...(options?.taskOptions ?? {}) };
+        const callback = taskOptions.callback;
+
+        return super.delete(invoice, {
+            ...options,
+            taskOptions: {
+                ...taskOptions,
+                callback: (deleted) => {
+                    this.universe.trigger('ledger.invoice.deleted', deleted ?? invoice);
+
+                    if (typeof callback === 'function') {
+                        callback(deleted);
+                    }
+                },
+            },
+        });
+    }
+
+    /**
+     * Delete the selected invoices, then fire `ledger.invoice.deleted` for each.
+     */
+    @action bulkDelete(selected = [], options = {}) {
+        return super.bulkDelete(selected, {
+            ...options,
+            onSuccess: async (deleted = []) => {
+                if (typeof options?.onSuccess === 'function') {
+                    await options.onSuccess(deleted);
+                } else {
+                    await this.router.refresh();
+                    this.tableContext.untoggleSelectAll();
+                }
+
+                deleted.forEach((invoice) => this.universe.trigger('ledger.invoice.deleted', invoice));
+            },
+        });
+    }
+
+    /**
+     * The ways a payment recorded by hand can have been made, as options for
+     * the Record Payment form: Ledger's own first, then the ones extensions
+     * registered on the API. Loaded once and kept for the session; when the
+     * request fails the built-in list is used and the next call tries again.
+     *
+     * @returns {Promise<Array<{label: string, value: string, icon: ?string, description: ?string}>>}
+     */
+    async loadPaymentMethods() {
+        if (this.paymentMethods) {
+            return this.paymentMethods;
+        }
+
+        try {
+            const { payment_methods: paymentMethods } = await this.fetch.get('payment-methods', {}, { namespace: 'ledger/int/v1' });
+
+            if (isArray(paymentMethods) && paymentMethods.length > 0) {
+                this.paymentMethods = paymentMethods.map(({ key, label, icon, description }) => ({ label: label ?? key, value: key, icon, description }));
+
+                return this.paymentMethods;
+            }
+        } catch {
+            // Not reachable: fall through to the built-in list.
+        }
+
+        return DEFAULT_PAYMENT_METHODS;
+    }
+
+    /**
+     * Open the Record Payment modal for an invoice. After the payment is
+     * recorded the `ledger.invoice.payment_recorded` universe event is fired
+     * with the invoice and the payment payload.
+     *
+     * Components registered in `ledger:component:record-payment:form` render
+     * inside the form and receive these options as `@options`; what they put
+     * in `options.extra` is sent with the payment and passed to the event.
      *
      * @param {Model} invoice - A persisted ledger-invoice Ember Data record.
      * @param {Object} [options={}] - Optional overrides forwarded to modalsManager.show.
      */
     @action async recordPayment(invoice, options = {}) {
+        const paymentMethodOptions = await this.loadPaymentMethods();
         const modalOptions = {
-            title: `Record Payment — ${invoice.number}`,
-            acceptButtonText: 'Record Payment',
+            title: this.intl.t('invoice.actions.record-payment-title', { number: invoice.number }),
+            acceptButtonText: this.intl.t('invoice.actions.record-payment'),
             acceptButtonIcon: 'check-circle',
             invoice,
             amount: invoice.balance ?? 0,
-            paymentMethod: 'bank_transfer',
+            paymentMethod: (paymentMethodOptions.find((method) => method.value === 'bank_transfer') ?? paymentMethodOptions[0])?.value,
             reference: '',
-            paymentMethodOptions: [
-                { label: 'Bank Transfer', value: 'bank_transfer' },
-                { label: 'Cash', value: 'cash' },
-                { label: 'Cheque', value: 'cheque' },
-                { label: 'Credit Card', value: 'credit_card' },
-                { label: 'Debit Card', value: 'debit_card' },
-                { label: 'PayPal', value: 'paypal' },
-                { label: 'Stripe', value: 'stripe' },
-                { label: 'Other', value: 'other' },
-            ],
+            extra: {},
+            paymentMethodOptions,
             setAmount: (centsValue) => {
                 modalOptions.amount = centsValue;
             },
@@ -89,17 +191,17 @@ export default class InvoiceActionsService extends ResourceActionService {
                 }
                 modal.startLoading();
                 try {
-                    await this.fetch.post(
-                        `invoices/${invoice.id}/record-payment`,
-                        {
-                            amount: modalOptions.amount,
-                            payment_method: modalOptions.paymentMethod,
-                            reference: modalOptions.reference || null,
-                        },
-                        { namespace: 'ledger/int/v1' }
-                    );
+                    const payment = {
+                        ...modalOptions.extra,
+                        amount: modalOptions.amount,
+                        payment_method: modalOptions.paymentMethod,
+                        reference: modalOptions.reference || null,
+                    };
+
+                    await this.fetch.post(`invoices/${invoice.id}/record-payment`, payment, { namespace: 'ledger/int/v1' });
                     this.notifications.success('Payment recorded successfully.');
                     await invoice.reload();
+                    this.universe.trigger('ledger.invoice.payment_recorded', invoice, payment);
                     modal.done();
                 } catch (error) {
                     this.notifications.serverError(error);
@@ -111,6 +213,13 @@ export default class InvoiceActionsService extends ResourceActionService {
         this.modalsManager.show('modals/record-payment', modalOptions);
     }
 
+    /**
+     * Render the invoice using its assigned template and display the HTML
+     * in a modal, with Print and Download PDF actions in the footer.
+     *
+     * @param {Model} invoice - A persisted ledger-invoice Ember Data record.
+     * @param {Object} [options={}] - Optional overrides forwarded to modalsManager.show.
+     */
     @action async previewInvoice(invoice, options = {}) {
         const title = invoice.number ? this.intl.t('invoice.actions.preview-invoice', { number: invoice.number }) : this.intl.t('invoice.actions.preview-invoice-fallback');
 

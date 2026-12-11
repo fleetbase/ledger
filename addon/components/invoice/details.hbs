@@ -1,5 +1,9 @@
 <div class="details-wrapper" ...attributes>
 
+    <RegistryYield @registry="ledger:component:invoice:details:start" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
+
     {{! ── INVOICE INFORMATION ─────────────────────────────────────────────── }}
     <ContentPanel @title="Invoice Information" @open={{true}} @wrapperClass="bordered-top">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs dark:text-gray-100">
@@ -228,6 +232,10 @@
         </ContentPanel>
     {{/if}}
 
+    <RegistryYield @registry="ledger:component:invoice:details" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
+
     {{! ── RECORD INFO ─────────────────────────────────────────────────────── }}
     <ContentPanel @title="Record Info" @open={{false}} @wrapperClass="bordered-top">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs dark:text-gray-100">
@@ -249,6 +257,10 @@
 
         </div>
     </ContentPanel>
+
+    <RegistryYield @registry="ledger:component:invoice:details:end" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
 
     <Spacer @height="200px" />
 </div>

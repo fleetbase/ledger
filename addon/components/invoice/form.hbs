@@ -1,5 +1,9 @@
 <div class="invoice-form" ...attributes>
 
+    <RegistryYield @registry="ledger:component:invoice:form:start" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
+
     {{! ── INVOICE DETAILS ─────────────────────────────────────────────────── }}
     <ContentPanel @title="Invoice Details" @open={{true}} @wrapperClass="bordered-top">
         <div class="grid grid-cols-1 gap-2 lg:grid-cols-2 lg:gap-2 no-input-group-padding text-xs">
@@ -58,6 +62,10 @@
                 </ModelSelect>
             </InputGroup>
 
+            <RegistryYield @registry="ledger:component:invoice:form:details" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+
         </div>
     </ContentPanel>
 
@@ -115,6 +123,10 @@
         </div>
     </ContentPanel>
 
+    <RegistryYield @registry="ledger:component:invoice:form" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
+
     {{! ── LINE ITEMS ──────────────────────────────────────────────────────── }}
     <ContentPanel @title="Line Items" @open={{true}} @wrapperClass="bordered-top">
         <Invoice::LineItems @items={{this.initialItems}} @invoice={{@resource}} @currency={{this.currency}} @disabled={{cannot-write @resource}} @registerRef={{this.registerLineItemsRef}} />
@@ -140,6 +152,10 @@
 
         </div>
     </ContentPanel>
+
+    <RegistryYield @registry="ledger:component:invoice:form:end" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
 
     <Spacer @height="100px" />
 </div>

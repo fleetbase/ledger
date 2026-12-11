@@ -2,7 +2,15 @@
 
 namespace Fleetbase\Ledger\Providers;
 
+use Fleetbase\Ledger\Accounting\AccountingProviderRegistry;
+use Fleetbase\Ledger\Accounting\Listeners\NoteRefundOnSyncedInvoice;
+use Fleetbase\Ledger\Accounting\Listeners\QueueAccountingSync;
+use Fleetbase\Ledger\Accounting\Services\ConnectionManager;
+use Fleetbase\Ledger\Accounting\Services\SyncQueue;
 use Fleetbase\Ledger\Events\InvoicePaid;
+use Fleetbase\Ledger\Events\InvoicePaymentRecorded;
+use Fleetbase\Ledger\Events\InvoiceSent;
+use Fleetbase\Ledger\Events\InvoiceVoided;
 use Fleetbase\Ledger\Events\PaymentFailed;
 use Fleetbase\Ledger\Events\PaymentSucceeded;
 use Fleetbase\Ledger\Events\RefundProcessed;
@@ -12,7 +20,9 @@ use Fleetbase\Ledger\Listeners\HandleSuccessfulPayment;
 use Fleetbase\Ledger\Listeners\PostCashHandover;
 use Fleetbase\Ledger\Listeners\PostDriverCashCollected;
 use Fleetbase\Ledger\Listeners\RefreshDriverCashLimit;
+use Fleetbase\Ledger\Listeners\SendInvoiceLifecycleWebhook;
 use Fleetbase\Ledger\Listeners\SettleOrderTransaction;
+use Fleetbase\Ledger\Notifications\AccountingSyncNeedsAttention;
 use Fleetbase\Ledger\Notifications\DriverCashLimitReached;
 use Fleetbase\Ledger\PaymentGatewayManager;
 use Fleetbase\Ledger\Services\DriverCashService;
@@ -97,6 +107,14 @@ class LedgerServiceProvider extends CoreServiceProvider
         $this->app->singleton(PaymentService::class, function ($app) {
             return new PaymentService($app->make(PaymentGatewayManager::class));
         });
+
+        // Accounting sync. The registry is a singleton so an extension can add its provider with
+        // `afterResolving(AccountingProviderRegistry::class, ...)` whatever order packages load in.
+        $this->app->singleton(AccountingProviderRegistry::class, function ($app) {
+            return new AccountingProviderRegistry($app);
+        });
+        $this->app->singleton(SyncQueue::class);
+        $this->app->singleton(ConnectionManager::class);
     }
 
     /**
@@ -116,6 +134,12 @@ class LedgerServiceProvider extends CoreServiceProvider
 
         // Register event-listener bindings for the payment gateway system
         $this->registerPaymentEvents();
+
+        // Invoice moments other systems subscribe to: webhooks and socket channels.
+        $this->registerInvoiceWebhooks();
+
+        // Invoices and payments on their way to a connected accounting system.
+        $this->registerAccountingSync();
 
         // Order configs can send an order's invoice from one of their triggers.
         $this->registerOrderConfigActions();
@@ -141,12 +165,40 @@ class LedgerServiceProvider extends CoreServiceProvider
                 \Fleetbase\Ledger\Console\Commands\VerifyTalerSettlements::class,
                 \Fleetbase\Ledger\Console\Commands\VerifyTalerRefunds::class,
                 \Fleetbase\Ledger\Console\Commands\TalerSandboxE2E::class,
+                \Fleetbase\Ledger\Accounting\Console\Commands\SweepSyncQueue::class,
+                \Fleetbase\Ledger\Accounting\Console\Commands\PullPayments::class,
+                \Fleetbase\Ledger\Accounting\Console\Commands\RefreshReference::class,
+                \Fleetbase\Ledger\Accounting\Console\Commands\RefreshTokens::class,
+                \Fleetbase\Ledger\Accounting\Console\Commands\PruneSyncLogs::class,
             ]);
 
             $this->scheduleCommands(function ($schedule) {
                 $schedule->command('ledger:taler:verify-refunds')
                     ->everyFifteenMinutes()
                     ->name('ledger-taler-verify-refunds')
+                    ->withoutOverlapping();
+
+                // Accounting sync: the queue's table is the source of truth, so the sweep is what
+                // sends a row whose queue message was lost.
+                $schedule->command('ledger:accounting:sweep')
+                    ->everyMinute()
+                    ->name('ledger-accounting-sweep')
+                    ->withoutOverlapping();
+                $schedule->command('ledger:accounting:pull-payments')
+                    ->everyFifteenMinutes()
+                    ->name('ledger-accounting-pull-payments')
+                    ->withoutOverlapping();
+                $schedule->command('ledger:accounting:refresh-reference')
+                    ->daily()
+                    ->name('ledger-accounting-refresh-reference')
+                    ->withoutOverlapping();
+                $schedule->command('ledger:accounting:refresh-tokens')
+                    ->daily()
+                    ->name('ledger-accounting-refresh-tokens')
+                    ->withoutOverlapping();
+                $schedule->command('ledger:accounting:prune-logs')
+                    ->daily()
+                    ->name('ledger-accounting-prune-logs')
                     ->withoutOverlapping();
             });
         }
@@ -181,6 +233,42 @@ class LedgerServiceProvider extends CoreServiceProvider
                 }
             });
         }
+    }
+
+    /**
+     * Accounting sync: queue an invoice's moments for every accounting system its company is
+     * connected to, note refunds (which are not synced) in the sync log, and offer the
+     * "needs attention" notification in the console's notification settings.
+     *
+     * Nothing happens until an extension registers a provider and a company connects it.
+     */
+    private function registerAccountingSync(): void
+    {
+        foreach (QueueAccountingSync::EVENTS as $event) {
+            Event::listen($event, QueueAccountingSync::class);
+        }
+        Event::listen(RefundProcessed::class, NoteRefundOnSyncedInvoice::class);
+
+        if (class_exists(NotificationRegistry::class)) {
+            NotificationRegistry::register([AccountingSyncNeedsAttention::class]);
+        }
+    }
+
+    /**
+     * Send an invoice's sent, paid, voided and payment-recorded moments to webhook endpoints,
+     * and list every invoice event in core's catalogue so an endpoint can subscribe to them.
+     *
+     * The catalogue is appended to here rather than merged from a config file: `mergeConfigFrom`
+     * keeps only the first package's `api.events` list.
+     */
+    private function registerInvoiceWebhooks(): void
+    {
+        foreach ([InvoiceSent::class, InvoicePaid::class, InvoiceVoided::class, InvoicePaymentRecorded::class] as $event) {
+            Event::listen($event, SendInvoiceLifecycleWebhook::class);
+        }
+
+        $config = $this->app->make('config');
+        $config->set('api.events', array_values(array_unique(array_merge((array) $config->get('api.events', []), SendInvoiceLifecycleWebhook::catalogue()))));
     }
 
     /**

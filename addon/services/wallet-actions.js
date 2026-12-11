@@ -1,6 +1,10 @@
 import ResourceActionService from '@fleetbase/ember-core/services/resource-action';
+import { inject as service } from '@ember/service';
+import { registeredPanelTabs } from '../utils/extension-registry';
 
 export default class WalletActionsService extends ResourceActionService {
+    @service('universe/menu-service') menuService;
+
     constructor() {
         super(...arguments);
         this.initialize('ledger-wallet', {
@@ -20,6 +24,7 @@ export default class WalletActionsService extends ResourceActionService {
                 tabs: [
                     { label: this.intl.t('common.overview'), component: 'wallet/details' },
                     { label: this.intl.t('common.transactions'), component: 'wallet/transactions' },
+                    ...registeredPanelTabs(this.menuService, 'ledger:component:wallet:details'),
                 ],
                 ...options,
             });

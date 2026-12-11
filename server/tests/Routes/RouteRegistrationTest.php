@@ -21,13 +21,39 @@ test('Ledger registers public API internal resource action settings search and r
         $routes
     );
 
-    expect($routes)->toHaveCount(74)
+    expect($routes)->toHaveCount(100)
         ->and($signatures)->toContain(
             'POST|webhooks/{driver}|WebhookController@handle',
+            'GET|accounting/{provider}/callback|Public\AccountingCallbackController@handle',
+            'GET|providers|AccountingSyncController@providers',
+            'GET|providers/{provider}/app-credentials|AccountingSyncController@appCredentials',
+            'PUT|providers/{provider}/app-credentials|AccountingSyncController@saveAppCredentials',
+            'POST|connections/{provider}/connect|AccountingSyncController@connect',
+            'POST|connections/{id}/select-tenant|AccountingSyncController@selectTenant',
+            'POST|connections/{id}/disconnect|AccountingSyncController@disconnect',
+            'POST|connections/{id}/pause|AccountingSyncController@pause',
+            'POST|connections/{id}/resume|AccountingSyncController@resume',
+            'GET|connections/{id}/settings|AccountingSyncController@settings',
+            'PUT|connections/{id}/settings|AccountingSyncController@saveSettings',
+            'GET|connections/{id}/mappings|AccountingSyncMappingController@mappings',
+            'PUT|connections/{id}/mappings|AccountingSyncMappingController@saveMappings',
+            'GET|connections/{id}/reference|AccountingSyncMappingController@reference',
+            'POST|connections/{id}/reference/refresh|AccountingSyncMappingController@refreshReference',
+            'GET|connections/{id}/jobs|AccountingSyncJobController@jobs',
+            'POST|connections/{id}/retry-failed|AccountingSyncJobController@retryFailed',
+            'GET|connections/{id}/backfill|AccountingSyncJobController@backfillCount',
+            'POST|connections/{id}/backfill|AccountingSyncJobController@backfill',
+            'GET|jobs/{id}|AccountingSyncJobController@job',
+            'POST|jobs/{id}/retry|AccountingSyncJobController@retry',
+            'POST|sync|AccountingSyncJobController@sync',
+            'GET|links|AccountingSyncJobController@links',
+            'POST|links/{id}/resolve|AccountingSyncJobController@resolveLink',
             'GET|invoices/{public_id}|PublicInvoiceController@show',
             'POST|wallet/topup|Api\v1\WalletApiController@topUp',
             'RESOURCE|accounts|',
             'POST|{id}/record-payment|invoicesController@recordPayment',
+            'POST|{id}/void|invoicesController@void',
+            'GET|payment-methods|SettingController@paymentMethods',
             'POST|{id}/transfer|walletsController@transfer',
             'GET|gateways/drivers|GatewayController@drivers',
             'POST|{id}/register-webhook|gatewaysController@registerWebhook',
@@ -61,5 +87,9 @@ test('Ledger logs requests to its public API and customer invoice routes but not
         ->and($middleware['POST|invoices/{public_id}/pay|PublicInvoiceController@pay'])->toBe([Fleetbase\Http\Middleware\LogApiRequests::class])
         ->and($middleware['GET|invoices/{public_id}|PublicInvoiceController@show'])->toBe([Fleetbase\Http\Middleware\LogApiRequests::class])
         ->and($middleware['POST|webhooks/{driver}|WebhookController@handle'])->toBe([])
+        // The provider's callback carries no session; everything else about accounting sync is behind sign-in.
+        ->and($middleware['GET|accounting/{provider}/callback|Public\AccountingCallbackController@handle'])->toBe([])
+        ->and($middleware['POST|sync|AccountingSyncJobController@sync'])->toBe(['fleetbase.protected'])
+        ->and($middleware['PUT|providers/{provider}/app-credentials|AccountingSyncController@saveAppCredentials'])->toBe(['fleetbase.protected'])
         ->and($middleware['GET|gateways/drivers|GatewayController@drivers'])->toBe(['fleetbase.protected']);
 });

@@ -1,6 +1,10 @@
 import ResourceActionService from '@fleetbase/ember-core/services/resource-action';
+import { inject as service } from '@ember/service';
+import { registeredPanelTabs } from '../utils/extension-registry';
 
 export default class JournalActionsService extends ResourceActionService {
+    @service('universe/menu-service') menuService;
+
     constructor() {
         super(...arguments);
         this.initialize('ledger-journal', {
@@ -30,7 +34,7 @@ export default class JournalActionsService extends ResourceActionService {
         view: (journal, options = {}) => {
             return this.resourceContextPanel.open({
                 journal,
-                tabs: [{ label: this.intl.t('common.overview'), component: 'journal/details' }],
+                tabs: [{ label: this.intl.t('common.overview'), component: 'journal/details' }, ...registeredPanelTabs(this.menuService, 'ledger:component:journal:details')],
                 ...options,
             });
         },

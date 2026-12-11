@@ -122,9 +122,17 @@ test('purchase rate creation voids prior drafts and creates the active invoice r
     $service = new PurchaseRateObserverInvoiceService();
     $rate    = purchaseRateObserverRate(purchaseRateObserverOrder());
 
+    Fleetbase\TestSupport\EventRecorder::reset();
     (new PurchaseRateObserver($service))->created($rate);
+    $voided = array_values(array_filter(Fleetbase\TestSupport\EventRecorder::$events, fn ($event) => $event instanceof Fleetbase\Ledger\Events\InvoiceVoided));
 
-    expect(Capsule::table('ledger_invoices')->where('uuid', 'prior-draft')->value('status'))->toBe('void')
+    // The draft a newer rate replaces is voided with one query, and still announced.
+    expect($voided)->toHaveCount(1)
+        ->and($voided[0]->invoice->uuid)->toBe('prior-draft')
+        ->and($voided[0]->invoice->status)->toBe('void')
+        ->and($voided[0]->previousStatus)->toBe('draft')
+        ->and($voided[0]->reason)->toBe('superseded')
+        ->and(Capsule::table('ledger_invoices')->where('uuid', 'prior-draft')->value('status'))->toBe('void')
         ->and(Capsule::table('ledger_invoices')->where('uuid', 'prior-sent')->value('status'))->toBe('sent')
         ->and($service->calls)->toHaveCount(1)
         ->and($service->calls[0][1]['currency'])->toBe('EUR')

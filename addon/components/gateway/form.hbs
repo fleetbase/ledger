@@ -203,6 +203,10 @@
                             <InputGroup @name="Description" @wrapperClass="lg:col-span-2">
                                 <Textarea @value={{@resource.description}} class="w-full form-input" rows="2" placeholder="Optional operating notes for this gateway." disabled={{cannot-write @resource}} />
                             </InputGroup>
+
+                            <RegistryYield @registry="ledger:component:gateway:form:details" as |RegistryComponent|>
+                                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} @step={{this.currentStep}} />
+                            </RegistryYield>
                         </div>
                     </div>
 
@@ -302,6 +306,10 @@
                     </aside>
                 </section>
             {{/if}}
+
+            <RegistryYield @registry="ledger:component:gateway:form" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} @step={{this.currentStep}} />
+            </RegistryYield>
         </div>
     </div>
 

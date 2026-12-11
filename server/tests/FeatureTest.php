@@ -182,7 +182,7 @@ test('transactions use two-axis lifecycle and settlement status contract', funct
     expect($invoiceService)
         ->toContain("'status'             => Transaction::STATUS_SUCCESS")
         ->toContain("'settlement_status'  => Transaction::SETTLEMENT_STATUS_PAID")
-        ->toContain("'settled_at'         => now()");
+        ->toContain("'settled_at'         => \$paidAt");
 
     expect($walletService)
         ->toContain("'status'                 => Transaction::STATUS_SUCCESS")
@@ -299,6 +299,7 @@ test('payment gateway management renders hub catalog and full page details', fun
                 this.route('setup');
                 this.route('diagnostics');
                 this.route('webhooks');
+                this.route('virtual', { path: '/:slug' });
             });
         });";
 

@@ -264,6 +264,7 @@ test('journal creation and convenience methods preserve double-entry contracts',
     $expense = ledgerAccount('5000', Account::TYPE_EXPENSE);
     $service = new LedgerService();
 
+    Fleetbase\TestSupport\EventRecorder::reset();
     $journal = $service->createJournalEntry($cash, $revenue, 1200, 'Invoice paid', [
         'transaction_uuid'         => 'transaction-source',
         'reference'                => 'INV-100',
@@ -276,6 +277,9 @@ test('journal creation and convenience methods preserve double-entry contracts',
         'gateway_transaction_uuid' => 'gateway-100',
         'meta'                     => ['subject_uuid' => 'preserved-subject'],
     ]);
+    $posted = array_values(array_filter(Fleetbase\TestSupport\EventRecorder::$events, fn ($event) => $event instanceof Fleetbase\Ledger\Events\JournalPosted));
+    expect($posted)->toHaveCount(1)
+        ->and($posted[0]->journal->uuid)->toBe($journal->uuid);
     $expenseJournal = $service->recordExpense($expense, $cash, 200, 'Fuel', ['entry_date' => '2026-01-11']);
     $revenueJournal = $service->recordRevenue($cash, $revenue, 300, 'Extra revenue', ['entry_date' => '2026-01-12']);
     $transfer       = $service->transfer($cash, $expense, 50, 'Internal transfer', ['entry_date' => '2026-01-13']);

@@ -40,6 +40,11 @@
             <InputGroup @name="Reference" @helpText="Optional reference number or note for this payment.">
                 <Input @value={{@options.reference}} @type="text" class="w-full form-input" placeholder="e.g. bank transfer ref, cheque number" {{on "input" @options.setReference}} />
             </InputGroup>
+
+            {{! Fields other extensions add; what they put in @options.extra is sent with the payment }}
+            <RegistryYield @registry="ledger:component:record-payment:form" as |RegistryComponent|>
+                <RegistryComponent @resource={{invoice}} @invoice={{invoice}} @options={{@options}} @controller={{this}} />
+            </RegistryYield>
         {{/let}}
     </div>
 </Modal::Default>

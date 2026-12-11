@@ -99,11 +99,13 @@ function bootDriverCashListenersDatabase(): void
         $table->string('uuid')->primary();
         $table->softDeletes();
     });
+    // A payload is read with its waypoints, in their order, and its entities.
     foreach (['waypoints', 'entities'] as $tableName) {
         $schema->create($tableName, function (Blueprint $table) {
             $table->string('uuid')->primary();
             $table->string('payload_uuid')->nullable();
             $table->string('place_uuid')->nullable();
+            $table->integer('order')->nullable();
             $table->softDeletes();
         });
     }

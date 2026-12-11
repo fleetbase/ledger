@@ -10,6 +10,7 @@ export default class BillingInvoiceTemplatesIndexNewController extends Controlle
     @service invoiceTemplateActions;
     @service intl;
     @service fetch;
+    @service events;
 
     get template() {
         return this.model?.template;
@@ -74,6 +75,7 @@ export default class BillingInvoiceTemplatesIndexNewController extends Controlle
             // Push the saved record into the Ember Data store so the rest of
             // the app (e.g. the index list) reflects the new template.
             const saved = this.store.push(this.store.normalize('template', response.template ?? response));
+            this.events.trackResourceCreated(saved);
 
             this.notifications.success(`Invoice template "${saved.name}" created successfully.`);
             yield this.hostRouter.transitionTo('console.ledger.billing.invoice-templates.index');

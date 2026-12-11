@@ -115,6 +115,10 @@
                 </div>
             </aside>
         </section>
+
+        <RegistryYield @registry="ledger:component:gateway:details" as |RegistryComponent|>
+            <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+        </RegistryYield>
     {{/if}}
 
     {{#if this.showSetup}}
