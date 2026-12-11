@@ -1,7 +1,10 @@
 <?php
 
 use Fleetbase\Ledger\Events\InvoiceCreated;
+use Fleetbase\Ledger\Events\InvoiceDeleted;
 use Fleetbase\Ledger\Events\InvoicePaid;
+use Fleetbase\Ledger\Events\InvoiceStatusChanged;
+use Fleetbase\Ledger\Events\InvoiceVoided;
 use Fleetbase\Ledger\Http\Resources\v1\InvoiceItem as InvoiceItemResource;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Observers\CompanyObserver;
@@ -236,18 +239,28 @@ test('invoice observer dispatches lifecycle events and delegates terminal state 
     $observer->created($invoice);
     $observer->updated($invoice);
     expect(EventRecorder::$events[0])->toBeInstanceOf(InvoiceCreated::class)
-        ->and(EventRecorder::$events[1])->toBeInstanceOf(InvoicePaid::class);
+        ->and(EventRecorder::$events[1])->toBeInstanceOf(InvoiceStatusChanged::class)
+        ->and(EventRecorder::$events[1]->previousStatus)->toBe('sent')
+        ->and(EventRecorder::$events[2])->toBeInstanceOf(InvoicePaid::class);
 
     $invoice->status = 'voided';
     $observer->updated($invoice);
     $invoice->statusChanged = false;
     $observer->updated($invoice);
+    expect(EventRecorder::$events)->toHaveCount(5)
+        ->and(EventRecorder::$events[3])->toBeInstanceOf(InvoiceStatusChanged::class)
+        ->and(EventRecorder::$events[4])->toBeInstanceOf(InvoiceVoided::class)
+        ->and(EventRecorder::$events[4]->previousStatus)->toBe('sent');
 
     $invoice->testForceDeleting = true;
     $observer->deleting($invoice);
+    $observer->deleted($invoice);
     $invoice->testForceDeleting = false;
     $observer->deleting($invoice);
+    $observer->deleted($invoice);
     $observer->restored($invoice);
+    expect(EventRecorder::$events)->toHaveCount(6)
+        ->and(EventRecorder::$events[5])->toBeInstanceOf(InvoiceDeleted::class);
 
     expect($revenue->calls)->toBe([
         ['canceled', 'invoice-observer', 'sent', 'invoice_cancelled'],

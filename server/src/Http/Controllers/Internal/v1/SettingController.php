@@ -5,6 +5,7 @@ namespace Fleetbase\Ledger\Http\Controllers\Internal\v1;
 use Fleetbase\Http\Controllers\Controller;
 use Fleetbase\Ledger\Models\Gateway;
 use Fleetbase\Ledger\Models\InvoiceTemplate;
+use Fleetbase\Ledger\Support\PaymentMethods;
 use Fleetbase\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -177,6 +178,15 @@ class SettingController extends Controller
     // =========================================================================
     // Payment Settings
     // =========================================================================
+
+    /**
+     * The ways a payment recorded by hand can have been made: Ledger's own and the ones
+     * extensions registered with `PaymentMethods::register()`.
+     */
+    public function paymentMethods(): JsonResponse
+    {
+        return response()->json(['payment_methods' => array_values(PaymentMethods::all())]);
+    }
 
     /**
      * Return the current payment settings for the authenticated organisation.

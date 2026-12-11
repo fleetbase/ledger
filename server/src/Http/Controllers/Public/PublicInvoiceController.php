@@ -266,6 +266,7 @@ class PublicInvoiceController extends Controller
     {
         $invoice = $this->invoiceService->recordPayment($invoice, $invoice->balance, [
             'payment_method' => $driver->getCode(),
+            'origin'         => 'public',
             'reference'      => $request->input('reference'),
         ]);
 

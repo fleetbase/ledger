@@ -1,5 +1,15 @@
 <?php
 
+use Fleetbase\Ledger\Accounting\AccountingProviderRegistry;
+use Fleetbase\Ledger\Accounting\Console\Commands\PruneSyncLogs;
+use Fleetbase\Ledger\Accounting\Console\Commands\PullPayments;
+use Fleetbase\Ledger\Accounting\Console\Commands\RefreshReference;
+use Fleetbase\Ledger\Accounting\Console\Commands\RefreshTokens;
+use Fleetbase\Ledger\Accounting\Console\Commands\SweepSyncQueue;
+use Fleetbase\Ledger\Accounting\Listeners\NoteRefundOnSyncedInvoice;
+use Fleetbase\Ledger\Accounting\Listeners\QueueAccountingSync;
+use Fleetbase\Ledger\Accounting\Services\ConnectionManager;
+use Fleetbase\Ledger\Accounting\Services\SyncQueue;
 use Fleetbase\Ledger\Console\Commands\BackfillTransactionDirection;
 use Fleetbase\Ledger\Console\Commands\ProvisionLedgerDefaults;
 use Fleetbase\Ledger\Console\Commands\RepairRevenueLifecycle;
@@ -16,6 +26,8 @@ use Fleetbase\Ledger\Listeners\HandleSuccessfulPayment;
 use Fleetbase\Ledger\Listeners\PostCashHandover;
 use Fleetbase\Ledger\Listeners\PostDriverCashCollected;
 use Fleetbase\Ledger\Listeners\RefreshDriverCashLimit;
+use Fleetbase\Ledger\Listeners\SendInvoiceLifecycleWebhook;
+use Fleetbase\Ledger\Notifications\AccountingSyncNeedsAttention;
 use Fleetbase\Ledger\Notifications\DriverCashLimitReached;
 use Fleetbase\Ledger\PaymentGatewayManager;
 use Fleetbase\Ledger\Providers\LedgerServiceProvider;
@@ -35,10 +47,12 @@ use Illuminate\Support\Facades\Facade;
 final class LedgerEventDispatcherSpy
 {
     public array $listeners = [];
+    public array $all       = [];
 
     public function listen($events, $listener = null): void
     {
-        $this->listeners[$events] = $listener;
+        $this->all[]              = [$events, $listener];
+        $this->listeners[$events] = $this->listeners[$events] ?? $listener;
     }
 }
 
@@ -49,6 +63,20 @@ final class LedgerScheduleTaskSpy
     public function everyFifteenMinutes(): self
     {
         $this->calls[] = ['everyFifteenMinutes'];
+
+        return $this;
+    }
+
+    public function everyMinute(): self
+    {
+        $this->calls[] = ['everyMinute'];
+
+        return $this;
+    }
+
+    public function daily(): self
+    {
+        $this->calls[] = ['daily'];
 
         return $this;
     }
@@ -243,8 +271,35 @@ test('Ledger service provider registers singleton accounting and gateway depende
         ->and($app->make(PaymentService::class))->toBeInstanceOf(PaymentService::class);
 });
 
+test('Ledger service provider binds the accounting sync core so an extension can add its provider', function () {
+    [$provider, $app] = ledgerProvider();
+    foreach ([AccountingProviderRegistry::class, SyncQueue::class, ConnectionManager::class] as $abstract) {
+        $app->forgetInstance($abstract);
+    }
+
+    $provider->register();
+    // What an extension's own service provider does, whichever of the two loads first.
+    $app->afterResolving(AccountingProviderRegistry::class, function (AccountingProviderRegistry $registry) {
+        $registry->register('fakebooks', Fleetbase\Ledger\Tests\Accounting\FakeAccountingProvider::class);
+    });
+
+    $registry = $app->make(AccountingProviderRegistry::class);
+
+    expect($registry->keys())->toBe(['fakebooks'])
+        ->and($registry->get('fakebooks')->label())->toBe('Fakebooks')
+        ->and($app->make(AccountingProviderRegistry::class))->toBe($registry)
+        ->and($app->make(SyncQueue::class))->toBe($app->make(SyncQueue::class))
+        ->and($app->make(ConnectionManager::class))->toBe($app->make(ConnectionManager::class));
+
+    foreach ([AccountingProviderRegistry::class, SyncQueue::class, ConnectionManager::class] as $abstract) {
+        $app->forgetInstance($abstract);
+    }
+});
+
 test('Ledger service provider boots package assets events template schema commands and schedule', function () {
     [$provider, $app, $events] = ledgerProvider();
+    // Another package's webhook events are kept, and booting twice lists Ledger's once.
+    config()->set('api.events', ['order.created', 'invoice.created']);
 
     $provider->boot();
 
@@ -256,14 +311,33 @@ test('Ledger service provider boots package assets events template schema comman
         ['views', dirname(__DIR__, 2) . '/src/Providers/../../resources/views', 'ledger'],
     )
         ->and($events->listeners)->toBe([
-            PaymentSucceeded::class                           => HandleSuccessfulPayment::class,
-            Fleetbase\Ledger\Events\InvoicePaid::class        => Fleetbase\Ledger\Listeners\SettleOrderTransaction::class,
-            PaymentFailed::class                              => HandleFailedPayment::class,
-            RefundProcessed::class                            => HandleProcessedRefund::class,
-            'Fleetbase\\FleetOps\\Events\\CashCollected'      => PostDriverCashCollected::class,
-            'Fleetbase\\FleetOps\\Events\\CashHandoverSaved'  => PostCashHandover::class,
-            'Fleetbase\\FleetOps\\Events\\OrderCompleted'     => RefreshDriverCashLimit::class,
+            PaymentSucceeded::class                               => HandleSuccessfulPayment::class,
+            Fleetbase\Ledger\Events\InvoicePaid::class            => Fleetbase\Ledger\Listeners\SettleOrderTransaction::class,
+            PaymentFailed::class                                  => HandleFailedPayment::class,
+            RefundProcessed::class                                => HandleProcessedRefund::class,
+            Fleetbase\Ledger\Events\InvoiceSent::class            => SendInvoiceLifecycleWebhook::class,
+            Fleetbase\Ledger\Events\InvoiceVoided::class          => SendInvoiceLifecycleWebhook::class,
+            Fleetbase\Ledger\Events\InvoicePaymentRecorded::class => SendInvoiceLifecycleWebhook::class,
+            Fleetbase\Ledger\Events\InvoiceSaved::class           => QueueAccountingSync::class,
+            'Fleetbase\\FleetOps\\Events\\CashCollected'          => PostDriverCashCollected::class,
+            'Fleetbase\\FleetOps\\Events\\CashHandoverSaved'      => PostCashHandover::class,
+            'Fleetbase\\FleetOps\\Events\\OrderCompleted'         => RefreshDriverCashLimit::class,
         ])
+        ->and($events->all)->toContain([Fleetbase\Ledger\Events\InvoicePaid::class, SendInvoiceLifecycleWebhook::class])
+        // Accounting sync hears the invoice moments beside the webhooks, and refunds beside the refund handler.
+        ->and($events->all)->toContain(
+            [Fleetbase\Ledger\Events\InvoiceSent::class, QueueAccountingSync::class],
+            [Fleetbase\Ledger\Events\InvoiceSaved::class, QueueAccountingSync::class],
+            [Fleetbase\Ledger\Events\InvoiceVoided::class, QueueAccountingSync::class],
+            [Fleetbase\Ledger\Events\InvoicePaymentRecorded::class, QueueAccountingSync::class],
+            [RefundProcessed::class, NoteRefundOnSyncedInvoice::class],
+        )
+        ->and(NotificationRegistry::findNotificationRegistrationByDefinition(AccountingSyncNeedsAttention::class))->toMatchArray([
+            'definition' => AccountingSyncNeedsAttention::class,
+            'name'       => 'Accounting Sync Needs Attention',
+            'package'    => 'ledger',
+        ])
+        ->and(config('api.events'))->toBe(['order.created', 'invoice.created', 'invoice.updated', 'invoice.deleted', 'invoice.sent', 'invoice.paid', 'invoice.voided', 'invoice.payment_recorded'])
         ->and($provider->commandClasses)->toBe([
             ProvisionLedgerDefaults::class,
             BackfillTransactionDirection::class,
@@ -272,11 +346,38 @@ test('Ledger service provider boots package assets events template schema comman
             VerifyTalerSettlements::class,
             VerifyTalerRefunds::class,
             TalerSandboxE2E::class,
+            SweepSyncQueue::class,
+            PullPayments::class,
+            RefreshReference::class,
+            RefreshTokens::class,
+            PruneSyncLogs::class,
         ])
-        ->and($provider->schedule->commands)->toBe(['ledger:taler:verify-refunds'])
+        ->and($provider->schedule->commands)->toBe([
+            'ledger:taler:verify-refunds',
+            'ledger:accounting:sweep',
+            'ledger:accounting:pull-payments',
+            'ledger:accounting:refresh-reference',
+            'ledger:accounting:refresh-tokens',
+            'ledger:accounting:prune-logs',
+        ])
         ->and($provider->schedule->task->calls)->toBe([
             ['everyFifteenMinutes'],
             ['name', 'ledger-taler-verify-refunds'],
+            ['withoutOverlapping'],
+            ['everyMinute'],
+            ['name', 'ledger-accounting-sweep'],
+            ['withoutOverlapping'],
+            ['everyFifteenMinutes'],
+            ['name', 'ledger-accounting-pull-payments'],
+            ['withoutOverlapping'],
+            ['daily'],
+            ['name', 'ledger-accounting-refresh-reference'],
+            ['withoutOverlapping'],
+            ['daily'],
+            ['name', 'ledger-accounting-refresh-tokens'],
+            ['withoutOverlapping'],
+            ['daily'],
+            ['name', 'ledger-accounting-prune-logs'],
             ['withoutOverlapping'],
         ]);
 

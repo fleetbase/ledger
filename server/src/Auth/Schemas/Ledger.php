@@ -31,7 +31,7 @@ class Ledger
         // ── Billing ──────────────────────────────────────────────────────────────
         [
             'name'    => 'invoice',
-            'actions' => ['send', 'preview', 'record-payment', 'refund', 'refund-options', 'send-refund-uri', 'verify-refund-status', 'mark-as-sent', 'render-pdf', 'export', 'import', 'create-from-order'],
+            'actions' => ['send', 'preview', 'record-payment', 'refund', 'refund-options', 'send-refund-uri', 'verify-refund-status', 'mark-as-sent', 'void', 'render-pdf', 'export', 'import', 'create-from-order'],
         ],
         [
             'name'    => 'invoice-item',
@@ -93,6 +93,13 @@ class Ledger
             'actions'        => [],
             'remove_actions' => ['delete', 'export', 'list', 'create'],
         ],
+        // Accounting sync (connections to Xero, QuickBooks Online, ...): `view` reads the
+        // connection, mappings, log and each record's sync status; `manage` changes any of it.
+        [
+            'name'           => 'accounting-sync',
+            'actions'        => ['manage'],
+            'remove_actions' => ['create', 'update', 'delete', 'list', 'see'],
+        ],
     ];
 
     /**
@@ -119,6 +126,8 @@ class Ledger
                 'see wallet',
                 'list wallet',
                 'view wallet',
+                // The invoice list and details show each invoice's sync status.
+                'view accounting-sync',
             ],
         ],
         [
@@ -192,6 +201,7 @@ class Ledger
                 'see journal',
                 'list journal',
                 'view journal',
+                'view accounting-sync',
             ],
         ],
         [
@@ -208,6 +218,8 @@ class Ledger
                 'see accounting-settings',
                 'view accounting-settings',
                 'update accounting-settings',
+                'view accounting-sync',
+                'manage accounting-sync',
             ],
         ],
         [
@@ -251,6 +263,7 @@ class Ledger
                 'view-ar-aging report',
                 'view-wallet-summary report',
                 'view-dashboard report',
+                'view accounting-sync',
             ],
         ],
     ];

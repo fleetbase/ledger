@@ -205,7 +205,7 @@ test('cash public payments record the exact invoice balance immediately', functi
             'recordPayment',
             $invoice->uuid,
             750,
-            ['payment_method' => 'cash', 'reference' => 'Paid at counter'],
+            ['payment_method' => 'cash', 'origin' => 'public', 'reference' => 'Paid at counter'],
         ]);
 });
 

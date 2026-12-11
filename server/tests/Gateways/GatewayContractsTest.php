@@ -164,6 +164,15 @@ test('gateway manager resolves built in drivers and publishes their manifest', f
         ->and($manifest['cash']['webhook_url'])->toContain('/ledger/webhooks/cash');
 });
 
+test('a gateway an extension adds with extend is listed with the built in ones', function () {
+    $manager = new PaymentGatewayManager(Container::getInstance());
+    $manager->extend('acme-pay', fn () => new CashDriver());
+    $manager->extend('cash', fn () => new CashDriver());
+
+    expect($manager->getRegisteredDriverCodes())->toBe(['stripe', 'qpay', 'cash', 'taler', 'acme-pay'])
+        ->and(collect($manager->getDriverManifest())->pluck('code')->all())->toHaveCount(5);
+});
+
 test('gateway manager skips a driver that cannot be instantiated in its manifest', function () {
     $manager = new class(Container::getInstance()) extends PaymentGatewayManager {
         public function getRegisteredDriverCodes(): array

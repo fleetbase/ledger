@@ -26,11 +26,12 @@ use Illuminate\Support\Manager;
  *   // Use the driver:
  *   $response = $driver->purchase($purchaseRequest);
  *
- * Third-party extensions can register new drivers via the extend() method
- * in their service provider:
+ * Extensions add a gateway from their service provider. The driver then shows in the
+ * console's gateway catalogue with its own config form, and takes webhooks at
+ * /ledger/webhooks/{code}:
  *
- *   $manager->extend('paypal', function ($app) {
- *       return $app->make(\MyCompany\PaypalDriver::class);
+ *   $this->callAfterResolving(PaymentGatewayManager::class, function (PaymentGatewayManager $manager) {
+ *       $manager->extend('paypal', fn ($app) => $app->make(\MyCompany\PaypalDriver::class));
  *   });
  */
 class PaymentGatewayManager extends Manager
@@ -90,7 +91,8 @@ class PaymentGatewayManager extends Manager
      */
     public function getRegisteredDriverCodes(): array
     {
-        return ['stripe', 'qpay', 'cash', 'taler'];
+        // Ledger's own, then the ones extensions added with extend().
+        return array_values(array_unique(array_merge(['stripe', 'qpay', 'cash', 'taler'], array_keys($this->customCreators))));
     }
 
     /**

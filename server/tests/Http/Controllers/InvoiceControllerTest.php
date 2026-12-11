@@ -3,6 +3,7 @@
 use Fleetbase\FleetOps\Models\Order;
 use Fleetbase\Ledger\DTO\GatewayResponse;
 use Fleetbase\Ledger\DTO\RefundRequest;
+use Fleetbase\Ledger\Events\InvoiceSaved;
 use Fleetbase\Ledger\Http\Controllers\Internal\v1\InvoiceController;
 use Fleetbase\Ledger\Models\Gateway;
 use Fleetbase\Ledger\Models\GatewayTransaction;
@@ -14,6 +15,7 @@ use Fleetbase\Ledger\Services\PaymentService;
 use Fleetbase\Ledger\Services\TalerRefundVerificationService;
 use Fleetbase\Models\Template;
 use Fleetbase\Services\TemplateRenderService;
+use Fleetbase\TestSupport\EventRecorder;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\Eloquent\Model;
@@ -505,12 +507,60 @@ test('recording and marking invoice payments honor tenant lookup and response st
             'recordPayment',
             $invoice->uuid,
             400,
-            ['payment_method' => 'bank', 'reference' => 'BANK-1'],
+            ['payment_method' => 'bank', 'reference' => 'BANK-1', 'paid_at' => null, 'origin' => 'manual'],
         ]);
 
     $marked = $controller->markAsSent($invoice->uuid, invoiceControllerRequest());
     expect($marked->resource->status)->toBe('sent')
         ->and($marked->resource->sent_at)->not->toBeNull();
+});
+
+test('the creation and update hooks announce the invoice once its lines and totals are saved', function () {
+    Container::getInstance()->instance(InvoiceService::class, new InvoiceControllerServiceSpy());
+    $invoice    = invoiceControllerInvoice();
+    $controller = new InvoiceController();
+    $saved      = fn () => array_values(array_filter(EventRecorder::$events, fn ($event) => $event instanceof InvoiceSaved));
+
+    EventRecorder::reset();
+    $controller->onAfterCreate(invoiceControllerRequest(), $invoice, [
+        'items' => [['description' => 'Freight', 'quantity' => 1, 'unit_price' => 500, 'tax_rate' => 0]],
+    ]);
+
+    expect($saved())->toHaveCount(1)
+        ->and($saved()[0]->created)->toBeTrue()
+        ->and($saved()[0]->invoice->total_amount)->toBe(500);
+
+    EventRecorder::reset();
+    $controller->onAfterUpdate(invoiceControllerRequest(), $invoice, [
+        'items' => [['description' => 'Freight', 'quantity' => 2, 'unit_price' => 500, 'tax_rate' => 0]],
+    ]);
+
+    expect($saved())->toHaveCount(1)
+        ->and($saved()[0]->created)->toBeFalse()
+        ->and($saved()[0]->invoice->total_amount)->toBe(1000);
+});
+
+test('voiding through the API voids open invoices and explains why others cannot be', function () {
+    Container::getInstance()->instance(InvoiceService::class, new InvoiceControllerServiceSpy());
+    Container::getInstance()->instance('request', Request::create('/internal'));
+    $controller = new InvoiceController();
+    $open       = invoiceControllerInvoice(['status' => 'sent', 'total_amount' => 900, 'balance' => 900]);
+    $paid       = invoiceControllerInvoice(['status' => 'paid', 'total_amount' => 900, 'amount_paid' => 900]);
+
+    $resource = $controller->void($open->public_id, invoiceControllerRequest(['reason' => 'Raised twice']));
+
+    expect($resource->resource->status)->toBe('void')
+        ->and($resource->resource->getMeta('void_reason'))->toBe('Raised twice')
+        ->and($open->fresh()->status)->toBe('void');
+
+    // With no reason given, it was the person in the console.
+    $second = invoiceControllerInvoice(['status' => 'draft']);
+    expect($controller->void($second->uuid, invoiceControllerRequest())->resource->getMeta('void_reason'))->toBe('user');
+
+    $refused = $controller->void($paid->uuid, invoiceControllerRequest());
+    expect($refused->getStatusCode())->toBe(422)
+        ->and($refused->getData(true))->toBe(['error' => 'An invoice with payments cannot be voided. Refund it instead.'])
+        ->and($paid->fresh()->status)->toBe('paid');
 });
 
 test('invoice sending maps service validation failures and successful delivery', function () {

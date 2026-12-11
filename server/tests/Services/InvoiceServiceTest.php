@@ -1,6 +1,7 @@
 <?php
 
 use Fleetbase\FleetOps\Models\Order;
+use Fleetbase\Ledger\Events\InvoicePaymentRecorded;
 use Fleetbase\Ledger\Models\Account;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Models\InvoiceItem;
@@ -9,6 +10,7 @@ use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Ledger\Notifications\InvoiceSent;
 use Fleetbase\Ledger\Services\InvoiceService;
 use Fleetbase\Ledger\Services\LedgerService;
+use Fleetbase\TestSupport\EventRecorder;
 use Fleetbase\TestSupport\LoggerManager;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -276,7 +278,20 @@ function invoiceServiceInvoice(array $attributes = []): Invoice
     });
 }
 
+/**
+ * The Ledger events recorded so far, by class name (core's own webhook events left out).
+ */
+function invoiceServiceEvents(): array
+{
+    return collect(EventRecorder::$events)
+        ->filter(fn (object $event) => str_starts_with(get_class($event), 'Fleetbase\\Ledger\\Events\\'))
+        ->map(fn (object $event) => class_basename($event))
+        ->values()
+        ->all();
+}
+
 beforeEach(function () {
+    EventRecorder::reset();
     bootInvoiceServiceDatabase();
     session(['company' => 'company-invoice-service']);
     Cache::flush();
@@ -416,6 +431,79 @@ test('recording partial and final payments persists transactions accounts and jo
         ->and($ledger->calls[1]['options']['type'])->toBe('invoice_payment');
 });
 
+test('a payment keeps the day it was received, who recorded it, and is announced every time', function () {
+    Carbon\Carbon::setTestNow('2026-03-10 09:00:00');
+    EventRecorder::reset();
+    $ledger  = new InvoiceServiceLedgerSpy();
+    $service = new InvoiceService($ledger);
+    $invoice = invoiceServiceInvoice();
+
+    $partial = $service->recordPayment($invoice, 400, [
+        'paid_at'          => '2026-03-02 15:30:00',
+        'origin'           => 'acme-books',
+        'transaction_meta' => ['external_id' => 'PAY-77'],
+    ]);
+    $first = Transaction::query()->firstOrFail();
+
+    expect($first->settled_at->toDateTimeString())->toBe('2026-03-02 15:30:00')
+        ->and($first->meta)->toBe(['external_id' => 'PAY-77', 'origin' => 'acme-books'])
+        ->and($ledger->calls[0]['options']['entry_date']->toDateTimeString())->toBe('2026-03-02 15:30:00')
+        ->and($ledger->calls[0]['options'])->not->toHaveKeys(['paid_at', 'origin', 'transaction_meta', 'debit_account'])
+        ->and($partial->paid_at)->toBeNull()
+        ->and(invoiceServiceEvents())->toBe(['InvoicePaymentRecorded'])
+        ->and($recorded = collect(EventRecorder::$events)->first(fn ($event) => $event instanceof InvoicePaymentRecorded))->not->toBeNull()
+        ->and($recorded->origin)->toBe('acme-books')
+        ->and($recorded->amount())->toBe(400)
+        ->and($recorded->transaction->uuid)->toBe($first->uuid);
+
+    // A journal entry date of its own is kept for the journal and does not date the payment.
+    $paid   = $service->recordPayment($partial, 600, ['entry_date' => '2026-03-05']);
+    $second = Transaction::query()->where('uuid', '!=', $first->uuid)->firstOrFail();
+
+    expect($paid->status)->toBe('paid')
+        ->and($paid->paid_at->toDateTimeString())->toBe('2026-03-10 09:00:00')
+        ->and($second->settled_at->toDateTimeString())->toBe('2026-03-10 09:00:00')
+        ->and($second->meta)->toBe(['origin' => 'manual'])
+        ->and($ledger->calls[1]['options']['entry_date'])->toBe('2026-03-05')
+        ->and(invoiceServiceEvents())->toBe(['InvoicePaymentRecorded', 'InvoicePaymentRecorded']);
+
+    // A payment that settles the invoice dates the invoice as paid when the money came in.
+    $backdated = $service->recordPayment(invoiceServiceInvoice(['uuid' => 'invoice-service-back', 'public_id' => 'invoice_back', 'number' => 'INV-BACK']), 1000, ['paid_at' => '2026-02-27']);
+    expect($backdated->paid_at->toDateString())->toBe('2026-02-27')
+        ->and($ledger->calls[2]['options']['entry_date']->toDateString())->toBe('2026-02-27');
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('voiding an invoice records why, and an invoice that is void cannot be voided again', function () {
+    $service = new InvoiceService(new InvoiceServiceLedgerSpy());
+    $draft   = invoiceServiceInvoice(['uuid' => 'invoice-void-draft', 'public_id' => 'invoice_void_draft', 'number' => 'INV-V1', 'status' => 'draft']);
+    $sent    = invoiceServiceInvoice(['uuid' => 'invoice-void-sent', 'public_id' => 'invoice_void_sent', 'number' => 'INV-V2']);
+
+    $voided = $service->void($draft, 'duplicate');
+    expect($voided->status)->toBe('void')
+        ->and($voided->getMeta('void_reason'))->toBe('duplicate')
+        ->and($voided->getMeta('voided_from'))->toBe('draft')
+        ->and($voided->getMeta('voided_at'))->not->toBeNull()
+        ->and(Invoice::query()->where('uuid', 'invoice-void-draft')->value('status'))->toBe('void');
+
+    $voidedSent = $service->void($sent);
+    expect($voidedSent->status)->toBe('void')
+        ->and($voidedSent->getMeta('voided_from'))->toBe('sent')
+        ->and($voidedSent->getMeta('void_reason'))->toBeNull()
+        ->and(fn () => $service->void($voidedSent))->toThrow(InvalidArgumentException::class, 'Invoice is already void.');
+});
+
+test('an invoice with money against it cannot be voided', function (array $attributes) {
+    $service = new InvoiceService(new InvoiceServiceLedgerSpy());
+
+    $service->void(invoiceServiceInvoice($attributes));
+})->with([
+    'part paid'       => [['status' => 'sent', 'amount_paid' => 100]],
+    'paid'            => [['status' => 'paid']],
+    'refund pending'  => [['status' => 'refund_pending']],
+])->throws(InvalidArgumentException::class, 'An invoice with payments cannot be voided. Refund it instead.');
+
 test('revenue recognition provisions accounts and skips zero value invoices', function () {
     $ledger  = new InvoiceServiceLedgerSpy();
     $service = new InvoiceService($ledger);
@@ -504,10 +592,14 @@ test('automatic sending is opt in and restores invoice state after delivery fail
     $invoice->status  = 'draft';
     $invoice->sent_at = null;
     $service->throw   = true;
+    EventRecorder::reset();
     expect($service->autoSendOnCreation($invoice))->toBe($invoice)
         ->and($invoice->status)->toBe('draft')
         ->and($invoice->sent_at)->toBeNull()
         ->and($invoice->quietlySaved)->toBeTrue()
+        ->and(invoiceServiceEvents())->toBe(['InvoiceStatusChanged'])
+        ->and(EventRecorder::$events[0]->previousStatus)->toBe('sent')
+        ->and(EventRecorder::$events[0]->reason)->toBe('send_failed')
         ->and(LoggerManager::$records)->toHaveCount(1)
         ->and(LoggerManager::$records[0]['context']['error'])->toBe('mail transport unavailable');
 });

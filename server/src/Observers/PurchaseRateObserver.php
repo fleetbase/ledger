@@ -4,6 +4,7 @@ namespace Fleetbase\Ledger\Observers;
 
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Services\InvoiceService;
+use Fleetbase\Ledger\Support\InvoiceEvents;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -130,10 +131,24 @@ class PurchaseRateObserver
      */
     private function supersedeDraftInvoices(string $orderUuid): void
     {
-        Invoice::where('order_uuid', $orderUuid)
+        $drafts = Invoice::without(['customer', 'items', 'template', 'order', 'order.trackingNumber'])
+            ->where('order_uuid', $orderUuid)
             ->where('status', 'draft')
-            ->update([
-                'status' => 'void',
-            ]);
+            ->get();
+
+        if ($drafts->isEmpty()) {
+            return;
+        }
+
+        Invoice::whereIn('uuid', $drafts->pluck('uuid')->all())->update([
+            'status' => 'void',
+        ]);
+
+        // One query voids them, so no model event fires: announce each one.
+        foreach ($drafts as $draft) {
+            $draft->setAttribute('status', 'void');
+            $draft->syncOriginalAttribute('status');
+            InvoiceEvents::statusChanged($draft, 'draft', 'superseded');
+        }
     }
 }

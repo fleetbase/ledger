@@ -212,6 +212,7 @@ test('invoice-linked payments delegate accounting and seal the gateway transacti
         ->and($invoiceService->calls[0]['options']['reference'])->toBe($transaction->gateway_reference_id)
         ->and($invoiceService->calls[0]['options']['gateway_transaction_uuid'])->toBe($transaction->uuid)
         ->and($invoiceService->calls[0]['options']['currency'])->toBe('USD')
+        ->and($invoiceService->calls[0]['options']['origin'])->toBe('gateway')
         ->and(LoggerManager::$records[array_key_last(LoggerManager::$records)]['message'])
         ->toBe('HandleSuccessfulPayment: completed.');
 });

@@ -29,6 +29,19 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
 
         /*
         |--------------------------------------------------------------------------
+        | Accounting Sync Callback (Public — No Auth Required)
+        |--------------------------------------------------------------------------
+        |
+        | Where an accounting system (Xero, QuickBooks Online, ...) sends the browser
+        | back after the user authorises. There is no session: the one-time `state`
+        | token it carries says which company and user started the connection.
+        |
+        | Route: GET /ledger/accounting/{provider}/callback
+        */
+        $router->get('accounting/{provider}/callback', 'Public\AccountingCallbackController@handle');
+
+        /*
+        |--------------------------------------------------------------------------
         | Public Customer Invoice Routes (No Auth Required)
         |--------------------------------------------------------------------------
         |
@@ -109,6 +122,7 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                         $router->post('{id}/refunds/{gatewayTransactionId}/verify-status', $controller('verifyRefundStatus'));
                                         $router->get('{id}/transactions', $controller('transactions'));
                                         $router->post('{id}/mark-as-sent', $controller('markAsSent'));
+                                        $router->post('{id}/void', $controller('void'));
                                         $router->post('{id}/send', $controller('send'));
                                         $router->post('{id}/preview', $controller('preview'));
                                         $router->post('{id}/render-pdf', $controller('renderPdf'));
@@ -192,6 +206,46 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                 });
 
                                 // ----------------------------------------------------------------
+                                // Accounting sync (connections to Xero, QuickBooks Online, ...)
+                                // Reading needs `ledger view accounting-sync`, changing `ledger manage
+                                // accounting-sync`; the controllers check, the guard cannot map these.
+                                // ----------------------------------------------------------------
+                                $router->prefix('accounting')->group(function ($router) {
+                                    // Providers, and an instance's own app credentials for one (admin only)
+                                    $router->get('providers', 'AccountingSyncController@providers');
+                                    $router->get('providers/{provider}/app-credentials', 'AccountingSyncController@appCredentials');
+                                    $router->put('providers/{provider}/app-credentials', 'AccountingSyncController@saveAppCredentials');
+
+                                    // The company's connection to a provider
+                                    $router->post('connections/{provider}/connect', 'AccountingSyncController@connect');
+                                    $router->post('connections/{id}/select-tenant', 'AccountingSyncController@selectTenant');
+                                    $router->post('connections/{id}/disconnect', 'AccountingSyncController@disconnect');
+                                    $router->post('connections/{id}/pause', 'AccountingSyncController@pause');
+                                    $router->post('connections/{id}/resume', 'AccountingSyncController@resume');
+                                    $router->get('connections/{id}/settings', 'AccountingSyncController@settings');
+                                    $router->put('connections/{id}/settings', 'AccountingSyncController@saveSettings');
+
+                                    // Mapping, and the provider's lists the dropdowns use
+                                    $router->get('connections/{id}/mappings', 'AccountingSyncMappingController@mappings');
+                                    $router->put('connections/{id}/mappings', 'AccountingSyncMappingController@saveMappings');
+                                    $router->get('connections/{id}/reference', 'AccountingSyncMappingController@reference');
+                                    $router->post('connections/{id}/reference/refresh', 'AccountingSyncMappingController@refreshReference');
+
+                                    // The log, retries and backfill
+                                    $router->get('connections/{id}/jobs', 'AccountingSyncJobController@jobs');
+                                    $router->post('connections/{id}/retry-failed', 'AccountingSyncJobController@retryFailed');
+                                    $router->get('connections/{id}/backfill', 'AccountingSyncJobController@backfillCount');
+                                    $router->post('connections/{id}/backfill', 'AccountingSyncJobController@backfill');
+                                    $router->get('jobs/{id}', 'AccountingSyncJobController@job');
+                                    $router->post('jobs/{id}/retry', 'AccountingSyncJobController@retry');
+
+                                    // One record: sync it now, its status, settling a conflict
+                                    $router->post('sync', 'AccountingSyncJobController@sync');
+                                    $router->get('links', 'AccountingSyncJobController@links');
+                                    $router->post('links/{id}/resolve', 'AccountingSyncJobController@resolveLink');
+                                });
+
+                                // ----------------------------------------------------------------
                                 // Driver cash (cash on delivery drivers hold, hand-ins at the depot)
                                 // ----------------------------------------------------------------
                                 $router->get('driver-cash', 'DriverCashController@summary');
@@ -200,6 +254,11 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                 // Search
                                 // ----------------------------------------------------------------
                                 $router->get('search', 'SearchController@search');
+
+                                // ----------------------------------------------------------------
+                                // Payment methods a payment recorded by hand can use (extensions add theirs)
+                                // ----------------------------------------------------------------
+                                $router->get('payment-methods', 'SettingController@paymentMethods');
 
                                 // ----------------------------------------------------------------
                                 // Reports & Financial Statements

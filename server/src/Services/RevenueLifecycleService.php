@@ -5,6 +5,7 @@ namespace Fleetbase\Ledger\Services;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Models\Journal;
 use Fleetbase\Ledger\Models\Transaction;
+use Fleetbase\Ledger\Support\InvoiceEvents;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -149,6 +150,7 @@ class RevenueLifecycleService
             DB::transaction(function () use ($invoice) {
                 if ($invoice->getMeta('revenue_lifecycle_status_changed', false)) {
                     $previousInvoiceStatus = $invoice->getMeta('revenue_lifecycle_previous_status', 'draft');
+                    $voidedStatus          = $invoice->status;
 
                     $invoice->updateMeta([
                         'revenue_lifecycle_status_changed'   => false,
@@ -160,6 +162,9 @@ class RevenueLifecycleService
                     $invoice->updateQuietly([
                         'status' => $previousInvoiceStatus,
                     ]);
+
+                    // Written quietly, so the observer does not announce it.
+                    InvoiceEvents::statusChanged($invoice, $voidedStatus, 'invoice_restored');
                 }
 
                 $this->restoreInvoiceTransactionIfLifecycleVoided($invoice, 'invoice_restored');
@@ -414,6 +419,10 @@ class RevenueLifecycleService
         $invoice->updateQuietly([
             'status' => $previousStatus === 'draft' ? 'void' : 'cancelled',
         ]);
+
+        // Written quietly, so the observer does not run the cancellation a second time; listeners
+        // still hear that the invoice was voided.
+        InvoiceEvents::statusChanged($invoice, $previousStatus, $reason);
     }
 
     private function restoreOrderInvoices($order, string $reason): void
@@ -429,6 +438,7 @@ class RevenueLifecycleService
                 }
 
                 $previousInvoiceStatus = $invoice->getMeta('revenue_lifecycle_previous_status', 'draft');
+                $voidedStatus          = $invoice->status;
 
                 $invoice->updateMeta([
                     'revenue_lifecycle_status_changed'   => false,
@@ -440,6 +450,8 @@ class RevenueLifecycleService
                 $invoice->updateQuietly([
                     'status' => $previousInvoiceStatus,
                 ]);
+
+                InvoiceEvents::statusChanged($invoice, $voidedStatus, $reason);
             });
     }
 

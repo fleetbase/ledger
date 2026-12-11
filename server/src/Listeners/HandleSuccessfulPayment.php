@@ -90,6 +90,7 @@ class HandleSuccessfulPayment implements ShouldQueue
                 if ($invoice->status !== 'paid') {
                     $this->invoiceService->recordPayment($invoice, $amount, [
                         'payment_method'           => 'gateway',
+                        'origin'                   => 'gateway',
                         'reference'                => $response->gatewayTransactionId,
                         'gateway_transaction_uuid' => $gatewayTransaction->uuid,
                         'company_uuid'             => $companyUuid,
