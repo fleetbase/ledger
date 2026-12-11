@@ -1,16 +1,19 @@
-> v0.1.1 ~ "Driver cash"
+> v0.2.0 ~ "Extension points and accounting sync"
 
 ---
 ## Highlights
 
-- **Driver cash.** Payments > Driver cash shows each driver's cash float: what they collected on cash-on-delivery orders, what they handed in, and what they still hold. Each hand-in is a journal entry.
-- **Cash desk.** Payments > Cash desk is where staff confirm a driver's hand-in. A confirmed hand-in becomes revenue, or pays the order's invoice when there is one. Shorts and overs post to Cash over and short as a loss or gain, and a hand-in can be reversed.
-- **Revenue for the amount asked.** COD revenue is recognised for the amount the orders asked for, not the amount handed in, so a short never hides as lower revenue.
-- **Cash limit per driver.** An organization can set how much cash a driver may hold. Past it, dispatch is told and the driver gets no more cash-on-delivery offers.
-- **Journal numbers per company.** Journal entry numbers are unique per company rather than across the install. The migration replaces the global index, and a clash is retried.
+- **Ledger is extensible like Fleet-Ops.** Other extensions can add sidebar items and whole pages (`engine:ledger`), tabs and sections on details views, fields in forms, the Record Payment form and settings pages, and table columns and actions. `docs/EXTENDING.md` lists every registry, slot and event.
+- **Invoice events for integrations.** After-commit events for an invoice being saved, sent, paid, voided and deleted, for every payment recorded, and for every journal entry posted. Webhook endpoints can subscribe to `invoice.sent`, `invoice.paid`, `invoice.voided` and `invoice.payment_recorded`.
+- **Void an invoice from the API.** `POST invoices/{id}/void` exists (the console already called it), with its own permission. An invoice with payments is refused: refund it instead.
+- **Payments carry a date and an origin.** A payment can be recorded with the day it was received, and says where it came from (a person, a gateway, driver cash, the public invoice page, another system).
+- **Payment methods and gateways from extensions.** `PaymentMethods::register()` adds a method to Record Payment, and a gateway added with `extend()` shows in the gateway catalogue.
+- **Accounting sync.** Settings > Accounting sync connects an accounting system through a provider extension: connection, mapping, options and a sync log, with a sync status on invoices. Ledger owns the queue, retries, tokens and screens; a provider extension only talks to its own API. Nothing changes for an organization until a provider extension is installed and connected. `docs/accounting-sync.md` is the contract for provider extensions.
 
 ---
 ## Upgrading
 
-- **Requires** fleetbase/core-api ^2.0 and fleetbase/fleetops-api ^0.7.0, as v0.1.0 did. Driver cash is posted from FleetOps cash events, which arrive with fleetbase/fleetops v0.7.4; install that release to use it.
-- Run `php artisan migrate` after upgrading (journal number index).
+- **Requires** fleetbase/core-api ^2.0 and fleetbase/fleetops-api ^0.7.0, as v0.1.1 did.
+- Run `php artisan migrate` after upgrading (eight `ledger_accounting_*` tables).
+- New permissions: `ledger void invoice`, `ledger view accounting-sync`, `ledger manage accounting-sync`. The Ledger roles are updated; custom roles need them granted.
+- Accounting sync adds five scheduled commands (`ledger:accounting:*`). They do nothing until a provider extension is connected, and need the scheduler and a queue worker running, as the rest of Fleetbase does.
