@@ -13,7 +13,7 @@
 ---
 ## Upgrading
 
-- **Requires** fleetbase/core-api ^2.0 and fleetbase/fleetops-api ^0.7.0, as v0.1.1 did.
+- **Requires** fleetbase/core-api ^2.0 and fleetbase/fleetops-api ^0.7.5 (was ^0.7.0): driver cash now uses Fleet-Ops' own cash hand-overs.
 - Run `php artisan migrate` after upgrading (eight `ledger_accounting_*` tables).
 - New permissions: `ledger void invoice`, `ledger view accounting-sync`, `ledger manage accounting-sync`. The Ledger roles are updated; custom roles need them granted.
 - Accounting sync adds five scheduled commands (`ledger:accounting:*`). They do nothing until a provider extension is connected, and need the scheduler and a queue worker running, as the rest of Fleetbase does.
