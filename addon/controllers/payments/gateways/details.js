@@ -2,25 +2,45 @@ import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
+import { registeredTabs } from '../../../utils/extension-registry';
 
 export default class PaymentsGatewaysDetailsController extends Controller {
+    @service('universe/menu-service') menuService;
     @service notifications;
     @service modalsManager;
     @service hostRouter;
+    @service events;
 
     @tracked overlay = null;
 
     get tabs() {
         const currentRouteName = this.hostRouter.currentRouteName;
+        const isCurrentRoute = (route) => currentRouteName === route || currentRouteName?.endsWith(`.${route}`);
 
         return [
             { label: 'Overview', route: 'payments.gateways.details.index' },
             { label: 'Setup', route: 'payments.gateways.details.setup' },
             { label: 'Diagnostics', route: 'payments.gateways.details.diagnostics' },
             { label: 'Transactions', route: 'payments.gateways.details.webhooks' },
+            ...this.registeredTabs,
         ].map((tab) => ({
+            models: [],
+            query: {},
             ...tab,
-            active: currentRouteName === tab.route || currentRouteName?.endsWith(`.${tab.route}`),
+            active: isCurrentRoute(tab.route) && (!tab.models?.length || this.hostRouter.currentRoute?.params?.slug === tab.slug),
+        }));
+    }
+
+    /**
+     * Tabs other extensions registered in `ledger:component:gateway:details`.
+     * They share the `virtual` route, which takes the tab's slug (and its view, if it has one).
+     */
+    get registeredTabs() {
+        return registeredTabs(this.menuService, 'ledger:component:gateway:details', 'payments.gateways.details.virtual').map((tab) => ({
+            ...tab,
+            label: tab.label ?? tab.title,
+            models: tab.route === 'payments.gateways.details.virtual' ? [tab.slug] : [],
+            query: tab.view ? { view: tab.view } : {},
         }));
     }
 
@@ -73,6 +93,7 @@ export default class PaymentsGatewaysDetailsController extends Controller {
                 modal.startLoading();
                 try {
                     await gateway.destroyRecord();
+                    this.events.trackResourceDeleted(gateway);
                     this.notifications.success('Gateway deleted.');
                     this.hostRouter.transitionTo('console.ledger.payments.gateways.index');
                     modal.done();

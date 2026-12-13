@@ -11,6 +11,7 @@ export default class BillingInvoiceTemplatesIndexEditController extends Controll
     @service invoiceTemplateActions;
     @service intl;
     @service fetch;
+    @service events;
 
     get template() {
         return this.model?.template;
@@ -64,7 +65,8 @@ export default class BillingInvoiceTemplatesIndexEditController extends Controll
 
             // Push the updated record back into the store so all observers
             // (including the builder's @template arg) reflect the latest state.
-            this.store.push(this.store.normalize('template', response.template ?? response));
+            const saved = this.store.push(this.store.normalize('template', response.template ?? response));
+            this.events.trackResourceUpdated(saved);
 
             this.notifications.success(`Invoice template "${template.name}" saved.`);
         } catch (err) {

@@ -3,6 +3,7 @@
 namespace Fleetbase\Ledger\Http\Controllers\Internal\v1;
 
 use Fleetbase\Ledger\DTO\RefundRequest;
+use Fleetbase\Ledger\Events\InvoiceSaved;
 use Fleetbase\Ledger\Http\Controllers\LedgerResourceController;
 use Fleetbase\Ledger\Http\Resources\v1\Invoice as InvoiceResource;
 use Fleetbase\Ledger\Http\Resources\v1\Transaction as TransactionResource;
@@ -54,6 +55,8 @@ class InvoiceController extends LedgerResourceController
         $record->save();
         // Recognise revenue now that totals are finalised (Debit AR, Credit Revenue)
         app(InvoiceService::class)->recogniseRevenue($record);
+        // The invoice has its lines and totals: InvoiceCreated fired before they existed.
+        event(new InvoiceSaved($record, true));
         $record = app(InvoiceService::class)->autoSendOnCreation($record);
         $record->load(['customer', 'items', 'template']);
     }
@@ -72,6 +75,8 @@ class InvoiceController extends LedgerResourceController
         $this->_syncItems($record, data_get($input, 'items', []));
         $record->calculateTotals();
         $record->save();
+        // A change to the lines alone changes no column of the invoice, so nothing else says so.
+        event(new InvoiceSaved($record, false));
         $record->load(['customer', 'items', 'template']);
     }
 
@@ -106,6 +111,7 @@ class InvoiceController extends LedgerResourceController
             'amount'         => 'required|integer|min:1',
             'payment_method' => 'nullable|string',
             'reference'      => 'nullable|string',
+            'paid_at'        => 'nullable|date',
         ]);
 
         $invoice = Invoice::where('company_uuid', session('company'))
@@ -115,6 +121,8 @@ class InvoiceController extends LedgerResourceController
         $invoice = app(InvoiceService::class)->recordPayment($invoice, $request->input('amount'), [
             'payment_method' => $request->input('payment_method', 'manual'),
             'reference'      => $request->input('reference'),
+            'paid_at'        => $request->input('paid_at'),
+            'origin'         => 'manual',
         ]);
 
         return new InvoiceResource($invoice->load(['customer', 'items', 'template']));
@@ -147,6 +155,26 @@ class InvoiceController extends LedgerResourceController
             'paid'          => (int) (clone $invoices)->whereNotNull('paid_at')->whereBetween('paid_at', [$start, $end])->sum('amount_paid'),
             'period'        => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
         ]);
+    }
+
+    /**
+     * Void an invoice that has no payments against it.
+     */
+    public function void(string $id, Request $request): InvoiceResource|JsonResponse
+    {
+        $request->validate([
+            'reason' => 'nullable|string|max:255',
+        ]);
+
+        $invoice = $this->resolveInvoice($id);
+
+        try {
+            $invoice = app(InvoiceService::class)->void($invoice, $request->input('reason') ?: 'user');
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return new InvoiceResource($invoice->load(['customer', 'items', 'template']));
     }
 
     /**

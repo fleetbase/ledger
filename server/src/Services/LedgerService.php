@@ -2,6 +2,7 @@
 
 namespace Fleetbase\Ledger\Services;
 
+use Fleetbase\Ledger\Events\JournalPosted;
 use Fleetbase\Ledger\Models\Account;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Models\Journal;
@@ -103,6 +104,8 @@ class LedgerService
             // Recalculate and persist the cached balance on both affected accounts
             $debitAccount->updateBalance();
             $creditAccount->updateBalance();
+
+            event(new JournalPosted($journal));
 
             return $journal;
         });

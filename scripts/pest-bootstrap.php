@@ -87,7 +87,7 @@ if (class_exists('Illuminate\Container\Container') && class_exists('Illuminate\S
 
     if (!$app->bound('router')) {
         if (!class_exists('Fleetbase\TestSupport\RouteRegistrar')) {
-            eval('namespace Fleetbase\TestSupport; class RouteRegistrar { public static array $routes = []; public static array $middleware = []; public static array $pending = []; public static function reset(): void { self::$routes = []; self::$middleware = []; self::$pending = []; } public function prefix(string $prefix): self { return $this; } public function namespace(string $namespace): self { return $this; } public function middleware(array|string $middleware): self { self::$pending = array_merge(self::$pending, (array) $middleware); return $this; } public function group(array|\Closure $attributes, ?\Closure $callback = null): self { $previous = self::$middleware; self::$middleware = array_merge(self::$middleware, self::$pending); self::$pending = []; if (is_array($attributes)) { self::$middleware = array_merge(self::$middleware, (array) ($attributes["middleware"] ?? [])); } ($callback ?? $attributes)($this); self::$middleware = $previous; return $this; } public function get(string $uri, mixed $action): self { self::$routes[] = ["GET", $uri, $action, self::$middleware]; return $this; } public function post(string $uri, mixed $action): self { self::$routes[] = ["POST", $uri, $action, self::$middleware]; return $this; } public function fleetbaseRoutes(string $resource, ?\Closure $callback = null): self { self::$routes[] = ["RESOURCE", $resource, null]; if ($callback) { $callback($this, fn (string $method): string => $resource . "Controller@" . $method); } return $this; } }');
+            eval('namespace Fleetbase\TestSupport; class RouteRegistrar { public static array $routes = []; public static array $middleware = []; public static array $pending = []; public static function reset(): void { self::$routes = []; self::$middleware = []; self::$pending = []; } public function prefix(string $prefix): self { return $this; } public function namespace(string $namespace): self { return $this; } public function middleware(array|string $middleware): self { self::$pending = array_merge(self::$pending, (array) $middleware); return $this; } public function group(array|\Closure $attributes, ?\Closure $callback = null): self { $previous = self::$middleware; self::$middleware = array_merge(self::$middleware, self::$pending); self::$pending = []; if (is_array($attributes)) { self::$middleware = array_merge(self::$middleware, (array) ($attributes["middleware"] ?? [])); } ($callback ?? $attributes)($this); self::$middleware = $previous; return $this; } public function get(string $uri, mixed $action): self { self::$routes[] = ["GET", $uri, $action, self::$middleware]; return $this; } public function post(string $uri, mixed $action): self { self::$routes[] = ["POST", $uri, $action, self::$middleware]; return $this; } public function put(string $uri, mixed $action): self { self::$routes[] = ["PUT", $uri, $action, self::$middleware]; return $this; } public function fleetbaseRoutes(string $resource, ?\Closure $callback = null): self { self::$routes[] = ["RESOURCE", $resource, null]; if ($callback) { $callback($this, fn (string $method): string => $resource . "Controller@" . $method); } return $this; } }');
         }
 
         $app->singleton('router', fn () => new Fleetbase\TestSupport\RouteRegistrar());
@@ -182,7 +182,8 @@ if (!function_exists('session')) {
 
             public function has(string $key): bool
             {
-                return array_key_exists($key, $this->values);
+                // As Laravel's session store: a key holding null is not there.
+                return isset($this->values[$key]);
             }
 
             public function get(string $key, mixed $default = null): mixed
@@ -266,17 +267,6 @@ if (!class_exists('Fleetbase\Ai\Support\AiQueryRegistry')) {
 
 if (!class_exists('Fleetbase\Ai\Support\AiRelativeDateResolver') && class_exists('Illuminate\Support\Carbon')) {
     eval('namespace Fleetbase\Ai\Support; class AiRelativeDateResolver { public function __construct($parser = null) {} public function resolveDateTime(string $prompt, ?string $timezone = null): ?\Illuminate\Support\Carbon { if (preg_match("/(\d+)\s+days?\s+from\s+now/i", $prompt, $matches)) { return \Illuminate\Support\Carbon::now($timezone)->addDays((int) $matches[1]); } return null; } public function resolveWindow(string $prompt, ?string $timezone = null): ?array { $timezone = $timezone ?: date_default_timezone_get(); $now = \Illuminate\Support\Carbon::now($timezone); if (str_contains(strtolower($prompt), "last week")) { $start = $now->copy()->subWeek()->startOfWeek(); $end = $now->copy()->subWeek()->endOfWeek(); return ["label" => "last week", "timezone" => $timezone, "start" => $start, "end" => $end]; } if (str_contains(strtolower($prompt), "yesterday")) { $start = $now->copy()->subDay()->startOfDay(); $end = $now->copy()->subDay()->endOfDay(); return ["label" => "yesterday", "timezone" => $timezone, "start" => $start, "end" => $end]; } return null; } }');
-}
-
-// Fleet-Ops' cash hand-overs (driver cash), for the Fleet-Ops releases that don't ship them yet:
-// the hand-over model on its `cash_handovers` table, and `CashHandovers::heldOrders()`, which
-// here returns the rows a test puts in `CashHandovers::$held` under the driver's uuid.
-if (!class_exists('Fleetbase\FleetOps\Models\CashHandover') && class_exists('Illuminate\Database\Eloquent\Model')) {
-    eval('namespace Fleetbase\FleetOps\Models; class CashHandover extends \Illuminate\Database\Eloquent\Model { use \Illuminate\Database\Eloquent\SoftDeletes; protected $table = "cash_handovers"; protected $primaryKey = "uuid"; public $incrementing = false; protected $keyType = "string"; protected $guarded = []; protected $casts = ["orders" => "array", "meta" => "array", "amount_expected" => "integer", "amount_counted" => "integer", "difference" => "integer", "handed_at" => "datetime", "confirmed_at" => "datetime"]; public function driver(): \Illuminate\Database\Eloquent\Relations\BelongsTo { return $this->belongsTo(Driver::class, "driver_uuid", "uuid"); } }');
-}
-
-if (!class_exists('Fleetbase\FleetOps\Support\CashHandovers') && class_exists('Illuminate\Support\Collection')) {
-    eval('namespace Fleetbase\FleetOps\Support; class CashHandovers { public const LOOKBACK_DAYS = 45; public static array $held = []; public static function heldOrders($driver): \Illuminate\Support\Collection { return collect(static::$held[$driver->uuid] ?? []); } }');
 }
 
 set_error_handler(function (int $severity, string $message): bool {

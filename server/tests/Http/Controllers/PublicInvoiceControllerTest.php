@@ -10,6 +10,8 @@ use Fleetbase\Ledger\Services\PaymentService;
 use Illuminate\Container\Container;
 use Illuminate\Http\Request;
 
+require_once __DIR__ . '/InvoiceControllerSupport.php';
+
 class PublicInvoiceGatewayManager extends PaymentGatewayManager
 {
     public function __construct(public mixed $testDriver)
@@ -205,7 +207,7 @@ test('cash public payments record the exact invoice balance immediately', functi
             'recordPayment',
             $invoice->uuid,
             750,
-            ['payment_method' => 'cash', 'reference' => 'Paid at counter'],
+            ['payment_method' => 'cash', 'origin' => 'public', 'reference' => 'Paid at counter'],
         ]);
 });
 

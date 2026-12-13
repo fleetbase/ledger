@@ -14,12 +14,12 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v2
+      uses: actions/checkout@v4
 
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: '8.2'
+        php-version: '8.4'
         extensions: mbstring, xml, gd, zip, pdo_mysql, sockets, intl, bcmath, gmp 
         coverage: xdebug
 
@@ -43,7 +43,12 @@ jobs:
     - name: Generate Coverage Baseline
       run: XDEBUG_MODE=coverage composer coverage:baseline
 
+    # Asserts the gate against the report the step above just wrote.
+    - name: Enforce Coverage Gate
+      run: php scripts/coverage-summary.php coverage/clover.xml --fail-under=100
+
     - name: Upload Coverage Baseline
+      if: ${{ always() && hashFiles('coverage/clover.xml') != '' }}
       uses: actions/upload-artifact@v4
       with:
         name: ledger-coverage-clover

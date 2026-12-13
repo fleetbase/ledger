@@ -266,6 +266,15 @@ class Invoice extends Model
     }
 
     /**
+     * The invoice's links to the accounting systems it was synced to (one per connection).
+     * Not eager-loaded: only the sync status column and the invoice details ask for them.
+     */
+    public function accountingLinks(): HasMany
+    {
+        return $this->hasMany(AccountingLink::class, 'local_uuid', 'uuid')->where('local_type', AccountingLink::TYPE_INVOICE);
+    }
+
+    /**
      * Generate a unique invoice number.
      *
      * Uses a zero-padded random integer so numbers look like INV-004821.
@@ -330,13 +339,15 @@ class Invoice extends Model
 
     /**
      * Mark the invoice as paid.
+     *
+     * @param \DateTimeInterface|string|null $paidAt when the payment that settled it was received, if not now
      */
-    public function markAsPaid(): void
+    public function markAsPaid($paidAt = null): void
     {
         $this->status      = 'paid';
         $this->amount_paid = $this->total_amount;
         $this->balance     = 0;
-        $this->paid_at     = now();
+        $this->paid_at     = $paidAt ?: now();
         $this->save();
     }
 

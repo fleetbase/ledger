@@ -3,9 +3,10 @@ import extension from '@fleetbase/ledger-engine/extension';
 
 module('Unit | extension', function () {
     test('it registers invoice tabs for FleetOps and Storefront order details', function (assert) {
-        assert.expect(11);
+        assert.expect(17);
 
         const registrations = [];
+        const registries = [];
         const dashboards = [];
         const widgetRegistrations = [];
         const universe = {
@@ -15,6 +16,14 @@ module('Unit | extension', function () {
                         registerHeaderMenuItem() {},
                         registerMenuItem(registry, menuItem) {
                             registrations.push({ registry, menuItem });
+                        },
+                    };
+                }
+
+                if (name === 'universe/registry-service') {
+                    return {
+                        createRegistries(names) {
+                            registries.push(...names);
                         },
                     };
                 }
@@ -48,6 +57,40 @@ module('Unit | extension', function () {
         assert.strictEqual(storefrontTab.menuItem.component.name, 'order-invoice');
 
         assert.deepEqual(dashboards, ['ledger']);
+
+        assert.true(registries.includes('engine:ledger'), 'creates the sidebar registry');
+        assert.true(registries.includes('@fleetbase/ledger-engine'), 'creates the engine-wide registry');
+        assert.true(
+            ['account', 'gateway', 'invoice', 'journal', 'transaction', 'wallet'].every((resource) =>
+                [`ledger:component:${resource}:details`, `ledger:component:${resource}:form`, `ledger:component:${resource}:form:details`].every((name) => registries.includes(name))
+            ),
+            'creates details and form registries for every resource'
+        );
+
+        const slots = ['invoice:details:start', 'invoice:details:end', 'invoice:form:start', 'invoice:form:end', 'record-payment:form'];
+        const settingsPages = ['invoice', 'payment', 'accounting'];
+
+        assert.true(
+            slots.every((name) => registries.includes(`ledger:component:${name}`)),
+            'creates the invoice start/end and record payment registries'
+        );
+        assert.true(
+            settingsPages.every((page) => registries.includes(`ledger:template:settings:${page}`)),
+            'creates a registry per settings page'
+        );
+
+        const accountingSync = [
+            'ledger:accounting-sync',
+            'ledger:template:settings:accounting-sync',
+            'ledger:component:accounting-sync:connection',
+            'ledger:component:accounting-sync:mapping',
+            'ledger:component:accounting-sync:log',
+        ];
+
+        assert.true(
+            accountingSync.every((name) => registries.includes(name)),
+            'creates the accounting sync registries'
+        );
 
         const ledgerWidgets = widgetRegistrations.find((registration) => registration.id === 'ledger')?.widgets ?? [];
         assert.ok(ledgerWidgets.find((widget) => widget.id === 'ledger-kpi-revenue'));

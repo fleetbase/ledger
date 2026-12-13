@@ -112,6 +112,9 @@
                     </div>
                 </InputGroup>
             </ContentPanel>
+            <RegistryYield @registry="ledger:template:settings:payment" as |RegistryComponent|>
+                <RegistryComponent @controller={{this}} />
+            </RegistryYield>
         </div>
         <Spacer @height="600px" />
     </div>

@@ -316,6 +316,7 @@ class DriverCashService
             $this->invoiceService->recordPayment($invoice, $pay, [
                 'debit_account'  => $collected,
                 'payment_method' => 'cash',
+                'origin'         => 'driver-cash',
                 'reference'      => $handover->public_id,
                 'entry_date'     => $at,
                 'meta'           => array_merge($meta, [
@@ -493,8 +494,8 @@ class DriverCashService
 
     protected function normaliseSettings(array $settings): array
     {
-        $settings = array_merge(static::DEFAULT_SETTINGS, array_intersect_key($settings, static::DEFAULT_SETTINGS));
-        $limit    = $settings['limit'];
+        $settings                       = array_merge(static::DEFAULT_SETTINGS, array_intersect_key($settings, static::DEFAULT_SETTINGS));
+        $limit                          = $settings['limit'];
         $settings['limit']              = $limit === null || $limit === '' || (int) $limit <= 0 ? null : (int) $limit;
         $settings['currency']           = $settings['currency'] ? strtoupper((string) $settings['currency']) : null;
         $settings['near_limit_percent'] = max(1, min(100, (int) $settings['near_limit_percent']));
@@ -634,7 +635,7 @@ class DriverCashService
             return ['available' => false, 'settings' => $settings, 'figures' => null, 'drivers' => [], 'handins' => []];
         }
 
-        [$from, $to] = $this->periodRange($companyUuid, $period);
+        [$from, $to]   = $this->periodRange($companyUuid, $period);
         $handoverClass = static::HANDOVER_CLASS;
 
         $floats = $this->floats($companyUuid);

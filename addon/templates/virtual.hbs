@@ -1,0 +1,10 @@
+<Layout::Section::Header @title={{or @model.label @model.title}} />
+
+<Layout::Section::Body id="ledger-virtual-body" class="overflow-y-scroll h-full">
+    <div id="ledger-virtual-container" class="container mx-auto h-screen">
+        <div id="ledger-virtual-wrapper" class="max-w-3xl my-10 mx-auto">
+            {{component (lazy-engine-component @model.component) params=@model.componentParams}}
+        </div>
+    </div>
+    <Spacer @height="300px" />
+</Layout::Section::Body>

@@ -1,6 +1,10 @@
 import ResourceActionService from '@fleetbase/ember-core/services/resource-action';
+import { inject as service } from '@ember/service';
+import { registeredPanelTabs } from '../utils/extension-registry';
 
 export default class AccountActionsService extends ResourceActionService {
+    @service('universe/menu-service') menuService;
+
     constructor() {
         super(...arguments);
         this.initialize('ledger-account', {
@@ -40,7 +44,7 @@ export default class AccountActionsService extends ResourceActionService {
         view: (account, options = {}) => {
             return this.resourceContextPanel.open({
                 account,
-                tabs: [{ label: this.intl.t('common.overview'), component: 'account/details' }],
+                tabs: [{ label: this.intl.t('common.overview'), component: 'account/details' }, ...registeredPanelTabs(this.menuService, 'ledger:component:account:details')],
                 ...options,
             });
         },

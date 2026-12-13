@@ -378,8 +378,15 @@ test('invoice cancellation and restoration preserve previous status and source t
     expect($invoice->meta['revenue_lifecycle_previous_status'])->toBe('sent')
         ->and(Transaction::query()->findOrFail('transaction-cancel')->status)->toBe(Transaction::STATUS_VOIDED);
 
+    Fleetbase\TestSupport\EventRecorder::reset();
     $service->handleInvoiceRestored($invoice);
-    expect($invoice->fresh()->status)->toBe('sent')
+    $changed = array_values(array_filter(Fleetbase\TestSupport\EventRecorder::$events, fn ($event) => $event instanceof Fleetbase\Ledger\Events\InvoiceStatusChanged));
+    // The status is put back without model events, so the service announces it itself.
+    expect($changed)->toHaveCount(1)
+        ->and($changed[0]->previousStatus)->toBe('cancelled')
+        ->and($changed[0]->status())->toBe('sent')
+        ->and($changed[0]->reason)->toBe('invoice_restored')
+        ->and($invoice->fresh()->status)->toBe('sent')
         ->and($invoice->fresh()->meta['revenue_lifecycle_status_changed'])->toBeFalse()
         ->and(Transaction::query()->findOrFail('transaction-cancel')->status)->toBe('success');
 

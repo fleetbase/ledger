@@ -3,6 +3,7 @@ import { MenuItem, Widget, ExtensionComponent } from '@fleetbase/ember-core/cont
 export default {
     setupExtension(app, universe) {
         const menuService = universe.getService('universe/menu-service');
+        const registryService = universe.getService('universe/registry-service');
         const widgetService = universe.getService('universe/widget-service');
 
         // Register Ledger in the console header navigation
@@ -131,12 +132,64 @@ export default {
             })
         );
 
+        // Create the registries other extensions add sidebar items, pages, tabs,
+        // form sections and settings sections to. See EXTENDING.md.
+        this.createRegistries(registryService);
+
         // Register dashboard and widgets
         this.registerWidgets(widgetService);
 
         // Declare the registries extensions can add table columns, actions and
         // buttons to, e.g. `ledger:invoice:table:columns` or `ledger:invoice:details:menu`.
         universe.getService('universe/resource-view-service')?.declare('ledger', ['account', 'gateway', 'invoice', 'invoice-template', 'journal', 'transaction', 'wallet']);
+    },
+
+    createRegistries(registryService) {
+        registryService.createRegistries([
+            // Sidebar items and panels; `section` is billing, payments, accounting, reports or settings
+            'engine:ledger',
+            // Engine-wide slot, rendered on every Ledger page
+            '@fleetbase/ledger-engine',
+            // Details views: registered tabs (menu items) and sections (components)
+            'ledger:component:invoice:details',
+            'ledger:component:invoice:details:start',
+            'ledger:component:invoice:details:end',
+            'ledger:component:account:details',
+            'ledger:component:gateway:details',
+            'ledger:component:invoice-template:details',
+            'ledger:component:journal:details',
+            'ledger:component:transaction:details',
+            'ledger:component:wallet:details',
+            // Forms: `form` is a section of its own, `form:details` sits among the main fields
+            'ledger:component:invoice:form',
+            'ledger:component:invoice:form:start',
+            'ledger:component:invoice:form:details',
+            'ledger:component:invoice:form:end',
+            'ledger:component:account:form',
+            'ledger:component:account:form:details',
+            'ledger:component:gateway:form',
+            'ledger:component:gateway:form:details',
+            'ledger:component:journal:form',
+            'ledger:component:journal:form:details',
+            'ledger:component:transaction:form',
+            'ledger:component:transaction:form:details',
+            'ledger:component:wallet:form',
+            'ledger:component:wallet:form:details',
+            // The Record Payment modal
+            'ledger:component:record-payment:form',
+            // Settings pages
+            'ledger:template:settings:invoice',
+            'ledger:template:settings:payment',
+            'ledger:template:settings:accounting',
+            'ledger:template:settings:accounting-sync',
+            // Accounting sync (Settings › Accounting sync). A provider's engine adds its card to the
+            // `providers` list of `ledger:accounting-sync`, and sections to the three slots.
+            // See docs/accounting-sync.md.
+            'ledger:accounting-sync',
+            'ledger:component:accounting-sync:connection',
+            'ledger:component:accounting-sync:mapping',
+            'ledger:component:accounting-sync:log',
+        ]);
     },
 
     registerWidgets(widgetService) {

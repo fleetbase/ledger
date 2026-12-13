@@ -1,0 +1,45 @@
+{{#if this.isVisible}}
+    <div class="mb-3 divide-y divide-gray-200 rounded-md border border-gray-200 bg-white text-sm dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-800" ...attributes>
+        {{#each this.rows as |row|}}
+            <div class="px-3 py-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-gray-900 dark:text-gray-100">{{row.provider.label}}</span>
+                    <Badge @status={{row.colour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{row.state}} />
+                    {{#if row.link.external_number}}
+                        <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{row.link.external_number}}</span>
+                    {{/if}}
+                    {{#if row.link.last_synced_at}}
+                        <span class="text-xs text-gray-500 dark:text-gray-400">{{format-date-fns row.link.last_synced_at "d MMM yyyy HH:mm"}}</span>
+                    {{/if}}
+                    <span class="flex-1"></span>
+                    {{#if row.link.external_url}}
+                        <Button @size="xs" @icon="arrow-up-right-from-square" @text={{t "accounting-sync.view-in" label=row.provider.label}} @onClick={{fn this.viewThere row.link}} />
+                    {{/if}}
+                    <Button
+                        @size="xs"
+                        @icon="rotate"
+                        @text={{t "accounting-sync.sync-now"}}
+                        @onClick={{perform this.syncNow row.provider}}
+                        @isLoading={{this.syncNow.isRunning}}
+                        @disabled={{or this.syncNow.isRunning (not this.canManage)}}
+                    />
+                </div>
+                {{#if row.link.state_reason}}
+                    <p class="mt-1 text-xs text-gray-600 dark:text-gray-300">{{row.link.state_reason}}</p>
+                {{/if}}
+                {{#if row.resolutions.length}}
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        {{#each row.resolutions as |resolution|}}
+                            <Button
+                                @size="xs"
+                                @text={{resolution.label}}
+                                @onClick={{perform this.resolve row.link resolution}}
+                                @disabled={{or this.resolve.isRunning (not this.canManage)}}
+                            />
+                        {{/each}}
+                    </div>
+                {{/if}}
+            </div>
+        {{/each}}
+    </div>
+{{/if}}

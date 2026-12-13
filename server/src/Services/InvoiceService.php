@@ -2,12 +2,16 @@
 
 namespace Fleetbase\Ledger\Services;
 
+use Carbon\Carbon;
 use Fleetbase\FleetOps\Models\Order;
+use Fleetbase\Ledger\Events\InvoicePaymentRecorded;
+use Fleetbase\Ledger\Events\InvoiceSaved;
 use Fleetbase\Ledger\Models\Account;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Models\InvoiceItem;
 use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Ledger\Notifications\InvoiceSent;
+use Fleetbase\Ledger\Support\InvoiceEvents;
 use Fleetbase\Models\Setting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -89,6 +93,9 @@ class InvoiceService
             $invoice->calculateTotals();
             $invoice->save();
 
+            // The invoice now has its lines and totals: tell listeners (after this commits).
+            event(new InvoiceSaved($invoice, true));
+
             return $invoice;
         });
 
@@ -121,6 +128,44 @@ class InvoiceService
     }
 
     /**
+     * Void an invoice: it stops asking its customer for money, its recognised revenue is
+     * reversed and its unpaid transaction voided (the observer runs the revenue lifecycle).
+     *
+     * An invoice with money against it cannot be voided: refund it first.
+     *
+     * @param string|null $reason why, kept on the invoice and passed to `InvoiceVoided`
+     *
+     * @throws \InvalidArgumentException when the invoice is paid, part-paid, refunded or already void
+     */
+    public function void(Invoice $invoice, ?string $reason = null): Invoice
+    {
+        if (InvoiceEvents::isVoidStatus($invoice->status)) {
+            throw new \InvalidArgumentException('Invoice is already void.');
+        }
+
+        if ((int) $invoice->amount_paid > 0 || in_array($invoice->status, ['paid', 'partial', 'refunded', 'refund_pending', 'partial_refund_pending'], true)) {
+            throw new \InvalidArgumentException('An invoice with payments cannot be voided. Refund it instead.');
+        }
+
+        $previousStatus = (string) $invoice->status;
+
+        DB::transaction(function () use ($invoice, $previousStatus, $reason) {
+            $invoice->updateMeta([
+                'voided_at'   => now()->toIso8601String(),
+                'void_reason' => $reason,
+                'voided_from' => $previousStatus,
+            ]);
+
+            // Saving through the model runs InvoiceObserver: InvoiceStatusChanged and
+            // InvoiceVoided (after commit), and the revenue lifecycle's reversal.
+            $invoice->status = 'void';
+            $invoice->save();
+        });
+
+        return $invoice->fresh(['customer', 'items', 'template']) ?? $invoice;
+    }
+
+    /**
      * Automatically send newly-created invoices when enabled in Invoice Settings.
      * Send failures are logged and never abort invoice creation.
      */
@@ -137,9 +182,14 @@ class InvoiceService
         try {
             return $this->send($invoice);
         } catch (\Throwable $e) {
+            $attemptedStatus  = $invoice->status;
             $invoice->status  = $originalStatus;
             $invoice->sent_at = $originalSentAt;
             $invoice->saveQuietly();
+
+            // If the send got as far as marking the invoice sent, listeners heard that: tell
+            // them it is back in the status it had.
+            InvoiceEvents::statusChanged($invoice, $attemptedStatus, 'send_failed');
 
             Log::channel('ledger')->warning('[Ledger] Invoice auto-send on creation failed.', [
                 'invoice_uuid' => $invoice->uuid,
@@ -361,13 +411,26 @@ class InvoiceService
      * The money is debited to the default Cash account unless `$options['debit_account']` names
      * the account it was received into (cash on delivery a driver collected, for example).
      *
+     * Options this method reads (the rest go to the journal entry):
+     *   - `payment_method`, `reference`
+     *   - `paid_at`: when the money was received, if not now. It dates the transaction, the
+     *     journal entry (unless `entry_date` says otherwise) and, when the payment settles the
+     *     invoice, the invoice's `paid_at`.
+     *   - `origin`: who recorded it (`manual` by default; `gateway`, `driver-cash`, `public`, or the
+     *     key of another system). Kept in the transaction's meta and passed to
+     *     `InvoicePaymentRecorded`, so a listener that sends payments to that system can skip its own.
+     *   - `transaction_meta`: extra meta for the transaction (an id in another system, for example).
+     *
      * @param int $amount Amount in smallest currency unit (e.g. cents).
      */
     public function recordPayment(Invoice $invoice, int $amount, array $options = []): Invoice
     {
         return DB::transaction(function () use ($invoice, $amount, $options) {
             $cashAccount = data_get($options, 'debit_account') instanceof Account ? $options['debit_account'] : $this->getCashAccount($invoice->company_uuid);
-            unset($options['debit_account']);
+            $paidAt      = $this->paymentDate($options);
+            $origin      = (string) (data_get($options, 'origin') ?: 'manual');
+            $meta        = array_merge((array) data_get($options, 'transaction_meta', []), ['origin' => $origin]);
+            unset($options['debit_account'], $options['paid_at'], $options['origin'], $options['transaction_meta']);
             $arAccount   = $this->getAccountsReceivableAccount($invoice->company_uuid);
 
             // Create the authoritative Transaction record first so it appears in the Transactions list.
@@ -398,13 +461,14 @@ class InvoiceService
                 'settlement_status'  => Transaction::SETTLEMENT_STATUS_PAID,
                 'payment_method'     => $paymentMethod,
                 'reference'          => $reference,
-                'settled_at'         => now(),
+                'settled_at'         => $paidAt,
                 'settled_amount'     => $amount,
                 'settled_currency'   => $invoice->currency ?? 'USD',
                 'subject_uuid'       => $invoice->uuid,
                 'subject_type'       => Invoice::class,
                 'context_uuid'       => $invoice->uuid,
                 'context_type'       => Invoice::class,
+                'meta'               => $meta,
             ]);
 
             // DEBIT Cash (asset increases — money received), CREDIT Accounts Receivable (asset decreases — AR settled)
@@ -413,7 +477,7 @@ class InvoiceService
                 $arAccount,
                 $amount,
                 "Payment for invoice {$invoice->number}",
-                array_merge($options, [
+                array_merge(['entry_date' => $paidAt], $options, [
                     'company_uuid'     => $invoice->company_uuid,
                     'currency'         => $invoice->currency,
                     'type'             => 'invoice_payment',
@@ -428,7 +492,7 @@ class InvoiceService
             $invoice->balance      = $invoice->total_amount - $invoice->amount_paid;
 
             if ($invoice->balance <= 0) {
-                $invoice->markAsPaid();
+                $invoice->markAsPaid($paidAt);
             } elseif ($invoice->amount_paid > 0) {
                 $invoice->status = 'partial';
             }
@@ -440,8 +504,21 @@ class InvoiceService
 
             $invoice->save();
 
+            // Every payment, in full or in part (InvoicePaid only covers the one that settles it).
+            event(new InvoicePaymentRecorded($invoice, $transaction, $origin));
+
             return $invoice;
         });
+    }
+
+    /**
+     * When a payment was received: its `paid_at` option, else now.
+     */
+    protected function paymentDate(array $options): Carbon
+    {
+        $paidAt = data_get($options, 'paid_at');
+
+        return $paidAt ? Carbon::parse($paidAt) : Carbon::now();
     }
 
     /**

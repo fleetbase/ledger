@@ -147,7 +147,7 @@ class Journal extends Model
      */
     protected function performInsert(Builder $query)
     {
-        for ($attempt = 1; ; $attempt++) {
+        for ($attempt = 1;; $attempt++) {
             try {
                 return parent::performInsert($query);
             } catch (UniqueConstraintViolationException $e) {

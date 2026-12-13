@@ -2,7 +2,6 @@
 
 use Fleetbase\FleetOps\Models\CashHandover;
 use Fleetbase\FleetOps\Models\Driver;
-use Fleetbase\FleetOps\Support\CashHandovers;
 use Fleetbase\Ledger\Models\Account;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Models\Journal;
@@ -156,7 +155,20 @@ function bootDriverCashDatabase(): void
         $table->softDeletes();
         $table->timestamps();
     });
-    foreach (['places', 'tracking_numbers', 'templates', 'customers'] as $tableName) {
+    $schema->create('places', function (Blueprint $table) {
+        $table->string('uuid')->primary();
+        $table->string('name')->nullable();
+        $table->string('street1')->nullable();
+        $table->softDeletes();
+        $table->timestamps();
+    });
+    $schema->create('tracking_numbers', function (Blueprint $table) {
+        $table->string('uuid')->primary();
+        $table->string('tracking_number')->nullable();
+        $table->softDeletes();
+        $table->timestamps();
+    });
+    foreach (['templates', 'customers'] as $tableName) {
         $schema->create($tableName, function (Blueprint $table) {
             $table->string('uuid')->primary();
             $table->softDeletes();
@@ -322,6 +334,29 @@ function driverCashOrderRow(string $uuid, array $attributes = []): void
     ], $attributes));
 }
 
+/**
+ * An order of the driver's with its payload, as Fleet-Ops reads what a driver holds
+ * (`CashHandovers::heldOrders()`): held when completed with cash on delivery on its payload
+ * (`$payload`), or when the driver recorded taking cash in the app (`$recorded`, the order's
+ * `cash_collected`), until a hand-over covers it.
+ */
+function driverCashOrderWithPayload(string $uuid, string $driverUuid, array $payload = [], ?array $recorded = null, array $attributes = []): void
+{
+    Capsule::table('payloads')->insert(array_merge([
+        'uuid'               => 'payload-' . $uuid,
+        'cod_amount'         => null,
+        'cod_currency'       => null,
+        'cod_payment_method' => null,
+        'created_at'         => now(),
+        'updated_at'         => now(),
+    ], $payload));
+    driverCashOrderRow($uuid, array_merge([
+        'driver_assigned_uuid' => $driverUuid,
+        'payload_uuid'         => 'payload-' . $uuid,
+        'meta'                 => $recorded ? json_encode(['cash_collected' => $recorded]) : '{}',
+    ], $attributes));
+}
+
 function driverCashHandover(array $attributes = []): CashHandover
 {
     $handover = new CashHandover();
@@ -402,8 +437,7 @@ beforeEach(function () {
     bootDriverCashDatabase();
     session(['company' => DRIVER_CASH_COMPANY]);
     Cache::flush();
-    LoggerManager::$records  = [];
-    CashHandovers::$held     = [];
+    LoggerManager::$records = [];
     Container::getInstance()->forgetInstance(NotificationDispatcher::class);
     Carbon::setTestNow('2026-11-18 10:00:00');
 });
@@ -718,24 +752,19 @@ test('floats add up what each driver holds and the hand-ins waiting at the depot
     driverCashDriver('driver-cash-3', 'Nothing Held');
     driverCashDriver('driver-cash-4', 'Only Waiting');
     driverCashDriver('driver-other-company', 'Elsewhere', 'company-elsewhere');
-    driverCashOrderRow('order-1', ['driver_assigned_uuid' => 'driver-cash-1']);
-    driverCashOrderRow('order-2', ['driver_assigned_uuid' => 'driver-cash-2', 'status' => 'dispatched', 'meta' => '{"cash_collected":{"amount":9500}}']);
-    driverCashOrderRow('order-3', ['driver_assigned_uuid' => 'driver-cash-3']);
-    driverCashOrderRow('order-old', ['driver_assigned_uuid' => 'driver-cash-3', 'updated_at' => now()->subDays(60)]);
-    driverCashOrderRow('order-other', ['driver_assigned_uuid' => 'driver-other-company']);
-    CashHandovers::$held = [
-        'driver-cash-1' => [
-            ['amount' => 3000, 'currency' => 'MNT', 'collected_at' => '2026-11-17T08:00:00.000000Z'],
-            ['amount' => 2000, 'currency' => null, 'collected_at' => null],
-            ['amount' => 900, 'currency' => 'EUR', 'collected_at' => '2026-11-15T08:00:00.000000Z'],
-        ],
-        'driver-cash-2' => [
-            ['amount' => 9500, 'currency' => null, 'collected_at' => null],
-        ],
-        'driver-other-company' => [['amount' => 100, 'currency' => 'MNT', 'collected_at' => null]],
-    ];
-    driverCashHandover(['driver_uuid' => 'driver-cash-1', 'amount_expected' => 6000, 'currency' => 'MNT', 'handed_at' => '2026-11-16 07:00:00']);
+    // What each driver holds: cash recorded in the app, and orders completed with cash on delivery.
+    driverCashOrderWithPayload('order-1', 'driver-cash-1', [], ['amount' => 3000, 'currency' => 'MNT', 'at' => '2026-11-15T08:00:00.000000Z']);
+    driverCashOrderWithPayload('order-1-unrecorded', 'driver-cash-1', ['cod_amount' => 2000]);
+    driverCashOrderWithPayload('order-1-euro', 'driver-cash-1', ['cod_amount' => 900, 'cod_currency' => 'EUR', 'cod_payment_method' => 'cash'], null, ['updated_at' => '2026-11-17 08:00:00']);
+    driverCashOrderWithPayload('order-2', 'driver-cash-2', ['cod_amount' => 9000, 'cod_payment_method' => 'card'], ['amount' => 9500], ['status' => 'dispatched']);
+    // Not held: paid by card, completed too long ago, already in a hand-over, another organisation's driver.
+    driverCashOrderWithPayload('order-3', 'driver-cash-3', ['cod_amount' => 4000, 'cod_payment_method' => 'card']);
+    driverCashOrderWithPayload('order-old', 'driver-cash-3', ['cod_amount' => 4000, 'cod_payment_method' => 'cash'], null, ['updated_at' => now()->subDays(60)]);
+    driverCashOrderWithPayload('order-handed-in', 'driver-cash-1', ['cod_amount' => 6000, 'cod_currency' => 'MNT', 'cod_payment_method' => 'cash']);
+    driverCashOrderWithPayload('order-other', 'driver-other-company', ['cod_amount' => 100, 'cod_currency' => 'MNT', 'cod_payment_method' => 'cash']);
+    driverCashHandover(['driver_uuid' => 'driver-cash-1', 'amount_expected' => 6000, 'currency' => 'MNT', 'handed_at' => '2026-11-16 07:00:00', 'orders' => [['uuid' => 'order-handed-in', 'amount' => 6000]]]);
     driverCashHandover(['driver_uuid' => 'driver-cash-1', 'amount_expected' => 400, 'currency' => 'EUR']);
+    driverCashHandover(['driver_uuid' => 'driver-other-company', 'amount_expected' => 100, 'currency' => 'MNT']);
     driverCashHandover(['driver_uuid' => 'driver-cash-4', 'amount_expected' => 700, 'currency' => null]);
     driverCashHandover(['driver_uuid' => 'driver-cash-4', 'status' => 'confirmed', 'amount_expected' => 99999]);
 
@@ -763,7 +792,8 @@ test('floats add up what each driver holds and the hand-ins waiting at the depot
             'holding'     => 9500,
             'held'        => 9500,
             'waiting'     => 0,
-            'since'       => null,
+            // Recorded without a time: Fleet-Ops gives when the order last changed.
+            'since'       => '2026-11-18T10:00:00.000000Z',
             'limit_state' => 'near',
         ],
         [
@@ -799,8 +829,7 @@ test('driver cash settings are normalised when read and saved, and saving works 
     ]);
 
     driverCashDriver('driver-cash-1');
-    driverCashOrderRow('order-1', ['driver_assigned_uuid' => 'driver-cash-1']);
-    CashHandovers::$held = ['driver-cash-1' => [['amount' => 6000, 'currency' => 'MNT', 'collected_at' => null]]];
+    driverCashOrderWithPayload('order-1', 'driver-cash-1', ['cod_amount' => 6000, 'cod_currency' => 'MNT', 'cod_payment_method' => 'cash']);
     Cache::put('ledger:driver-cash:over:' . DRIVER_CASH_COMPANY, ['driver-stale' => 1]);
     $notifications = driverCashNotifications();
 
@@ -856,10 +885,8 @@ test('refreshing a driver keeps the over-limit list and tells dispatch once when
     expect(Cache::has($overKey))->toBeFalse();
 
     // Over: held in the app plus waiting at the depot, in the driver's currency.
-    CashHandovers::$held = ['driver-cash-1' => [
-        ['amount' => 4000, 'currency' => 'MNT', 'collected_at' => null],
-        ['amount' => 700, 'currency' => 'EUR', 'collected_at' => null],
-    ]];
+    driverCashOrderWithPayload('order-held', 'driver-cash-1', [], ['amount' => 4000, 'currency' => 'MNT', 'at' => '2026-11-17T08:00:00.000000Z']);
+    driverCashOrderWithPayload('order-held-euro', 'driver-cash-1', ['cod_amount' => 700, 'cod_currency' => 'EUR', 'cod_payment_method' => 'cash']);
     driverCashHandover(['driver_uuid' => 'driver-cash-1', 'amount_expected' => 1500, 'currency' => 'MNT']);
     driverCashHandover(['driver_uuid' => 'driver-cash-1', 'amount_expected' => 300, 'currency' => null]);
     driverCashHandover(['driver_uuid' => 'driver-cash-1', 'amount_expected' => 800, 'currency' => 'EUR']);
@@ -946,8 +973,7 @@ test('the driver cash page sums floats, waiting and settled hand-ins with their 
     Capsule::table('companies')->where('uuid', DRIVER_CASH_COMPANY)->update(['timezone' => 'Asia/Ulaanbaatar']);
     driverCashSettings(['limit' => 5000, 'tell_dispatch' => false]);
     driverCashDriver('driver-cash-1', 'Bat Erdene');
-    driverCashOrderRow('order-held', ['driver_assigned_uuid' => 'driver-cash-1']);
-    CashHandovers::$held = ['driver-cash-1' => [['amount' => 6000, 'currency' => 'MNT', 'collected_at' => '2026-11-18T01:00:00.000000Z']]];
+    driverCashOrderWithPayload('order-held', 'driver-cash-1', [], ['amount' => 6000, 'currency' => 'MNT', 'at' => '2026-11-18T01:00:00.000000Z']);
     driverCashInvoice(['order_uuid' => 'order-invoiced', 'total_amount' => 500, 'balance' => 500]);
 
     $waiting   = driverCashHandover(['public_id' => 'handover_waiting', 'driver_uuid' => 'driver-cash-1', 'amount_expected' => 1000, 'handed_at' => '2026-11-18 08:00:00', 'orders' => [['uuid' => 'order-w', 'amount' => 1000]]]);

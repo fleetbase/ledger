@@ -109,8 +109,16 @@
                 <Textarea @value={{@resource.description}} class="w-full form-input" rows="3" placeholder="Optional description of this account..." disabled={{cannot-write @resource}} />
             </InputGroup>
 
+            <RegistryYield @registry="ledger:component:account:form:details" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+
         </div>
     </ContentPanel>
+
+    <RegistryYield @registry="ledger:component:account:form" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
 
     <Spacer @height="100px" />
 </div>

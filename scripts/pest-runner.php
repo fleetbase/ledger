@@ -24,18 +24,22 @@ if ($pest === null) {
 
 $serverVendor = getcwd() . '/server_vendor';
 $vendor       = getcwd() . '/vendor';
+
 // Pest hardcodes its autoloader at ../../../vendor/autoload.php (pestphp/pest#920),
-// so it still needs a vendor entry even though Composer uses server_vendor.
-// Keep this compatibility link local to the test run so it cannot enter releases.
+// so it needs a `vendor` entry even though this package installs to server_vendor.
+// Create the symlink only for the duration of this run and remove it afterwards, so it
+// never persists to collide with other tooling — notably the console's Ember build,
+// whose addon `vendor/` convention breaks when a dev-linked package exposes this PHP
+// server_vendor symlink there.
 $createdVendorSymlink = false;
-if (!file_exists($vendor) && !is_link($vendor) && is_dir($serverVendor)) {
-    $createdVendorSymlink = symlink('server_vendor', $vendor);
+if (!file_exists($vendor) && is_dir($serverVendor) && function_exists('symlink')) {
+    $createdVendorSymlink = @symlink($serverVendor, $vendor);
 }
 
 if ($createdVendorSymlink) {
     register_shutdown_function(static function () use ($vendor): void {
-        if (is_link($vendor) && readlink($vendor) === 'server_vendor') {
-            unlink($vendor);
+        if (is_link($vendor)) {
+            @unlink($vendor);
         }
     });
 }
@@ -60,12 +64,51 @@ if (!$hasConfiguration && is_file($configuration)) {
     array_unshift($args, '--configuration=' . $configuration);
 }
 
+/**
+ * Resolve the memory limit to run Pest under.
+ *
+ * Inheriting the ambient php.ini value makes the suite pass or fail on the
+ * developer's local configuration: a dependency loading a large dataset
+ * dataset, which alone pushes some test files past a stock 128M. Apply a floor
+ * so a run is reproducible everywhere, while never lowering an unlimited or
+ * already-larger setting. Mirrors LEDGER_COVERAGE_MEMORY_LIMIT in the
+ * coverage runners.
+ */
+function ledgerResolveMemoryLimit(string $ambient, string $floor): string
+{
+    $toBytes = static function (string $value): float {
+        $value = trim($value);
+        if ($value === '' || $value === '-1') {
+            return INF;
+        }
+
+        $unit   = strtolower(substr($value, -1));
+        $number = (float) $value;
+
+        return match ($unit) {
+            'g'     => $number * 1024 * 1024 * 1024,
+            'm'     => $number * 1024 * 1024,
+            'k'     => $number * 1024,
+            default => $number,
+        };
+    };
+
+    return $toBytes($ambient) >= $toBytes($floor) ? $ambient : $floor;
+}
+
+$memoryLimit = ledgerResolveMemoryLimit(
+    (string) ini_get('memory_limit'),
+    getenv('LEDGER_TEST_MEMORY_LIMIT') ?: '512M'
+);
+
 $command = array_merge([
     PHP_BINARY,
     '-d',
     'display_errors=1',
     '-d',
     'error_reporting=8191',
+    '-d',
+    'memory_limit=' . $memoryLimit,
     '-d',
     'auto_prepend_file=' . $bootstrap,
     $pest,

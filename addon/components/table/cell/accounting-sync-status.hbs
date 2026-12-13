@@ -1,0 +1,7 @@
+<div class="flex flex-wrap items-center gap-1" ...attributes>
+    {{#each this.badges key="provider" as |badge|}}
+        <Badge @status={{badge.colour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{badge.text}} @helpText={{badge.reason}} />
+    {{else}}
+        <span class="text-gray-400 dark:text-gray-500">—</span>
+    {{/each}}
+</div>

@@ -175,8 +175,16 @@
                 <Textarea @value={{@resource.notes}} class="w-full form-input" rows="3" placeholder="Internal notes..." disabled={{cannot-write @resource}} />
             </InputGroup>
 
+            <RegistryYield @registry="ledger:component:transaction:form:details" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+
         </div>
     </ContentPanel>
+
+    <RegistryYield @registry="ledger:component:transaction:form" as |RegistryComponent|>
+        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+    </RegistryYield>
 
     <Spacer @height="100px" />
 </div>

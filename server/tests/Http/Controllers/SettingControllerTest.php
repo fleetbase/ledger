@@ -2,6 +2,7 @@
 
 use Fleetbase\Ledger\Http\Controllers\Internal\v1\SettingController;
 use Fleetbase\Ledger\Models\Gateway;
+use Fleetbase\Ledger\Support\PaymentMethods;
 use Fleetbase\Models\Setting;
 use Illuminate\Container\Container;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -210,6 +211,16 @@ test('invoice settings reject foreign templates and safely replace malformed sto
     ])))['invoiceSettings'];
     expect($saved['payment_terms_days'])->toBeNull()
         ->and($saved['due_date_offset_days'])->toBeNull();
+});
+
+test('the payment methods a payment can be recorded with include the ones extensions register', function () {
+    PaymentMethods::register('mobile_money', 'Mobile Money', ['icon' => 'mobile-screen']);
+
+    $methods = settingControllerJson((new SettingController())->paymentMethods())['payment_methods'];
+    PaymentMethods::forget('mobile_money');
+
+    expect(array_column($methods, 'key'))->toBe(['bank_transfer', 'cash', 'cheque', 'credit_card', 'debit_card', 'paypal', 'stripe', 'mobile_money', 'other'])
+        ->and($methods[7])->toBe(['key' => 'mobile_money', 'label' => 'Mobile Money', 'icon' => 'mobile-screen', 'description' => null]);
 });
 
 test('payment settings return defaults and expose only the selected company gateway contract', function () {

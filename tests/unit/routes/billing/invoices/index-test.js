@@ -16,6 +16,24 @@ module('Unit | Route | billing/invoices/index', function (hooks) {
 
     hooks.beforeEach(function () {
         this.owner.register('service:store', StoreStub);
+        this.owner.register(
+            'service:accounting-sync',
+            class extends Service {
+                asked = 0;
+
+                ready() {
+                    this.asked++;
+                    return Promise.resolve(false);
+                }
+            }
+        );
+    });
+
+    test('it finds out whether invoices show a sync status before the list is drawn', async function (assert) {
+        const route = this.owner.lookup('route:billing/invoices/index');
+
+        assert.false(await route.beforeModel());
+        assert.strictEqual(this.owner.lookup('service:accounting-sync').asked, 1);
     });
 
     test('it refreshes the model for invoice filter query params', function (assert) {
