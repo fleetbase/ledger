@@ -256,16 +256,17 @@ class GatewayController extends LedgerResourceController
             ], 422);
         }
 
-        $response = $driver->createTestOrder([
+        // Currency and description default in the driver: each provider has its own test currency.
+        $response = $driver->createTestOrder(array_filter([
             'amount'      => $request->integer('amount', 1),
-            'currency'    => strtoupper($request->input('currency', 'KUDOS')),
-            'description' => $request->input('description', 'Ledger GNU Taler test order'),
+            'currency'    => $request->filled('currency') ? strtoupper($request->input('currency')) : null,
+            'description' => $request->input('description'),
             'metadata'    => [
                 'company_uuid'      => $gateway->company_uuid,
                 'gateway_uuid'      => $gateway->uuid,
                 'gateway_public_id' => $gateway->public_id,
             ],
-        ]);
+        ], fn ($value) => $value !== null));
 
         if ($response->gatewayTransactionId) {
             GatewayTransaction::create([
@@ -369,6 +370,7 @@ class GatewayController extends LedgerResourceController
                 'webhook_url'        => $gateway->webhook_url,
                 'system_webhook_url' => $gateway->getWebhookUrl(),
                 'config_summary'     => $this->gatewayConfigSummary($gateway),
+                'diagnostic_actions' => $this->gatewayDiagnosticActions($gateway),
             ],
             'diagnostics' => [
                 'credential_status'                 => $lastCredentialTest['status'] ?? 'not_checked',
@@ -399,6 +401,20 @@ class GatewayController extends LedgerResourceController
         return Gateway::where('company_uuid', session('company'))
             ->where(fn ($q) => $q->where('uuid', $id)->orWhere('public_id', $id))
             ->firstOrFail();
+    }
+
+    /**
+     * The diagnostic actions this gateway's driver implements, so the console offers only those.
+     *
+     * @return string[]
+     */
+    private function gatewayDiagnosticActions(Gateway $gateway): array
+    {
+        try {
+            return app(\Fleetbase\Ledger\PaymentGatewayManager::class)->getDiagnosticActions($gateway->driver);
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     private function paymentServiceGatewayDriver(Gateway $gateway)

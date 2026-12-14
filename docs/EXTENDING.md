@@ -70,6 +70,18 @@ Every list and details view passes a registry prefix to the shared resource view
 
 The Record Payment form lists what `GET ledger/int/v1/payment-methods` returns. Add one on the API side with `PaymentMethods::register('mobile_money', 'Mobile Money')`.
 
+## Payment gateways
+
+A gateway driver implements `GatewayDriverInterface` (extend `AbstractGatewayDriver`) and is registered on the API side with `PaymentGatewayManager::extend()`; no subclass of the manager is needed:
+
+```php
+$this->callAfterResolving(PaymentGatewayManager::class, function (PaymentGatewayManager $manager) {
+    $manager->extend('acme-pay', fn ($app) => $app->make(AcmePayDriver::class));
+});
+```
+
+The driver is then in `GET ledger/int/v1/gateways/drivers` and the console's gateway catalogue, and takes webhooks at `/ledger/webhooks/acme-pay`. The setup form draws `getConfigSchema()`; a field's `hint` is the help text under it (`description` is read when there is no `hint`). A driver that also has `testCredentials()`, `registerWebhook()` or `createTestOrder()` gets those actions on the gateway's Diagnostics tab; the interface's doc comment has their signatures.
+
 ## Accounting sync
 
 An accounting provider (Xero, QuickBooks Online, …) adds its card to Settings › Accounting sync with `registry.register('ledger:accounting-sync', 'providers', key, { ... })`, and sections to `ledger:template:settings:accounting-sync`, `ledger:component:accounting-sync:connection`, `ledger:component:accounting-sync:mapping` and `ledger:component:accounting-sync:log`. Ledger draws the screens and owns the sync; what an entry holds, what its components receive and the API behind the page are in [accounting-sync.md](accounting-sync.md).
