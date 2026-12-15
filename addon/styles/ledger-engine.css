@@ -1577,6 +1577,243 @@ body.fleetbase-console .ember-basic-dropdown-content.ledger-statement-popover {
     color: var(--fb-muted);
 }
 
+/* The report window (Report::Frame): in a window the frame is the card, so
+   the statement drops its own border, corners and shadow. */
+.fb-window-body .ledger-statement {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.ledger-statement-tabs {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    /* A narrow window scrolls the tabs: a soft shadow at an edge says more are there. */
+    background:
+        linear-gradient(to right, var(--fb-subtle) 40%, transparent) left center / 28px 100% no-repeat local,
+        linear-gradient(to left, var(--fb-subtle) 40%, transparent) right center / 28px 100% no-repeat local,
+        linear-gradient(to right, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) left center / 12px 100% no-repeat scroll,
+        linear-gradient(to left, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) right center / 12px 100% no-repeat scroll,
+        var(--fb-subtle);
+}
+
+.ledger-statement-tab {
+    flex: none;
+    padding: 6px 10px;
+    white-space: nowrap;
+}
+
+.ledger-statement-button.is-icon {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+    color: var(--fb-muted);
+}
+
+.ledger-statement-button.is-icon:hover {
+    color: var(--fb-text);
+}
+
+.ledger-statement-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ledger-statement-pill.is-ok {
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+}
+
+.ledger-statement-pill.is-warn {
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+.ledger-statement-pill.is-bad {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.ledger-statement-custom {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ledger-statement-date {
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 8px);
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 12px;
+    color-scheme: light dark;
+}
+
+.ledger-statement-custom .ledger-statement-date {
+    flex: 1;
+}
+
+.ledger-statement-date:focus {
+    border-color: var(--fb-focus);
+    outline: none;
+}
+
+.ledger-statement-chip.is-apply:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.ledger-statement-select {
+    flex: none;
+    padding-right: 28px;
+    background-image: none;
+    appearance: auto;
+    font-size: 13px;
+}
+
+/* Further tables in the same report sit a gap apart. */
+.ledger-statement-table + .ledger-statement-table {
+    margin-top: 16px;
+}
+
+.ledger-statement-table.is-cols-3 .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 110px 170px;
+}
+
+.ledger-statement-table.is-cols-4 .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 130px 150px 150px;
+}
+
+.ledger-statement-table.is-cols-5 .ledger-statement-row {
+    grid-template-columns: 130px minmax(0, 1fr) 110px 130px 150px;
+}
+
+.ledger-statement-table.is-cols-5n .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 150px 80px 150px 80px;
+}
+
+.ledger-statement-table.is-entries .ledger-statement-row {
+    grid-template-columns: 100px 120px minmax(0, 1fr) 120px 120px 130px;
+}
+
+.ledger-statement-row.is-line.is-flat .ledger-statement-account {
+    padding-left: 0;
+}
+
+.ledger-statement-row.is-empty {
+    grid-template-columns: minmax(0, 1fr);
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+.ledger-statement-row.is-empty > span {
+    padding-left: 22px;
+}
+
+.ledger-statement-row .is-amount.is-good {
+    color: var(--fb-ok);
+}
+
+.ledger-statement-row .is-amount.is-bad,
+.ledger-statement-figure.is-bad {
+    color: var(--fb-critical);
+}
+
+.ledger-statement-mono {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+}
+
+.ledger-statement .is-capitalized {
+    text-transform: capitalize;
+}
+
+/* AR aging: the outstanding total and each bucket, above the invoices. */
+.ledger-statement-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    padding: 8px 24px 16px;
+}
+
+.ledger-statement-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-card, 12px);
+}
+
+.ledger-statement-tile.is-total {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-statement-figure {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+/* General ledger: an account per row, its entries below it when open. */
+.ledger-statement-book + .ledger-statement-book {
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-statement-row.is-account {
+    width: 100%;
+    height: 44px;
+    grid-template-columns: minmax(0, 1fr) 110px 170px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ledger-statement-row.is-account:hover {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-statement-row.is-account .ledger-statement-muted {
+    font-weight: 400;
+}
+
+.ledger-statement-chevron {
+    width: 14px;
+    margin-right: 6px;
+    color: var(--fb-muted);
+}
+
+.ledger-statement-book.is-open {
+    padding-bottom: 8px;
+}
+
+.ledger-statement-book .ledger-statement-table.is-entries {
+    font-size: 12px;
+}
+
+.ledger-statement-book .ledger-statement-table.is-entries .ledger-statement-row {
+    height: 32px;
+    padding-left: 44px;
+}
+
 /* ── KPI tiles on the canvas dashboard (C2_Dashboard) ────────────────────
    As the home dashboard's other tiles: a card washed blue in the corner,
    green or rose when the period's trend is good or bad, a 10px label with a

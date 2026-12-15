@@ -108,3 +108,31 @@ export function rangeLabel({ start, end }, locale = 'en-GB') {
     }
     return `${day(from)} – ${day(to)} ${month(to)} ${to.getFullYear()}`;
 }
+
+/** Points in time a statement can be taken at (balance sheet, trial balance, AR aging). */
+export const AS_OF_PRESETS = ['today', 'end-of-last-month', 'end-of-last-quarter', 'end-of-last-year'];
+
+/** The day an as-of preset names, as of `today`, as `YYYY-MM-DD`. */
+export function asOfDay(preset, today = new Date()) {
+    const y = today.getFullYear();
+    const m = today.getMonth();
+
+    switch (preset) {
+        case 'end-of-last-month':
+            return isoDay(new Date(y, m, 0));
+        case 'end-of-last-quarter':
+            return isoDay(new Date(y, Math.floor(m / 3) * 3, 0));
+        case 'end-of-last-year':
+            return isoDay(new Date(y - 1, 11, 31));
+        case 'today':
+        default:
+            return isoDay(today);
+    }
+}
+
+/** A day as `4 Oct 2026`. */
+export function dayLabel(day, locale = 'en-GB') {
+    const date = parseDay(day);
+    const month = new Date(Date.UTC(date.getFullYear(), date.getMonth(), 15)).toLocaleString(locale, { month: 'short', timeZone: 'UTC' });
+    return `${date.getDate()} ${month} ${date.getFullYear()}`;
+}

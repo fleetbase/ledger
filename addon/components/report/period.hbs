@@ -1,0 +1,52 @@
+<BasicDropdown @horizontalPosition="right" as |dd|>
+    <dd.Trigger class="ledger-statement-button is-period" data-test-statement-period ...attributes>
+        <FaIcon @icon="calendar" />
+        <span>{{this.label}}</span>
+        {{#if @comparisonLabel}}<span class="ledger-statement-muted">vs {{@comparisonLabel}}</span>{{/if}}
+        <FaIcon @icon="chevron-down" @size="xs" />
+    </dd.Trigger>
+    <dd.Content class="ledger-statement-popover">
+        <div class="ledger-statement-presets" role="listbox" aria-label={{if this.isAsOf "As of" "Period"}}>
+            {{#each this.presets as |preset|}}
+                <button
+                    type="button"
+                    role="option"
+                    aria-selected={{if preset.selected "true" "false"}}
+                    class="ledger-statement-preset {{if preset.selected 'is-selected'}}"
+                    data-test-statement-preset={{preset.id}}
+                    {{on "click" (fn this.choosePreset preset.id dd)}}
+                >{{preset.label}}</button>
+            {{/each}}
+        </div>
+        <div class="ledger-statement-compare">
+            <span class="ledger-statement-heading">{{if this.isAsOf "On a day" "Custom range"}}</span>
+            {{#if this.isAsOf}}
+                <input type="date" class="ledger-statement-date" aria-label="As of" value={{@day}} {{on "change" (fn this.chooseDay dd)}} />
+            {{else}}
+                <div class="ledger-statement-custom">
+                    <input type="date" class="ledger-statement-date" aria-label="From" value={{this.start}} {{on "change" this.setStart}} />
+                    <span class="ledger-statement-muted">to</span>
+                    <input type="date" class="ledger-statement-date" aria-label="To" value={{this.end}} {{on "change" this.setEnd}} />
+                    <button type="button" class="ledger-statement-chip is-apply" disabled={{not this.canApply}} {{on "click" (fn this.applyRange dd)}}>Apply</button>
+                </div>
+            {{/if}}
+        </div>
+        {{#if @compareModes}}
+            <div class="ledger-statement-compare">
+                <span class="ledger-statement-heading">Compare to</span>
+                <div class="ledger-statement-chips" role="radiogroup" aria-label="Compare to">
+                    {{#each @compareModes as |mode|}}
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked={{if mode.selected "true" "false"}}
+                            class="ledger-statement-chip {{if mode.selected 'is-selected'}}"
+                            data-test-statement-compare={{mode.id}}
+                            {{on "click" (fn @onCompare mode.id)}}
+                        >{{mode.label}}</button>
+                    {{/each}}
+                </div>
+            </div>
+        {{/if}}
+    </dd.Content>
+</BasicDropdown>

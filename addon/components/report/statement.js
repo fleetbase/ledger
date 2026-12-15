@@ -3,18 +3,9 @@ import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { task } from 'ember-concurrency';
-import { PRESETS, presetRange, comparisonRange, percentChange, formatChange, rangeLabel } from '../../utils/statement-period';
+import { presetRange, comparisonRange, percentChange, formatChange, rangeLabel } from '../../utils/statement-period';
 
 export const COMPARE_MODES = ['previous', 'last-year', 'none'];
-
-const PRESET_LABELS = {
-    'this-month': 'This month',
-    'last-month': 'Last month',
-    'this-quarter': 'This quarter',
-    'last-quarter': 'Last quarter',
-    'year-to-date': 'Year to date',
-    'last-year': 'Last year',
-};
 
 const COMPARE_LABELS = { previous: 'Previous period', 'last-year': 'Same period last year', none: 'None' };
 
@@ -70,16 +61,18 @@ function line(name, code, amount, previousAmount, kind) {
 }
 
 /**
- * `Report::Statement` — the statements on the canvas (H6): one card with the
- * statement tabs, a period picker with presets and what to compare with, and
- * the profit and loss as a table of the period, the comparison period and the
- * change between them.
+ * `Report::Statement` — the profit and loss on the canvas (H6), in the report
+ * window (`Report::Frame`): a period picker with presets and what to compare
+ * with, and the statement as a table of the period, the comparison period and
+ * the change between them.
  */
 export default class ReportStatementComponent extends Component {
     @service fetch;
     @service currentUser;
 
     @tracked preset = 'this-month';
+    /** The range typed in the period's custom fields, when `preset` is `custom`. */
+    @tracked customRange = null;
     @tracked compare = 'previous';
     @tracked current = null;
     @tracked previous = null;
@@ -95,7 +88,7 @@ export default class ReportStatementComponent extends Component {
     }
 
     get period() {
-        return presetRange(this.preset, this.today);
+        return this.preset === 'custom' && this.customRange ? this.customRange : presetRange(this.preset, this.today);
     }
 
     get comparison() {
@@ -108,10 +101,6 @@ export default class ReportStatementComponent extends Component {
 
     get comparisonLabel() {
         return this.comparison ? rangeLabel(this.comparison) : null;
-    }
-
-    get presets() {
-        return PRESETS.map((id) => ({ id, label: PRESET_LABELS[id], selected: id === this.preset }));
     }
 
     get compareModes() {
@@ -144,9 +133,9 @@ export default class ReportStatementComponent extends Component {
         }
     }
 
-    @action choosePreset(preset, dd) {
+    @action choosePreset(preset, range) {
+        this.customRange = preset === 'custom' ? range : null;
         this.preset = preset;
-        dd?.actions?.close();
         this.load.perform();
     }
 
