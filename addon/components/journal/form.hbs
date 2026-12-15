@@ -4,7 +4,7 @@
         <div class="grid grid-cols-1 gap-2 lg:grid-cols-2 lg:gap-2 no-input-group-padding text-xs">
 
             {{! Entry Identification }}
-            <div class="col-span-1 lg:col-span-2 text-[11px] uppercase tracking-wide text-gray-500 font-semibold mt-1">
+            <div class="col-span-1 lg:col-span-2 text-[11px] uppercase tracking-wide ledger-muted font-semibold mt-1">
                 Entry Information
             </div>
 
@@ -107,7 +107,7 @@
         <div class="grid grid-cols-1 gap-2 lg:grid-cols-2 lg:gap-2 no-input-group-padding text-xs">
 
             {{! Debit Account }}
-            <div class="col-span-1 lg:col-span-2 text-[11px] uppercase tracking-wide text-gray-500 font-semibold mt-1">
+            <div class="col-span-1 lg:col-span-2 text-[11px] uppercase tracking-wide ledger-muted font-semibold mt-1">
                 Debit Account
             </div>
 
@@ -126,7 +126,7 @@
                     >
                         <div class="flex flex-col">
                             <div class="font-semibold">{{model.name}}</div>
-                            <div class="text-xs text-gray-500">{{model.code}} · {{model.type}}</div>
+                            <div class="text-xs ledger-muted">{{model.code}} · {{model.type}}</div>
                         </div>
                     </ModelSelect>
                 </div>
@@ -137,7 +137,7 @@
             </InputGroup>
 
             {{! Credit Account }}
-            <div class="col-span-1 lg:col-span-2 text-[11px] uppercase tracking-wide text-gray-500 font-semibold mt-3">
+            <div class="col-span-1 lg:col-span-2 text-[11px] uppercase tracking-wide ledger-muted font-semibold mt-3">
                 Credit Account
             </div>
 
@@ -156,7 +156,7 @@
                     >
                         <div class="flex flex-col">
                             <div class="font-semibold">{{model.name}}</div>
-                            <div class="text-xs text-gray-500">{{model.code}} · {{model.type}}</div>
+                            <div class="text-xs ledger-muted">{{model.code}} · {{model.type}}</div>
                         </div>
                     </ModelSelect>
                 </div>

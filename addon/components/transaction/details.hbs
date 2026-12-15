@@ -1,9 +1,9 @@
 <div class="details-wrapper" ...attributes>
     {{! TRANSACTION DETAILS }}
     <ContentPanel @title="Transaction Details" @open={{true}} @wrapperClass="bordered-top">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs dark:text-gray-100">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs">
 
-            <div class="col-span-2 text-[11px] uppercase tracking-wide text-gray-500 font-semibold mt-1">
+            <div class="col-span-2 text-[11px] uppercase tracking-wide ledger-muted font-semibold mt-1">
                 Transaction Information
             </div>
 
@@ -67,7 +67,7 @@
                 <div class="field-value">{{n-a @resource.createdAt}}</div>
             </div>
 
-            <div class="col-span-2 text-[11px] uppercase tracking-wide text-gray-500 font-semibold mt-3">
+            <div class="col-span-2 text-[11px] uppercase tracking-wide ledger-muted font-semibold mt-3">
                 Amounts
             </div>
 
@@ -102,7 +102,7 @@
             </div>
 
             {{#if @resource.exchange_rate}}
-                <div class="col-span-2 text-[11px] uppercase tracking-wide text-gray-500 font-semibold mt-3">
+                <div class="col-span-2 text-[11px] uppercase tracking-wide ledger-muted font-semibold mt-3">
                     Settlement
                 </div>
 
@@ -132,7 +132,7 @@
 
     {{! PARTIES }}
     <ContentPanel @title="Parties" @open={{true}} @wrapperClass="bordered-top">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs dark:text-gray-100">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs">
 
             <div class="field-info-container">
                 <div class="field-name">Payer</div>
@@ -160,16 +160,16 @@
     {{! FAILURE INFO }}
     {{#if @resource.failure_reason}}
         <ContentPanel @title="Failure Information" @open={{true}} @wrapperClass="bordered-top">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs dark:text-gray-100">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs">
 
                 <div class="field-info-container">
                     <div class="field-name">Failure Code</div>
-                    <div class="field-value font-mono text-red-600">{{n-a @resource.failure_code}}</div>
+                    <div class="field-value font-mono ledger-critical">{{n-a @resource.failure_code}}</div>
                 </div>
 
                 <div class="field-info-container col-span-2">
                     <div class="field-name">Failure Reason</div>
-                    <div class="field-value text-red-600">{{n-a @resource.failure_reason}}</div>
+                    <div class="field-value ledger-critical">{{n-a @resource.failure_reason}}</div>
                 </div>
 
             </div>
@@ -179,7 +179,7 @@
     {{! DESCRIPTION & NOTES }}
     {{#if (or @resource.description @resource.notes)}}
         <ContentPanel @title="Description & Notes" @open={{true}} @wrapperClass="bordered-top">
-            <div class="grid grid-cols-1 gap-2 text-xs dark:text-gray-100">
+            <div class="grid grid-cols-1 gap-2 text-xs">
 
                 {{#if @resource.description}}
                     <div class="field-info-container">
@@ -205,7 +205,7 @@
 
     {{! RECORD INFO }}
     <ContentPanel @title="Record Info" @open={{true}} @wrapperClass="bordered-top">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs dark:text-gray-100">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 text-xs">
 
             <div class="field-info-container">
                 <div class="field-name">Created</div>
