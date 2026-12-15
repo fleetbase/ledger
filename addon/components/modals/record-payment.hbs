@@ -2,16 +2,16 @@
     <div class="modal-body-container">
         {{#let @options.invoice as |invoice|}}
             {{! Invoice summary header }}
-            <div class="flex items-center justify-between mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+            <div class="ledger-action-summary">
                 <div class="flex flex-col">
-                    <span class="text-sm font-semibold text-gray-900 dark:text-white">{{n-a invoice.number}}</span>
-                    <span class="text-xs text-gray-500">{{n-a invoice.customerName}}</span>
+                    <span class="text-sm font-semibold ledger-ink">{{n-a invoice.number}}</span>
+                    <span class="text-xs ledger-muted">{{n-a invoice.customerName}}</span>
                 </div>
                 <div class="flex flex-col items-end">
-                    <span class="text-sm font-bold text-gray-900 dark:text-white">
+                    <span class="text-sm font-bold ledger-ink">
                         {{format-currency invoice.total invoice.currency}}
                     </span>
-                    <span class="text-xs text-gray-500">
+                    <span class="text-xs ledger-muted">
                         Balance:
                         {{format-currency invoice.balance invoice.currency}}
                     </span>

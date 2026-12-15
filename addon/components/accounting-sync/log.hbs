@@ -3,20 +3,19 @@
         {{#each this.tiles as |tile|}}
             <button
                 type="button"
-                class="flex flex-col gap-1 rounded-md border px-4 py-3 text-left
-                    {{if tile.active 'border-blue-300 bg-blue-50 dark:border-blue-700 dark:bg-blue-900' 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800'}}"
+                class="flex flex-col gap-1 rounded-md border px-4 py-3 text-left {{if tile.active 'ledger-accent-line ledger-accent-subtle' 'ledger-line ledger-surface'}}"
                 aria-pressed={{if tile.active "true" "false"}}
                 {{on "click" (fn this.showState tile.state)}}
             >
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{tile.label}}</span>
-                <span class="text-[22px] font-extrabold leading-7 text-gray-900 dark:text-white">{{tile.count}}</span>
+                <span class="text-xs ledger-muted">{{tile.label}}</span>
+                <span class="text-[22px] font-extrabold leading-7 ledger-ink">{{tile.count}}</span>
             </button>
         {{/each}}
     </div>
 
-    <section class="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" aria-label={{t "accounting-sync.tab-log"}}>
-        <div class="flex flex-wrap items-end gap-2 border-b border-gray-200 px-3.5 py-2.5 dark:border-gray-700">
-            <label class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+    <section class="overflow-hidden rounded-md border ledger-line ledger-surface" aria-label={{t "accounting-sync.tab-log"}}>
+        <div class="flex flex-wrap items-end gap-2 border-b ledger-line px-3.5 py-2.5">
+            <label class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide ledger-muted">
                 {{t "accounting-sync.filter-state"}}
                 <select class="form-select form-input form-input-sm h-7 w-36 py-0 text-xs" {{on "change" this.setState}}>
                     <option value="" selected={{not this.state}}>{{t "accounting-sync.filter-all"}}</option>
@@ -25,7 +24,7 @@
                     {{/each}}
                 </select>
             </label>
-            <label class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <label class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide ledger-muted">
                 {{t "accounting-sync.filter-record"}}
                 <select class="form-select form-input form-input-sm h-7 w-36 py-0 text-xs" {{on "change" this.setLocalType}}>
                     <option value="" selected={{not this.localType}}>{{t "accounting-sync.filter-all"}}</option>
@@ -34,11 +33,11 @@
                     {{/each}}
                 </select>
             </label>
-            <div class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <div class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide ledger-muted">
                 {{t "accounting-sync.filter-from"}}
                 <DatePicker @value={{this.from}} @onChange={{this.setFrom}} @placeholder="yyyy-mm-dd" class="form-input-sm h-7 w-32 text-xs" aria-label={{t "accounting-sync.filter-from"}} />
             </div>
-            <div class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <div class="flex flex-col gap-0.5 text-[11px] font-bold uppercase tracking-wide ledger-muted">
                 {{t "accounting-sync.filter-to"}}
                 <DatePicker @value={{this.to}} @onChange={{this.setTo}} @placeholder="yyyy-mm-dd" class="form-input-sm h-7 w-32 text-xs" aria-label={{t "accounting-sync.filter-to"}} />
             </div>
@@ -60,34 +59,30 @@
         {{#if this.rows.length}}
             <table class="w-full text-sm">
                 <thead>
-                    <tr class="border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900">
-                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{t "accounting-sync.log-when"}}</th>
-                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{t "accounting-sync.log-record"}}</th>
-                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{t "accounting-sync.log-action"}}</th>
-                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{t "accounting-sync.log-state"}}</th>
-                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{t "accounting-sync.log-message"}}</th>
+                    <tr class="border-b ledger-line ledger-subtle">
+                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide ledger-muted">{{t "accounting-sync.log-when"}}</th>
+                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide ledger-muted">{{t "accounting-sync.log-record"}}</th>
+                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide ledger-muted">{{t "accounting-sync.log-action"}}</th>
+                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide ledger-muted">{{t "accounting-sync.log-state"}}</th>
+                        <th scope="col" class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide ledger-muted">{{t "accounting-sync.log-message"}}</th>
                         <th scope="col" class="px-3 py-2"><span class="sr-only">{{t "accounting-sync.log-actions"}}</span></th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                <tbody class="divide-y ledger-divide">
                     {{#each this.rows as |row|}}
                         <tr>
-                            <td class="whitespace-nowrap px-3 py-2 text-gray-700 dark:text-gray-200">{{#if row.when}}{{format-date-fns row.when "d MMM HH:mm"}}{{else}}—{{/if}}</td>
+                            <td class="whitespace-nowrap px-3 py-2 ledger-ink">{{#if row.when}}{{format-date-fns row.when "d MMM HH:mm"}}{{else}}—{{/if}}</td>
                             <td class="px-3 py-2">
-                                <button
-                                    type="button"
-                                    class="text-left font-semibold text-blue-600 hover:underline dark:text-blue-300"
-                                    {{on "click" (perform this.open row)}}
-                                >{{row.record}}</button>
+                                <button type="button" class="text-left font-semibold ledger-accent hover:underline" {{on "click" (perform this.open row)}}>{{row.record}}</button>
                             </td>
-                            <td class="px-3 py-2 text-gray-700 dark:text-gray-200">{{row.action}}</td>
+                            <td class="px-3 py-2 ledger-ink">{{row.action}}</td>
                             <td class="px-3 py-2">
                                 <Badge @status={{row.colour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{row.state}} />
                                 {{#if (gt row.job.attempts 1)}}
-                                    <span class="ml-1 text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.log-attempts" count=row.job.attempts}}</span>
+                                    <span class="ml-1 text-xs ledger-muted">{{t "accounting-sync.log-attempts" count=row.job.attempts}}</span>
                                 {{/if}}
                             </td>
-                            <td class="max-w-xs px-3 py-2 text-xs text-gray-600 dark:text-gray-300"><span class="line-clamp-2">{{row.job.error_message}}</span></td>
+                            <td class="max-w-xs px-3 py-2 text-xs ledger-muted"><span class="line-clamp-2">{{row.job.error_message}}</span></td>
                             <td class="whitespace-nowrap px-3 py-2 text-right">
                                 {{#if row.canRetry}}
                                     <Button
@@ -103,22 +98,22 @@
                     {{/each}}
                 </tbody>
             </table>
-            <div class="flex items-center gap-2 border-t border-gray-200 px-3.5 py-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+            <div class="flex items-center gap-2 border-t ledger-line px-3.5 py-2 text-xs ledger-muted">
                 <span class="flex-1">{{t "accounting-sync.log-showing" from=this.paging.from to=this.paging.to total=this.paging.total}}</span>
                 <Button @size="xs" @icon="chevron-left" @helpText={{t "accounting-sync.log-previous"}} @onClick={{this.previousPage}} @disabled={{not this.paging.hasPrevious}} />
                 <span>{{t "accounting-sync.log-page" page=this.paging.page pages=this.paging.pages}}</span>
                 <Button @size="xs" @icon="chevron-right" @helpText={{t "accounting-sync.log-next"}} @onClick={{this.nextPage}} @disabled={{not this.paging.hasNext}} />
             </div>
         {{else if this.loaded}}
-            <p class="px-3.5 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{t (if this.hasFilters "accounting-sync.log-no-match" "accounting-sync.log-empty")}}</p>
+            <p class="px-3.5 py-6 text-center text-sm ledger-muted">{{t (if this.hasFilters "accounting-sync.log-no-match" "accounting-sync.log-empty")}}</p>
         {{else}}
-            <div class="flex items-center gap-2 px-3.5 py-3 text-sm text-gray-500 dark:text-gray-400"><Spinner /> {{t "accounting-sync.loading"}}</div>
+            <div class="flex items-center gap-2 px-3.5 py-3 text-sm ledger-muted"><Spinner /> {{t "accounting-sync.loading"}}</div>
         {{/if}}
     </section>
 
-    <section class="rounded-md border border-gray-200 bg-white px-3.5 py-3 dark:border-gray-700 dark:bg-gray-800" aria-label={{t "accounting-sync.backfill"}}>
-        <h4 class="text-sm font-bold text-gray-900 dark:text-gray-100">{{t "accounting-sync.backfill"}}</h4>
-        <p class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.backfill-help" label=@provider.label}}</p>
+    <section class="rounded-md border ledger-line ledger-surface px-3.5 py-3" aria-label={{t "accounting-sync.backfill"}}>
+        <h4 class="text-sm font-bold ledger-ink">{{t "accounting-sync.backfill"}}</h4>
+        <p class="text-xs ledger-muted">{{t "accounting-sync.backfill-help" label=@provider.label}}</p>
         <div class="mt-2 flex flex-wrap items-center gap-2">
             <DatePicker
                 @value={{this.since}}
