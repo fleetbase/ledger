@@ -436,3 +436,72 @@ accounting-sync:
   credentials-help: The credentials of the app this instance registered with {label}. Every organisation on this instance connects through it.
   credentials-env: '{label} is set up from the server''s environment. Nothing is saved here yet.'
   credentials-saved: '{label} app credentials saved.'
+ledger-settings:
+  using-organization-currency: Using the organisation's currency ({currency}). Choose one to override it.
+  default-currency-placeholder: 'Default: {currency}'
+  invoice:
+    numbering: Invoice numbering
+    prefix: Invoice number prefix
+    prefix-help: This prefix is prepended to every new invoice number, e.g. 'INV-000001'.
+    currency-terms: Currency & payment terms
+    default-currency: Default currency
+    default-currency-help: The currency applied to new invoices unless overridden on the invoice itself.
+    payment-terms: Default payment terms
+    payment-terms-help: Number of days after the invoice date that payment is due.
+    payment-terms-placeholder: Select payment terms
+    default-text: Default invoice text
+    notes: Default notes
+    notes-help: These notes appear at the bottom of every new invoice. You can override them per invoice.
+    notes-placeholder: e.g. Thank you for your business!
+    terms: Default terms & conditions
+    terms-help: Standard terms pre-filled on every new invoice.
+    terms-placeholder: e.g. Payment is due within 30 days of the invoice date.
+    template-section: Default invoice template
+    template: Default template
+    template-sub: Leave blank to use the system default.
+    template-help: The invoice template applied to all new invoices, including those generated from Fleet-Ops orders.
+    template-placeholder: Select an invoice template
+    no-templates: No invoice templates yet.
+    create-template: Create a template
+    automation: Automation
+    auto-send: Auto-send on creation
+    auto-send-sub: Email the invoice to the customer when it is created.
+  payment:
+    gateway-section: Default payment gateway
+    gateway-help: The gateway used for all invoice payments unless overridden on the invoice. Only active gateways are listed.
+    gateway: Default gateway
+    gateway-placeholder: Select a payment gateway
+    no-gateways: No active gateways yet.
+    add-gateway: Add a gateway
+    behaviour: Payment behaviour
+    partial: Allow partial payments
+    partial-sub: Customers may pay part of the invoice rather than the full balance.
+    wallet-credit: Auto-apply wallet credit
+    wallet-credit-sub: Use the wallet balance toward invoice payments before charging the gateway.
+    notifications: Payment notifications
+    receipt: Send payment receipt
+    receipt-sub: Email the customer a receipt after a successful payment.
+  accounting:
+    currency-fiscal-year: Currency & fiscal year
+    base-currency: Base currency
+    base-currency-help: The reporting currency for all financial statements and the chart of accounts.
+    fiscal-year-start: Fiscal year starts in
+    fiscal-year-start-help: The month in which your organisation's fiscal year begins. Affects period-based financial reports.
+    fiscal-year-start-placeholder: Select start month
+    default-accounts: Default accounts
+    default-accounts-help: Used when posting transactions unless a specific account is selected on the transaction itself.
+    revenue-account: Revenue account
+    revenue-account-help: Applied to income line items on invoices and sales transactions.
+    revenue-account-placeholder: Select revenue account
+    expense-account: Expense account
+    expense-account-help: Applied to cost and expense line items on bills and purchase transactions.
+    expense-account-placeholder: Select expense account
+    ar-account: Accounts receivable (AR)
+    ar-account-help: The asset account that tracks money owed to your organisation by customers.
+    ar-account-placeholder: Select AR account
+    ap-account: Accounts payable (AP)
+    ap-account-help: The liability account that tracks money your organisation owes to vendors.
+    ap-account-placeholder: Select AP account
+    journal-entries: Journal entries
+    auto-post: Auto-post journal entries
+    auto-post-sub: Post journal entries to the general ledger when created, without manual approval.

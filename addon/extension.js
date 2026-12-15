@@ -1,5 +1,157 @@
 import { MenuItem, Widget, ExtensionComponent } from '@fleetbase/ember-core/contracts';
 
+/*
+ * The console's extensions generator copies this file verbatim into the host app, where the
+ * engine is not loaded yet: it may only import host-available modules (no relative imports).
+ * Anything the engine shares with it is defined here and re-exported from `utils/ledger-pages`.
+ */
+
+/**
+ * Ledger's page tree for the canvas shell's dock flyout and settings rail.
+ *
+ * The classic layout lists the same pages in Ledger's own sidebar (the application
+ * controller's `coreNavigationItems`). In the canvas layout the dock flyout reads them
+ * from the `engine:ledger` menu registry, so they are registered as menu panels by
+ * `registerLedgerPages`. The settings rail lists the pages whose route has a `settings`
+ * segment, under their `group`.
+ *
+ * Each item: [translation key or label, icon, route (relative to console.ledger), permission, group].
+ */
+export const LEDGER_PAGE_SECTIONS = [
+    {
+        slug: 'overview',
+        title: 'common.overview',
+        icon: 'chart-simple',
+        items: [['menu.dashboard', 'chart-simple', 'home']],
+    },
+    {
+        slug: 'billing',
+        title: 'menu.billing',
+        icon: 'file-invoice-dollar',
+        items: [
+            ['menu.invoices', 'file-invoice-dollar', 'billing.invoices'],
+            ['resource.invoice-templates', 'file-code', 'billing.invoice-templates'],
+        ],
+    },
+    {
+        slug: 'payments',
+        title: 'menu.payments',
+        icon: 'money-bill-transfer',
+        items: [
+            ['common.transactions', 'money-bill-transfer', 'payments.transactions'],
+            ['menu.wallets', 'wallet', 'payments.wallets'],
+            ['driver-cash.title', 'money-bill-wave', 'payments.driver-cash'],
+            ['driver-cash.desk-title', 'cash-register', 'payments.cash-desk'],
+            ['menu.gateways', 'credit-card', 'payments.gateways'],
+        ],
+    },
+    {
+        slug: 'accounting',
+        title: 'menu.accounting',
+        icon: 'calculator',
+        items: [
+            ['menu.chart-of-accounts', 'sitemap', 'accounting.accounts'],
+            ['menu.journal-entries', 'book', 'accounting.journal'],
+            ['menu.general-ledger', 'scroll', 'accounting.general-ledger'],
+        ],
+    },
+    {
+        slug: 'reports',
+        title: 'menu.reports',
+        icon: 'chart-line',
+        items: [
+            ['menu.income-statement', 'chart-line', 'reports.income-statement'],
+            ['menu.balance-sheet', 'scale-balanced', 'reports.balance-sheet'],
+            ['menu.trial-balance', 'list-check', 'reports.trial-balance'],
+            ['menu.cash-flow', 'water', 'reports.cash-flow'],
+            ['menu.ar-aging', 'clock', 'reports.ar-aging'],
+            ['menu.wallet-summary', 'wallet', 'reports.wallet-summary'],
+        ],
+    },
+    {
+        slug: 'settings',
+        title: 'menu.settings',
+        icon: 'gear',
+        items: [
+            ['menu.invoices', 'file-invoice', 'settings.invoice', null, 'menu.billing'],
+            ['menu.payments', 'cash-register', 'settings.payment', null, 'menu.billing'],
+            ['menu.accounting', 'calculator', 'settings.accounting', null, 'menu.accounting'],
+            ['accounting-sync.title', 'rotate', 'settings.accounting-sync', 'ledger view accounting-sync', 'menu.accounting'],
+        ],
+    },
+];
+
+/** Registry the dock flyout reads Ledger's pages from (`engine:<header item id>`). */
+export const LEDGER_PAGES_REGISTRY = 'engine:ledger';
+
+/** Marks the panels registered here, so Ledger's classic sidebar does not list them twice. */
+export const CANVAS_PAGES_FLAG = '_ledgerCanvasPages';
+
+const ROUTE_PREFIX = 'console.ledger.';
+
+function translate(t, key) {
+    if (!key.includes('.') || typeof t !== 'function') {
+        return key;
+    }
+
+    try {
+        const text = t(key);
+        return typeof text === 'string' && text && !text.startsWith('Missing translation') ? text : key;
+    } catch {
+        return key;
+    }
+}
+
+/**
+ * The page tree as menu panels: `{ title, slug, icon, priority, items, _isMenuPanel }`.
+ *
+ * @param {Function} [t] Translate function, e.g. `(key) => intl.t(key)`
+ * @returns {Array<Object>}
+ */
+export function buildLedgerPagePanels(t) {
+    return LEDGER_PAGE_SECTIONS.map((section, sectionIndex) => ({
+        title: translate(t, section.title),
+        slug: `ledger-${section.slug}`,
+        icon: section.icon,
+        open: true,
+        priority: sectionIndex,
+        _isMenuPanel: true,
+        [CANVAS_PAGES_FLAG]: true,
+        items: section.items.map(([label, icon, route, permission, group], index) => ({
+            id: `ledger:${route}`,
+            title: translate(t, label),
+            icon,
+            route: `${ROUTE_PREFIX}${route}`,
+            ...(permission ? { permission } : {}),
+            priority: index,
+            section: section.slug,
+            ...(group ? { group: translate(t, group) } : {}),
+            _isPanelItem: true,
+            [CANVAS_PAGES_FLAG]: true,
+        })),
+    }));
+}
+
+/**
+ * Register the page tree in the `engine:ledger` menu registry for the dock flyout.
+ *
+ * @param {Object} registryService ember-core's universe registry service
+ * @param {Function} [t] Translate function
+ * @returns {Array<Object>} The panels registered (empty without a registry service)
+ */
+export function registerLedgerPages(registryService, t) {
+    if (!registryService || typeof registryService.register !== 'function') {
+        return [];
+    }
+
+    const panels = buildLedgerPagePanels(t);
+    for (const panel of panels) {
+        registryService.register(LEDGER_PAGES_REGISTRY, 'menu-panel', panel.slug, panel);
+    }
+
+    return panels;
+}
+
 export default {
     setupExtension(app, universe) {
         const menuService = universe.getService('universe/menu-service');
@@ -135,6 +287,10 @@ export default {
         // Create the registries other extensions add sidebar items, pages, tabs,
         // form sections and settings sections to. See EXTENDING.md.
         this.createRegistries(registryService);
+
+        // Ledger's pages, for the canvas shell's dock flyout and settings rail.
+        const intlService = app?.lookup?.('service:intl');
+        registerLedgerPages(registryService, (key) => intlService?.t(key));
 
         // Register dashboard and widgets
         this.registerWidgets(widgetService);
