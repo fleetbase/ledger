@@ -2,6 +2,158 @@
     align-items: start !important;
 }
 
+/* ── Token colours ─────────────────────────────────────────────────────────
+   Ledger's pages, sheets and widgets colour text, surfaces and lines with the
+   console's --fb-* tokens, so light and dark follow body[data-theme]. */
+.ledger-ink {
+    color: var(--fb-text);
+}
+
+.ledger-muted {
+    color: var(--fb-muted);
+}
+
+.ledger-surface {
+    background-color: var(--fb-surface);
+}
+
+.ledger-subtle {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-line {
+    border-color: var(--fb-border);
+}
+
+.ledger-hover:hover {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-hover-ink:hover {
+    color: var(--fb-text);
+}
+
+.ledger-divide > * + * {
+    border-color: var(--fb-border);
+}
+
+.ledger-accent {
+    color: var(--fb-accent);
+}
+
+.ledger-accent-fill {
+    background-color: var(--fb-accent);
+    color: var(--fb-accent-fg);
+}
+
+.ledger-accent-subtle {
+    background-color: var(--fb-info-subtle);
+}
+
+.ledger-accent-line {
+    border-color: var(--fb-accent);
+}
+
+.ledger-ok {
+    color: var(--fb-ok);
+}
+
+.ledger-critical {
+    color: var(--fb-critical);
+}
+
+.ledger-warn {
+    color: var(--fb-warn);
+}
+
+.ledger-ok-subtle {
+    background-color: var(--fb-ok-subtle);
+}
+
+.ledger-critical-subtle {
+    background-color: var(--fb-critical-subtle);
+}
+
+.ledger-warn-subtle {
+    background-color: var(--fb-warn-subtle);
+}
+
+.ledger-ok-line {
+    border-color: color-mix(in srgb, var(--fb-ok) 35%, transparent);
+}
+
+.ledger-critical-line {
+    border-color: color-mix(in srgb, var(--fb-critical) 35%, transparent);
+}
+
+.ledger-warn-line {
+    border-color: color-mix(in srgb, var(--fb-warn) 35%, transparent);
+}
+
+/* ── Action modals (top-up, transfer, record payment, refund) ────────────
+   The record the action is on, as one compact row above the fields. */
+.ledger-action-summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    background-color: var(--fb-subtle);
+    color: var(--fb-text);
+}
+
+.ledger-action-figures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.ledger-action-figure,
+.ledger-action-note {
+    padding: 8px 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    color: var(--fb-text);
+}
+
+.ledger-action-note {
+    margin-bottom: 12px;
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+.ledger-action-note.is-info {
+    border-color: transparent;
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-info);
+    font-size: 13px;
+}
+
+/* ── Window pages: an extension's page (virtual) in its own window ───── */
+.ledger-window-page {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    color: var(--fb-text);
+}
+
+.ledger-virtual-page {
+    max-width: 768px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+}
+
+.ledger-virtual-page-title {
+    margin: 0 0 16px;
+    color: var(--fb-text);
+    font-size: 18px;
+    font-weight: 700;
+}
+
 /* ── Ledger wallet status badge colours ──────────────────────────────────── */
 .status-badge.frozen-status-badge > span {
     @apply bg-blue-800 border-blue-700 text-blue-100;
