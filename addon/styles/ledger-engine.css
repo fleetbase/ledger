@@ -156,19 +156,15 @@
 
 /* ── Ledger wallet status badge colours ──────────────────────────────────── */
 .status-badge.frozen-status-badge > span {
-    @apply bg-blue-800 border-blue-700 text-blue-100;
-}
-
-.status-badge.frozen-status-badge > span svg {
-    @apply text-blue-300;
+    --badge-fg: var(--fb-info);
+    --badge-bg: var(--fb-info-subtle);
+    --badge-dot: var(--fb-info-dot);
 }
 
 .status-badge.closed-status-badge > span {
-    @apply bg-gray-700 border-gray-600 text-gray-200;
-}
-
-.status-badge.closed-status-badge > span svg {
-    @apply text-gray-400;
+    --badge-fg: var(--fb-neutral);
+    --badge-bg: var(--fb-neutral-subtle);
+    --badge-dot: var(--fb-neutral-dot);
 }
 
 .general-ledger-filters .ember-basic-dropdown > .ember-power-select-trigger {
