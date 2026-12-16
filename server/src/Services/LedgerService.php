@@ -9,6 +9,7 @@ use Fleetbase\Ledger\Models\Journal;
 use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Ledger\Models\Wallet;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,6 +32,11 @@ use Illuminate\Support\Facades\DB;
  */
 class LedgerService
 {
+    /**
+     * Seconds the dashboard summary is kept.
+     */
+    public const DASHBOARD_SUMMARY_TTL = 60;
+
     // =========================================================================
     // Journal Entry Creation
     // =========================================================================
@@ -730,6 +736,20 @@ class LedgerService
      * Return owner/operator KPI tiles for the redesigned dashboard.
      */
     public function getDashboardSummary(string $companyUuid, ?string $startDate = null, ?string $endDate = null): array
+    {
+        // Every ledger KPI tile on a dashboard asks for this summary, each answer a dozen
+        // aggregates over the company's journals (audit X-3); keep it for a minute.
+        // Keyed by database connection (live or sandbox), company and period.
+        $connection = config('fleetbase.connection.db') ?? config('database.default');
+        $key        = 'ledger:dashboard-summary:' . $connection . ':' . $companyUuid . ':' . md5(json_encode([$startDate, $endDate]));
+
+        return Cache::remember($key, static::DASHBOARD_SUMMARY_TTL, fn () => $this->buildDashboardSummary($companyUuid, $startDate, $endDate));
+    }
+
+    /**
+     * Build the dashboard summary (see getDashboardSummary()).
+     */
+    protected function buildDashboardSummary(string $companyUuid, ?string $startDate = null, ?string $endDate = null): array
     {
         $dashboard = $this->getDashboardMetrics($companyUuid, $startDate, $endDate);
         $currency  = $dashboard['currency'] ?? $this->resolveDashboardCurrency($dashboard['kpis']['wallet_totals'] ?? []);
