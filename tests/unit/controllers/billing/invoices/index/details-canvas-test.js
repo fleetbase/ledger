@@ -1,6 +1,6 @@
 import { module, test } from 'qunit';
 import Service from '@ember/service';
-import { setupTest } from 'fleetbase-ledger-engine/tests/helpers';
+import { setupTest } from 'dummy/tests/helpers';
 import { shellState } from '@fleetbase/ember-ui/services/shell';
 
 class IntlStub extends Service {
