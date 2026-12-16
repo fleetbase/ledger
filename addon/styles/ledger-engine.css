@@ -1028,23 +1028,23 @@ body[data-theme='dark'] .ledger-gateway-kpi-accent-rose .ledger-gateway-kpi-icon
 }
 
 .ledger-invoice-list-status.is-info {
-    background-color: #dbeafe;
-    color: #1e40af;
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-info);
 }
 
 .ledger-invoice-list-status.is-success {
-    background-color: #dcfce7;
-    color: #166534;
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
 }
 
 .ledger-invoice-list-status.is-danger {
-    background-color: #fee2e2;
-    color: #991b1b;
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
 }
 
 .ledger-invoice-list-status.is-muted {
-    background-color: #f1f5f9;
-    color: #334155;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
 }
 
 .ledger-invoice-list-empty {
