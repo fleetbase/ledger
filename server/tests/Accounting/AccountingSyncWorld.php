@@ -512,6 +512,11 @@ namespace Fleetbase\Ledger\Tests\Accounting {
             foreach ($permissions as $permission) {
                 static::$capsule->table('permissions')->insertOrIgnore(['id' => (string) Str::uuid(), 'name' => $permission, 'guard_name' => 'sanctum']);
             }
+            // Raw inserts fire no model events: retire core's worker copy of the permissions
+            // table as a Permission write would (core-api's PermissionIndex, where installed).
+            if ($permissions && class_exists(\Fleetbase\Support\PermissionIndex::class)) {
+                \Fleetbase\Support\PermissionIndex::flush();
+            }
             session(['user' => $user->uuid]);
 
             return TestAuthGuard::$user = $user;
