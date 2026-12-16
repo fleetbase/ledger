@@ -30,7 +30,7 @@
                 </span>
                 <span class="ledger-invoice-list-muted">{{or row.invoice.dueDateShort "—"}}</span>
                 <strong class="is-end">{{format-currency row.invoice.total_amount row.invoice.currency}}</strong>
-                <span class="ledger-invoice-list-status is-{{row.tone}}" data-test-invoice-status>{{titleize row.invoice.status}}</span>
+                <span class="ledger-invoice-list-status is-{{row.tone}}" data-test-invoice-status>{{humanize row.invoice.status}}</span>
             </LinkTo>
         {{else}}
             <div class="ledger-invoice-list-empty" data-test-invoice-empty>{{t "invoice.canvas.empty"}}</div>

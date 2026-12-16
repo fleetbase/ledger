@@ -6,7 +6,7 @@
     ...attributes
 >
     <div class="ledger-document-pane-toolbar">
-        <span class="ledger-invoice-list-status is-{{this.tone}}" data-test-document-status>{{titleize @invoice.status}}{{#if @invoice.sentAt}} · {{@invoice.sentAt}}{{/if}}</span>
+        <span class="ledger-invoice-list-status is-{{this.tone}}" data-test-document-status>{{humanize @invoice.status}}{{#if @invoice.sentAt}} · {{@invoice.sentAt}}{{/if}}</span>
         {{#if @invoice.viewedAt}}
             <span class="ledger-document-pane-note" data-test-document-viewed>{{t "invoice.canvas.viewed" at=@invoice.viewedAt}}</span>
         {{/if}}
