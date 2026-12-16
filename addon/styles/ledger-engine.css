@@ -1553,6 +1553,13 @@ body.fleetbase-console .ember-basic-dropdown-content.ledger-statement-popover {
     font-weight: 700;
 }
 
+/* A balance sheet or trial balance that does not balance: the total band
+   carries the critical tint (with its figures) instead of the green one. */
+.ledger-statement-row.is-total.is-bad {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
 .ledger-statement-code {
     margin-left: 6px;
     color: var(--fb-muted);

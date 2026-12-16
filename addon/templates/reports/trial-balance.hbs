@@ -25,7 +25,7 @@
                     {{else}}
                         <div role="row" class="ledger-statement-row is-line is-empty"><span role="cell">No account balances on this day</span></div>
                     {{/each}}
-                    <div role="row" class="ledger-statement-row is-total">
+                    <div role="row" class="ledger-statement-row is-total{{unless this.data.balanced ' is-bad'}}">
                         <span role="rowheader">Totals</span>
                         <span role="cell"></span>
                         <span role="cell" class="is-amount">{{format-currency this.data.total_debits this.companyCurrency}}</span>

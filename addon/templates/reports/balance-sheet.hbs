@@ -35,7 +35,7 @@
                             <span role="cell" class="is-amount">{{format-currency section.total this.companyCurrency}}</span>
                         </div>
                     {{/each}}
-                    <div role="row" class="ledger-statement-row is-total">
+                    <div role="row" class="ledger-statement-row is-total{{unless this.data.balanced ' is-bad'}}">
                         <span role="rowheader">Total liabilities &amp; equity</span>
                         <span role="cell" class="is-amount">{{format-currency this.data.total_liabilities_and_equity this.companyCurrency}}</span>
                     </div>
