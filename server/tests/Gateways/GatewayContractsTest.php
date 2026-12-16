@@ -173,6 +173,67 @@ test('a gateway an extension adds with extend is listed with the built in ones',
         ->and(collect($manager->getDriverManifest())->pluck('code')->all())->toHaveCount(5);
 });
 
+test('the driver manifest gives every config field a hint, from description when that is all it has', function () {
+    $manifest = collect((new PaymentGatewayManager(Container::getInstance()))->getDriverManifest())->keyBy('code');
+    $stripe   = collect($manifest['stripe']['config_schema'])->keyBy('key');
+    $cash     = collect($manifest['cash']['config_schema'])->keyBy('key');
+    $taler    = collect($manifest['taler']['config_schema'])->keyBy('key');
+
+    expect($stripe['secret_key']['hint'])->toBe('Starts with sk_live_ or sk_test_. Never expose this publicly.')
+        ->and($cash['staff_confirm_only']['hint'])->toBe('When off, anyone with the invoice link can mark it paid.')
+        ->and($cash['staff_confirm_only']['description'])->toBe('When off, anyone with the invoice link can mark it paid.')
+        ->and($taler['instance_id']['hint'])->toBe('The Taler merchant instance identifier. Defaults to "default".');
+
+    expect(PaymentGatewayManager::normalizeConfigSchema([
+        ['key' => 'a', 'hint' => 'Own hint', 'description' => 'Longer description'],
+        ['key' => 'b', 'description' => 'Only a description'],
+        ['key' => 'c'],
+        'not-a-field',
+    ]))->toBe([
+        ['key' => 'a', 'hint' => 'Own hint', 'description' => 'Longer description'],
+        ['key' => 'b', 'description' => 'Only a description', 'hint' => 'Only a description'],
+        ['key' => 'c'],
+        'not-a-field',
+    ]);
+});
+
+test('the driver manifest lists the diagnostic actions each driver implements', function () {
+    $manager = new PaymentGatewayManager(Container::getInstance());
+    $manager->extend('acme-pay', fn () => new class extends CashDriver {
+        public function getCode(): string
+        {
+            return 'acme-pay';
+        }
+
+        public function testCredentials(): array
+        {
+            return ['ok' => true, 'status' => 'success'];
+        }
+    });
+
+    $manifest = collect($manager->getDriverManifest())->keyBy('code');
+
+    expect($manifest['taler']['diagnostic_actions'])->toBe(['test-credentials', 'register-webhook', 'create-test-order'])
+        ->and($manifest['cash']['diagnostic_actions'])->toBe([])
+        ->and($manifest['stripe']['diagnostic_actions'])->toBe([])
+        ->and($manifest['acme-pay']['diagnostic_actions'])->toBe(['test-credentials'])
+        ->and($manager->getDiagnosticActions('acme-pay'))->toBe(['test-credentials'])
+        ->and($manager->getDiagnosticActions('taler'))->toBe(['test-credentials', 'register-webhook', 'create-test-order'])
+        ->and($manager->getDiagnosticActions('missing'))->toBe([]);
+});
+
+test('a driver that throws an error while building its manifest entry is skipped', function () {
+    $manager = new PaymentGatewayManager(Container::getInstance());
+    $manager->extend('broken', fn () => new class extends CashDriver {
+        public function getConfigSchema(): array
+        {
+            throw new TypeError('bad schema');
+        }
+    });
+
+    expect(collect($manager->getDriverManifest())->pluck('code')->all())->toBe(['stripe', 'qpay', 'cash', 'taler']);
+});
+
 test('gateway manager skips a driver that cannot be instantiated in its manifest', function () {
     $manager = new class(Container::getInstance()) extends PaymentGatewayManager {
         public function getRegisteredDriverCodes(): array

@@ -329,38 +329,56 @@ export default class GatewayDetailsComponent extends Component {
     }
 
     get diagnosticsResults() {
+        const supported = this.supportedDiagnosticActions;
+
         return [
             {
+                key: 'test-credentials',
                 label: 'Credential test',
                 value: this.lastCredentialTestMessage ?? 'No credential test has been run.',
                 date: this.lastCredentialTestedAt,
                 status: this.credentialStatus === 'success' || this.credentialStatus === 'ok' ? 'success' : this.credentialStatus === 'failed' ? 'danger' : 'warning',
             },
             {
+                key: 'register-webhook',
                 label: 'Webhook registration',
                 value: this.webhookRegistrationResultMessage,
                 date: this.lastWebhookRegistrationAt,
                 status: this.lastWebhookRegistrationAt ? 'success' : 'warning',
             },
             {
+                key: 'create-test-order',
                 label: 'Test order',
                 value: this.lastTestOrderId ? `Last order ${this.lastTestOrderId}` : 'No test order has been created.',
                 date: this.lastTestOrderAt,
                 status: this.lastTestOrderId ? 'success' : 'warning',
             },
-        ];
+        ].filter((result) => supported.includes(result.key));
+    }
+
+    /**
+     * The diagnostic actions this gateway's driver implements, as Ledger reports them
+     * (e.g. ['test-credentials', 'register-webhook']). Drivers opt in by implementing
+     * testCredentials(), registerWebhook() or createTestOrder().
+     */
+    get supportedDiagnosticActions() {
+        return this.gatewaySummary.diagnostic_actions ?? [];
     }
 
     get diagnosticActions() {
-        if (!this.isTaler) {
+        const supported = this.supportedDiagnosticActions;
+
+        if (!supported.length) {
             return [];
         }
+
+        const provider = this.driverLabel;
 
         return [
             {
                 key: 'test-credentials',
                 title: 'Test Credentials',
-                description: 'Checks whether Ledger can authenticate against the configured Taler Merchant Backend.',
+                description: `Checks whether Ledger can authenticate against ${provider} with the stored credentials.`,
                 expectedResult: 'Updates credential status and last checked time.',
                 icon: this.testCredentials.isRunning ? 'spinner' : 'check-circle',
                 isLoading: this.testCredentials.isRunning,
@@ -370,28 +388,30 @@ export default class GatewayDetailsComponent extends Component {
             {
                 key: 'register-webhook',
                 title: 'Register Webhook',
-                description: 'Creates or updates the Taler webhook so payment events route back to this exact gateway.',
+                description: `Creates or updates the ${provider} webhook so payment events route back to this exact gateway.`,
                 expectedResult: 'Stores the registered webhook URL and routing payload.',
                 icon: this.registerWebhook.isRunning ? 'spinner' : 'link',
                 isLoading: this.registerWebhook.isRunning,
                 task: this.registerWebhook,
                 confirm: true,
-                confirmTitle: 'Register Taler webhook?',
-                confirmBody: 'Ledger will create or update the webhook in the Taler Merchant Backend for this gateway.',
+                confirmTitle: `Register ${provider} webhook?`,
+                confirmBody: `Ledger will create or update the webhook at ${provider} for this gateway.`,
             },
             {
                 key: 'create-test-order',
                 title: 'Create Test Order',
-                description: 'Creates a small sandbox order to verify order creation and wallet redirect behavior.',
+                description: 'Creates a small sandbox order to verify order creation and the payment redirect.',
                 expectedResult: 'Creates a provider test order and records its order id.',
                 icon: this.createTestOrder.isRunning ? 'spinner' : 'flask',
                 isLoading: this.createTestOrder.isRunning,
                 task: this.createTestOrder,
                 confirm: true,
-                confirmTitle: 'Create Taler test order?',
-                confirmBody: 'Ledger will create a test order in the configured Taler Merchant Backend. No customer invoice is changed.',
+                confirmTitle: `Create ${provider} test order?`,
+                confirmBody: `Ledger will create a test order at ${provider}. No customer invoice is changed.`,
             },
-            {
+        ]
+            .filter((diagnosticAction) => supported.includes(diagnosticAction.key))
+            .concat({
                 key: 'refresh',
                 title: 'Refresh Diagnostics',
                 description: 'Reloads the latest credential, webhook, payment, refund, and settlement diagnostic data from Ledger.',
@@ -400,8 +420,7 @@ export default class GatewayDetailsComponent extends Component {
                 isLoading: this.loadDiagnostics.isRunning,
                 task: this.loadDiagnostics,
                 secondary: true,
-            },
-        ];
+            });
     }
 
     get overviewActions() {
@@ -456,17 +475,17 @@ export default class GatewayDetailsComponent extends Component {
 
     @task({ drop: true })
     *testCredentials() {
-        yield* this.runGatewayAction('test-credentials', 'Taler credentials accepted.');
+        yield* this.runGatewayAction('test-credentials', `${this.driverLabel} credentials accepted.`);
     }
 
     @task({ drop: true })
     *createTestOrder() {
-        yield* this.runGatewayAction('create-test-order', 'Taler test order created.');
+        yield* this.runGatewayAction('create-test-order', `${this.driverLabel} test order created.`);
     }
 
     @task({ drop: true })
     *registerWebhook() {
-        yield* this.runGatewayAction('register-webhook', 'Taler webhook registered.');
+        yield* this.runGatewayAction('register-webhook', `${this.driverLabel} webhook registered.`);
     }
 
     @action runDiagnosticAction(diagnosticAction) {
