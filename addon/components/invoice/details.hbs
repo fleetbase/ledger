@@ -17,7 +17,7 @@
                 <div class="field-name">Status</div>
                 <div class="field-value">
                     <Badge @status={{@resource.status}} @color={{@resource.statusBadgeColor}}>
-                        {{titleize @resource.status}}
+                        {{humanize @resource.status}}
                     </Badge>
                 </div>
             </div>

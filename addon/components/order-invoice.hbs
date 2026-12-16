@@ -25,7 +25,7 @@
                     {{this.invoice.number}}
                 </span>
                 <Badge @status={{this.invoice.status}} @color={{this.invoice.statusBadgeColor}} class="capitalize text-[10px]">
-                    {{titleize this.invoice.status}}
+                    {{humanize this.invoice.status}}
                 </Badge>
             </div>
             <div class="flex items-center gap-2">
@@ -52,7 +52,7 @@
                     <div class="field-name">Status</div>
                     <div class="field-value">
                         <Badge @status={{this.invoice.status}} @color={{this.invoice.statusBadgeColor}}>
-                            {{titleize this.invoice.status}}
+                            {{humanize this.invoice.status}}
                         </Badge>
                     </div>
                 </div>
