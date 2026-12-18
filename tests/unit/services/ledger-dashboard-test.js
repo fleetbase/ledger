@@ -137,4 +137,48 @@ module('Unit | Service | ledger-dashboard', function (hooks) {
             await may;
         });
     });
+
+    module('the dashboard toggle', function (hooks) {
+        hooks.beforeEach(function () {
+            const test = this;
+            this.shownPeriod = null;
+            this.owner.register(
+                'service:dashboard',
+                class extends Service {
+                    get shownPeriod() {
+                        return test.shownPeriod;
+                    }
+                    followPeriod(callback) {
+                        test.toggle = callback;
+                    }
+                }
+            );
+        });
+
+        test('the widgets follow its period, once per change', function (assert) {
+            const today = new Date();
+            const daysAgo = (days) => formatDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days));
+            const service = this.owner.lookup('service:ledger-dashboard');
+            let reloads = 0;
+            service.subscribe(() => reloads++);
+
+            this.toggle('week');
+            assert.deepEqual(service.dateRange, [daysAgo(6), daysAgo(0)]);
+            this.toggle('week');
+            assert.strictEqual(reloads, 1, 'the same period again does not reload');
+
+            this.toggle('today');
+            assert.deepEqual(service.periodParams, { start_date: daysAgo(0), end_date: daysAgo(0) });
+            this.toggle('year');
+            assert.strictEqual(reloads, 2, 'an unknown period is ignored');
+        });
+
+        test('it starts on the period the toggle shows', function (assert) {
+            const today = new Date();
+            this.shownPeriod = 'month';
+            const service = this.owner.lookup('service:ledger-dashboard');
+
+            assert.deepEqual(service.dateRange, [formatDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29)), formatDate(today)]);
+        });
+    });
 });

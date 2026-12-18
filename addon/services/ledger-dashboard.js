@@ -9,8 +9,23 @@ function formatDate(date) {
     return `${year}-${month}-${day}`;
 }
 
+/** The dashboard toggle's periods, in days up to and including today. */
+const PERIOD_DAYS = { today: 1, week: 7, month: 30 };
+
+/** `[startDate, endDate]` for one of the dashboard toggle's periods; null for any other. */
+function rangeForPeriod(period) {
+    const days = PERIOD_DAYS[period];
+    if (!days) {
+        return null;
+    }
+
+    const today = new Date();
+    return [formatDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + 1)), formatDate(today)];
+}
+
 export default class LedgerDashboardService extends Service {
     @service fetch;
+    @service dashboard;
 
     @tracked startDate = null;
     @tracked endDate = null;
@@ -24,7 +39,26 @@ export default class LedgerDashboardService extends Service {
 
     constructor() {
         super(...arguments);
-        this.resetPeriod({ notify: false });
+        // Where the dashboard has its period toggle, its widgets report on that period.
+        // Elsewhere the date range control sets the range, from a default of month to date.
+        const range = rangeForPeriod(this.dashboard.shownPeriod);
+        if (range) {
+            [this.startDate, this.endDate] = range;
+            this.dateRange = range;
+        } else {
+            this.resetPeriod({ notify: false });
+        }
+
+        this.dashboard.followPeriod?.((period) => this.followDashboardPeriod(period));
+    }
+
+    /** Reloads the widgets on the dashboard's period, unless they are on it already. */
+    followDashboardPeriod(period) {
+        const range = rangeForPeriod(period);
+
+        if (range && (range[0] !== this.startDate || range[1] !== this.endDate)) {
+            this.setPeriod(...range);
+        }
     }
 
     get periodParams() {
