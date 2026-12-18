@@ -130,6 +130,9 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                     }
                                 );
 
+                                // A customer's invoices at a glance, for their details in Fleet-Ops
+                                $router->get('invoices/customer/{customer}/summary', 'CustomerInvoiceSummaryController@show');
+
                                 // ----------------------------------------------------------------
                                 // Journal Entries
                                 // ----------------------------------------------------------------

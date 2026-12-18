@@ -33,7 +33,8 @@ class InvoiceFilter extends Filter
             return;
         }
 
-        $this->builder->where('status', $status);
+        // One status, or several separated by commas (`sent,viewed,overdue`).
+        $this->builder->whereIn('status', array_map('trim', explode(',', $status)));
     }
 
     public function currency(?string $currency): void

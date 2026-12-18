@@ -505,3 +505,28 @@ ledger-settings:
     journal-entries: Journal entries
     auto-post: Auto-post journal entries
     auto-post-sub: Post journal entries to the general ledger when created, without manual approval.
+
+ledger-customer:
+    balance: Balance
+    due: due {date}
+    due-date: Due
+    error: The invoices could not be loaded.
+    filters:
+        all: All
+        draft: Draft
+        paid: Paid
+        unpaid: Unpaid
+    first-due: first due {date}
+    in-total: '{count, number} in total'
+    invoices: Invoices
+    issued: Issued
+    more: Show more
+    none: No invoices yet.
+    none-filtered: No invoices here.
+    none-unpaid: Nothing unpaid.
+    retry: Try again
+    status: Status
+    total: Total
+    unpaid-invoices: Unpaid invoices
+    unpaid-pill: '{count, plural, one {# unpaid invoice} other {# unpaid invoices}}'
+    view-all: All invoices

@@ -152,6 +152,35 @@ export function registerLedgerPages(registryService, t) {
     return panels;
 }
 
+/**
+ * Ledger in a customer's details in Fleet-Ops: the Invoices tab with its count, the unpaid
+ * invoices among the figures and in the overview, and a pill beside the name. Fleet-Ops knows
+ * nothing of Ledger; it draws what is registered here. Without Fleet-Ops nobody reads it, and
+ * without Ledger a customer has no invoices to show.
+ */
+export function registerLedgerInCustomers(menuService, registryService, lookup = () => undefined) {
+    const component = (name) => new ExtensionComponent('@fleetbase/ledger-engine', `customer/${name}`);
+
+    menuService.registerMenuItem(
+        'fleet-ops:component:customer:details',
+        new MenuItem({
+            title: 'Invoices',
+            route: 'management.customers.index.details.virtual',
+            component: component('invoices'),
+            icon: 'file-invoice-dollar',
+            slug: 'invoices',
+            permission: 'ledger list invoice',
+            badge: async (customer) => {
+                const summary = await lookup('service:fetch')?.get(`invoices/customer/${customer.id}/summary`, {}, { namespace: 'ledger/int/v1' });
+                return summary?.total ?? null;
+            },
+        })
+    );
+    registryService.registerRenderableComponent('fleet-ops:component:customer:details:stats', component('invoices-stat'));
+    registryService.registerRenderableComponent('fleet-ops:component:customer:details:overview', component('unpaid-invoices'));
+    registryService.registerRenderableComponent('fleet-ops:component:customer:header:pills', component('invoices-pill'));
+}
+
 export default {
     setupExtension(app, universe) {
         const menuService = universe.getService('universe/menu-service');
@@ -269,6 +298,9 @@ export default {
                 slug: 'invoice',
             })
         );
+
+        // A customer's invoices in their Fleet-Ops details.
+        registerLedgerInCustomers(menuService, registryService, (name) => app?.lookup?.(name));
 
         // ── Storefront order details tab: Invoice ────────────────────────────
         // Reuses the same order-invoice component inside the Storefront order

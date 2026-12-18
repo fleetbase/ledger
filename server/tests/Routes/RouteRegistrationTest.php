@@ -21,7 +21,7 @@ test('Ledger registers public API internal resource action settings search and r
         $routes
     );
 
-    expect($routes)->toHaveCount(101)
+    expect($routes)->toHaveCount(102)
         ->and($signatures)->toContain(
             'POST|webhooks/{driver}|WebhookController@handle',
             'GET|accounting/{provider}/callback|Public\AccountingCallbackController@handle',
@@ -54,6 +54,7 @@ test('Ledger registers public API internal resource action settings search and r
             'GET|summary|invoicesController@summary',
             'POST|{id}/record-payment|invoicesController@recordPayment',
             'POST|{id}/void|invoicesController@void',
+            'GET|invoices/customer/{customer}/summary|CustomerInvoiceSummaryController@show',
             'GET|payment-methods|SettingController@paymentMethods',
             'POST|{id}/transfer|walletsController@transfer',
             'GET|gateways/drivers|GatewayController@drivers',
