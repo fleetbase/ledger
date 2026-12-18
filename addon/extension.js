@@ -550,15 +550,17 @@ export default {
         widgetService.registerWidgets('ledger', widgets);
         // Ledger's widgets on the shared default dashboard. `order` places them among every
         // extension's widgets (see fleet-ops' registerWidgets for the whole layout):
-        //   20       Revenue, in the top KPI row beside Radar (10) and Active Orders (30)
-        //   41-44    Expenses, Net Income, Outstanding AR, Overdue AR: the second KPI row
+        //   41-44    Revenue, Net Income, Outstanding AR, Overdue AR: a full row of four under
+        //            Fleet-Ops' KPI strip. Expenses is offered but not placed: a fifth tile
+        //            would start a row of its own and push the Live Fleet Map off the left edge.
         //   150/165  Recent Financial Activity (10 rows) with Cash Flow Summary (9) under it,
         //            beside the console's Blog (160, 13 rows) and GitHub card (170, 6 rows).
         //            Cash Flow comes after the Blog so it lands under Activity, not beside it.
         // Ledger's own dashboard above keeps its full set, unordered.
         widgetService.registerWidgets('dashboard', [
-            getWidgetById('ledger-kpi-revenue', (widget) => widget.setOption('order', 20)),
-            getWidgetById('ledger-kpi-expenses', (widget) => widget.setOption('order', 41)),
+            getWidgetById('ledger-kpi-revenue', (widget) => widget.setOption('order', 41)),
+            // A copy, so Ledger's own dashboard still places it.
+            { ...getWidgetById('ledger-kpi-expenses').toObject(), default: false },
             getWidgetById('ledger-kpi-net-income', (widget) => widget.setOption('order', 42)),
             getWidgetById('ledger-kpi-outstanding-ar', (widget) => widget.setOption('order', 43)),
             getWidgetById('ledger-kpi-overdue-ar', (widget) => widget.setOption('order', 44)),

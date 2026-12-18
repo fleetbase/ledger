@@ -3,7 +3,7 @@ import extension from '@fleetbase/ledger-engine/extension';
 
 module('Unit | extension', function () {
     test('it registers invoice tabs for FleetOps and Storefront order details', function (assert) {
-        assert.expect(17);
+        assert.expect(19);
 
         const registrations = [];
         const registries = [];
@@ -57,6 +57,22 @@ module('Unit | extension', function () {
         assert.strictEqual(storefrontTab.menuItem.component.name, 'order-invoice');
 
         assert.deepEqual(dashboards, ['ledger']);
+
+        const homeWidgets = widgetRegistrations.find(({ id }) => id === 'dashboard').widgets.map((widget) => (typeof widget.toObject === 'function' ? widget.toObject() : widget));
+        assert.deepEqual(
+            homeWidgets.filter((widget) => widget.default && widget.id.startsWith('ledger-kpi-')).map((widget) => [widget.id, widget.grid_options.w]),
+            [
+                ['ledger-kpi-revenue', 3],
+                ['ledger-kpi-net-income', 3],
+                ['ledger-kpi-outstanding-ar', 3],
+                ['ledger-kpi-overdue-ar', 3],
+            ],
+            'the KPI tiles on the console dashboard fill one row'
+        );
+        assert.true(
+            homeWidgets.some((widget) => widget.id === 'ledger-kpi-expenses'),
+            'Expenses is still offered there'
+        );
 
         assert.true(registries.includes('engine:ledger'), 'creates the sidebar registry');
         assert.true(registries.includes('@fleetbase/ledger-engine'), 'creates the engine-wide registry');
