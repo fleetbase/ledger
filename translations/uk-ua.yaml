@@ -107,6 +107,85 @@ invoice:
     send: Надіслати рахунок
     void: Анулювати рахунок
     edit: Редагувати рахунок
+credit-note:
+  title: Кредит-ноти
+  issue: Виставити кредит-ноту
+  issue-for: "Кредит-нота — {number}"
+  issued: "Кредит-ноту {number} виставлено."
+  issued-refund-failed: "Кредит-ноту {number} виставлено, але повернення коштів не пройшло. Спробуйте повернення ще раз із кредит-ноти."
+  not-available: Для цього рахунка кредит-ноти недоступні.
+  nothing-chosen: Вкажіть, скільки одиниць якого рядка кредитувати, або введіть суму.
+  too-much: Це більше, ніж залишилося для кредитування за рахунком.
+  left-to-credit: "Залишилося кредитувати: {amount}"
+  credited: "Кредитовано {amount}"
+  none: Кредит-нот ще немає.
+  line: Рядок
+  credit-everything: Кредитувати все, що залишилося
+  of: "із {count}"
+  units-of: "Одиниць «{name}» до кредитування"
+  no-lines-left: Усі рядки кредитовано повністю.
+  other-amount: Інша сума
+  other-amount-help: Сума, що не належить до жодного рядка, наприклад знижка доброї волі. Податок не додається.
+  other-description: За що
+  other-credit: Кредит
+  reason: Причина
+  reason-help: Показується в кредит-ноті та зберігається з проводкою.
+  reason-placeholder: Чому це кредитується
+  refund: Повернути сплачене
+  refund-help: Повернути клієнтові сплачене понад залишок через шлюз, який прийняв платіж, якщо такий був. Вимкнено — сума залишається кредитом клієнта.
+  credit-total: Сума кредиту
+  off-the-balance: Із залишку
+  to-refund: До повернення
+  kept-as-credit: Залишено як кредит
+  applied: Застосовано
+  refunded: Повернено
+  refunded-by-hand: Повернення записано
+  refund-pending: Повернення в дорозі
+  refund-failed: Повернення не вдалося
+  retry-refund: Спробувати повернення ще раз
+  refund-sent: Повернення надіслано.
+  refund-failed-again: Шлюз знову відхилив повернення.
+  journal: Проводка
+  not-posted: Проводку не створено, бо дохід за рахунком не було визнано.
+
+ledger-pallet:
+  invoices: Рахунки
+  invoice: Рахунок
+  credit-notes: Кредит-ноти
+  create-invoice: Створити рахунок
+  open-in-ledger: Відкрити в Ledger
+  open-invoice-in-ledger: Відкрити рахунок у Ledger
+  pay-link: Посилання на оплату
+  paid-and-balance: "Сплачено {paid} · Залишок {balance}"
+  invoiced-when-it-ships: Рахунок виставляється автоматично під час відвантаження.
+  not-invoiced: Рахунок ще не виставлено.
+  shipped-not-invoiced: Відвантажено без рахунку. Ви можете його створити.
+  not-invoiced-yet: "На {amount} рахунок ще не виставлено."
+  shipment-undone: Відвантаження скасовано, але є платежі або кредит-ноти. Перевірте в Ledger.
+  off-invoice: "{amount} із {invoice}"
+  refunded: "{amount} повернено"
+  refunded-by-hand: "повернення {amount} записано"
+  refund-pending: "{amount} повертається"
+  refund-failed: "повернення {amount} не вдалося. Спробуйте ще раз у Ledger"
+  kept-as-credit: "{amount} залишено як кредит"
+  state:
+    open: Виставлено рахунок
+    part: Частково сплачено
+    paid: Сплачено
+    credited: Кредитовано
+  status:
+    draft: Чернетка
+    sent: Надіслано
+    viewed: Переглянуто
+    partial: Частково сплачено
+    overdue: Прострочено
+    paid: Сплачено
+    credited: Кредитовано
+    refunded: Повернено
+    refund_pending: Очікує повернення
+    partial_refund_pending: Очікує повернення
+    void: Анульовано
+    cancelled: Скасовано
 accounting-sync:
   title: Синхронізація з бухгалтерією
   subtitle: Передавайте рахунки та платежі з Ledger до бухгалтерської системи.

@@ -99,6 +99,8 @@ class PaymentService
             response: $response,
             type: 'refund',
             invoiceUuid: $request->invoiceUuid,
+            // A refund that pays back a credit note says so, and the books post it against that note.
+            extra: array_filter(['credit_note_uuid' => $request->metadata['credit_note_uuid'] ?? null]),
         );
 
         if ($response->isSuccessful()) {
@@ -178,12 +180,14 @@ class PaymentService
      *
      * @param string      $type        Transaction type: 'purchase', 'refund', 'setup_intent'
      * @param string|null $invoiceUuid Optional invoice UUID for linking
+     * @param array       $extra       More to keep with the gateway's answer (the credit note a refund pays back)
      */
     private function persistTransaction(
         Gateway $gateway,
         GatewayResponse $response,
         string $type,
         ?string $invoiceUuid = null,
+        array $extra = [],
     ): GatewayTransaction {
         try {
             $gatewayReferenceId = $response->gatewayTransactionId;
@@ -214,7 +218,8 @@ class PaymentService
                     array_filter([
                         'invoice_uuid' => $invoiceUuid,
                         'data'         => $response->data,
-                    ])
+                    ]),
+                    $extra
                 ),
                 'refund_status'        => $type === 'refund' ? ($response->data['refund_status'] ?? $response->status) : null,
             ]);

@@ -83,6 +83,8 @@ class Invoice extends Model
         'customer_uuid',
         'customer_type',
         'order_uuid',
+        'subject_type',
+        'subject_uuid',
         'transaction_uuid',
         'template_uuid',
         'number',
@@ -275,6 +277,27 @@ class Invoice extends Model
     }
 
     /**
+     * The credit notes issued against this invoice.
+     */
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class, 'invoice_uuid', 'uuid');
+    }
+
+    /**
+     * What credit notes have taken off what this invoice asks for, in the smallest currency unit.
+     * Nothing until the credit note tables exist.
+     */
+    public function creditApplied(): int
+    {
+        if (!$this->uuid || !CreditNote::ready()) {
+            return 0;
+        }
+
+        return (int) CreditNote::where('invoice_uuid', $this->uuid)->where('status', CreditNote::STATUS_ISSUED)->sum('applied_amount');
+    }
+
+    /**
      * Generate a unique invoice number.
      *
      * Uses a zero-padded random integer so numbers look like INV-004821.
@@ -302,7 +325,7 @@ class Invoice extends Model
         $this->subtotal     = $this->items()->sum('amount');
         $this->tax          = $this->items()->sum('tax_amount');
         $this->total_amount = $this->subtotal + $this->tax;
-        $this->balance      = $this->total_amount - $this->amount_paid;
+        $this->balance      = $this->total_amount - $this->amount_paid - $this->creditApplied();
     }
 
     /**
@@ -345,7 +368,8 @@ class Invoice extends Model
     public function markAsPaid($paidAt = null): void
     {
         $this->status      = 'paid';
-        $this->amount_paid = $this->total_amount;
+        // A credit note takes its part off the invoice, so that part was never paid.
+        $this->amount_paid = $this->total_amount - $this->creditApplied();
         $this->balance     = 0;
         $this->paid_at     = $paidAt ?: now();
         $this->save();

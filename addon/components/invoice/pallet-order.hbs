@@ -1,0 +1,54 @@
+{{#if this.ledger}}
+    <section class="pk-card ledger-pk-invoices" data-test-ledger-pallet-order>
+        <div class="pk-ch">
+            <b>{{t "ledger-pallet.invoices"}}</b>
+            {{#if this.badge}}<span class="pk-b {{this.badge.tone}}">{{this.badge.text}}</span>{{/if}}
+            <span class="pk-sp"></span>
+            {{#if this.ledger.can_create}}
+                <button type="button" class="pk-btn pk-sm" disabled={{this.busy}} {{on "click" this.create}} data-test-ledger-create-invoice>{{t "ledger-pallet.create-invoice"}}</button>
+            {{/if}}
+        </div>
+        {{#if this.error}}<div class="pk-callout pk-crit" role="alert"><@kit.Icon @name="warning" /><span>{{this.error}}</span></div>{{/if}}
+        {{#each this.invoices key="uuid" as |invoice|}}
+            <div class="ledger-pk-row {{if invoice.is_void 'is-void'}}">
+                <div class="ledger-pk-line">
+                    {{#if this.ledger.can_view}}
+                        <button type="button" class="pk-lk pk-mono" title={{t "ledger-pallet.open-in-ledger"}} {{on "click" (fn this.open invoice.id)}}>{{invoice.number}}</button>
+                    {{else}}
+                        <span class="pk-mono">{{invoice.number}}</span>
+                    {{/if}}
+                    <span class="pk-b {{invoice.tone}}">{{invoice.statusText}}</span>
+                    <span class="pk-sp"></span>
+                    <b>{{invoice.totalText}}</b>
+                </div>
+                <div class="ledger-pk-line pk-meta">
+                    <span class="pk-ell" title={{invoice.sums}}>{{invoice.sums}}</span>
+                    <span class="pk-sp"></span>
+                    {{#if invoice.payUrl}}<a class="pk-lk" href={{invoice.payUrl}} target="_blank" rel="noopener noreferrer">{{t "ledger-pallet.pay-link"}}</a>{{/if}}
+                </div>
+                {{#if invoice.is_orphaned}}<div class="ledger-pk-line pk-meta pk-t-crit">{{t "ledger-pallet.shipment-undone"}}</div>{{/if}}
+            </div>
+        {{else}}
+            <div class="pk-pad pk-hint">{{this.emptyText}}</div>
+        {{/each}}
+        {{#if this.leftText}}<div class="pk-pad pk-hint">{{this.leftText}}</div>{{/if}}
+        {{#if this.creditNotes.length}}
+            <div class="ledger-pk-sub">{{t "ledger-pallet.credit-notes"}}</div>
+            {{#each this.creditNotes key="uuid" as |note|}}
+                <div class="ledger-pk-row">
+                    <div class="ledger-pk-line">
+                        {{#if this.ledger.can_view}}
+                            <button type="button" class="pk-lk pk-mono" title={{t "ledger-pallet.open-in-ledger"}} {{on "click" (fn this.open note.invoice_id)}}>{{note.number}}</button>
+                        {{else}}
+                            <span class="pk-mono">{{note.number}}</span>
+                        {{/if}}
+                        {{#if note.return}}<span class="pk-b pk-neu">{{note.return}}</span>{{/if}}
+                        <span class="pk-sp"></span>
+                        <b>−{{note.totalText}}</b>
+                    </div>
+                    <div class="ledger-pk-line pk-meta {{if note.isFailed 'pk-t-crit'}}"><span class="pk-ell" title={{note.sums}}>{{note.sums}}</span></div>
+                </div>
+            {{/each}}
+        {{/if}}
+    </section>
+{{/if}}

@@ -10,6 +10,7 @@ export const STATUS_TONES = {
     paid: 'success',
     overdue: 'danger',
     refunded: 'muted',
+    credited: 'muted',
     void: 'muted',
     cancelled: 'muted',
     draft: 'muted',

@@ -43,6 +43,9 @@ class SettingController extends Controller
             'default_terms'            => '',
             'auto_send_on_creation'    => false,
             'default_template_uuid'    => null,
+            'credit_note_prefix'       => 'CN',
+            // Pallet sales orders are invoiced when they ship (only used where Pallet is installed)
+            'pallet_auto_invoice'      => true,
         ];
 
         $settings = $this->normalizeInvoiceSettings(Setting::lookupCompany('ledger.invoice-settings', $defaults), $defaults);
@@ -67,7 +70,7 @@ class SettingController extends Controller
             }
         }
 
-        return response()->json(['invoiceSettings' => $settings]);
+        return response()->json(['invoiceSettings' => $settings, 'hasPallet' => \Fleetbase\Ledger\Support\Pallet\Extension::installed()]);
     }
 
     /**
@@ -85,6 +88,8 @@ class SettingController extends Controller
             'invoiceSettings.default_terms'            => 'nullable|string|max:2000',
             'invoiceSettings.auto_send_on_creation'    => 'nullable|boolean',
             'invoiceSettings.default_template_uuid'    => 'nullable|string',
+            'invoiceSettings.credit_note_prefix'       => 'nullable|string|max:20',
+            'invoiceSettings.pallet_auto_invoice'      => 'nullable|boolean',
         ]);
 
         // Validate that the template UUID belongs to this company (if provided)

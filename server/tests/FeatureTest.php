@@ -346,7 +346,7 @@ test('payment gateway management renders hub catalog and full page details', fun
     expect($detailsTemplate)
         ->toContain('Gateway sections')
         ->toContain('{{#each this.tabs as |tab|}}')
-        ->toContain("{{if tab.active 'border-blue-500 text-gray-900 dark:text-white'")
+        ->toContain("{{if tab.active 'ledger-accent-line ledger-ink'")
         ->toContain("{{if this.isTransactionsTab 'min-w-0'")
         ->not->toContain('Layout::Resource::Panel');
 
@@ -475,7 +475,9 @@ test('invoice refund workflow routes controller and ui are registered', function
         ->toContain('refundHandoffUrl')
         ->toContain("'refund_handoff_url'")
         ->toContain("'taler_refund_uri'       => \$refundUri")
-        ->toContain('invoicePaymentReferences')
+        // what can go back, and through which payment, is worked out in Support\InvoiceRefunds (a credit note asks it too)
+        ->toContain('InvoiceRefunds::paymentReferences($invoice)')
+        ->toContain('InvoiceRefunds::refundable($invoice)')
         ->toContain('refundableGatewayTransactions')
         ->toContain('invoiceRemainingRefundableAmount')
         ->toContain('raw_response->original_gateway_reference_id')
@@ -484,6 +486,12 @@ test('invoice refund workflow routes controller and ui are registered', function
         ->toContain("'refund_kind'")
         ->toContain('$refundKind')
         ->toContain("'data'                   => \$response->data");
+
+    expect(file_get_contents(__DIR__ . '/../src/Support/InvoiceRefunds.php'))
+        ->toContain('public static function refundable(Invoice $invoice): array')
+        ->toContain('public static function paymentReferences(Invoice $invoice)')
+        ->toContain('raw_response->original_gateway_reference_id')
+        ->toContain('raw_response->data->order_id');
 
     expect($paymentService)
         ->toContain("'original_gateway_reference_id' => \$response->gatewayTransactionId")

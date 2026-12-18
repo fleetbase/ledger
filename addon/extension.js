@@ -153,6 +153,53 @@ export function registerLedgerPages(registryService, t) {
 }
 
 /**
+ * Ledger in Pallet: a sales order's invoices and credit notes in the `invoice` slot of its document, a badge for where
+ * the money stands, the invoice number as a list column and export, and a way into Ledger from the order's menu. Pallet
+ * knows nothing of Ledger; it draws what is registered here (the keys are described in Pallet's `pallet-extensions`
+ * service), reading what Ledger's server added to each order under `ext.ledger`. Without Pallet nobody reads it.
+ */
+export function registerLedgerInPallet(registryService) {
+    if (!registryService || typeof registryService.register !== 'function') {
+        return;
+    }
+    const key = (name) => `ledger-pallet.${name}`;
+    const ofLedger = (order) => order.ext?.ledger;
+    const tones = { paid: 'pk-ok', credited: 'pk-neu', part: 'pk-warn', open: 'pk-info' };
+    // a list row carries the first invoice's number, the document every invoice
+    const firstInvoice = (order) => ofLedger(order)?.invoices?.find((invoice) => !invoice.is_void);
+
+    registryService.register('pallet:sales-order', 'contribution', 'ledger', {
+        badges: (order, say) => {
+            const state = ofLedger(order)?.state;
+            return tones[state] ? [{ text: say(key(`state.${state}`)), tone: tones[state] }] : [];
+        },
+        menu: (order, say, host) =>
+            firstInvoice(order) && ofLedger(order).can_view
+                ? [
+                      {
+                          label: say(key('open-invoice-in-ledger')),
+                          icon: 'external',
+                          run: () => host.hostRouter.transitionTo('console.ledger.billing.invoices.index.details', firstInvoice(order).id),
+                      },
+                  ]
+                : [],
+        columns: (say) => [
+            {
+                id: 'ledger',
+                label: say(key('invoice')),
+                hidden: true,
+                cell: (order) => {
+                    const from = ofLedger(order);
+                    return from?.number ? { text: from.count > 1 ? `${from.number} +${from.count - 1}` : from.number, mono: true } : { text: '—', muted: true };
+                },
+            },
+        ],
+        exports: (say) => [['ledger_invoices', say(key('invoices'))]],
+        slots: { invoice: new ExtensionComponent('@fleetbase/ledger-engine', 'invoice/pallet-order') },
+    });
+}
+
+/**
  * Ledger in a customer's details in Fleet-Ops: the Invoices tab with its count, the unpaid
  * invoices among the figures and in the overview, and a pill beside the name. Fleet-Ops knows
  * nothing of Ledger; it draws what is registered here. Without Fleet-Ops nobody reads it, and
@@ -323,6 +370,9 @@ export default {
         // Ledger's pages, for the canvas shell's dock flyout and settings rail.
         const intlService = app?.lookup?.('service:intl');
         registerLedgerPages(registryService, (key) => intlService?.t(key));
+
+        // Pallet, when it is installed, draws Ledger's part of a sales order from this.
+        registerLedgerInPallet(registryService);
 
         // Register dashboard and widgets
         this.registerWidgets(widgetService);

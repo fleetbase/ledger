@@ -130,6 +130,20 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                     }
                                 );
 
+                                // ----------------------------------------------------------------
+                                // Credit notes (part of an invoice: its permissions guard them)
+                                // ----------------------------------------------------------------
+                                $router->get('invoices/{id}/credit-notes', 'CreditNoteController@forInvoice');
+                                $router->post('invoices/{id}/credit-notes', 'CreditNoteController@issue');
+                                $router->get('credit-notes/{id}', 'CreditNoteController@show');
+                                $router->post('credit-notes/{id}/refund', 'CreditNoteController@retryRefund');
+
+                                // ----------------------------------------------------------------
+                                // Pallet sales orders (answers only where Pallet is installed)
+                                // ----------------------------------------------------------------
+                                $router->get('pallet/sales-orders/{id}', 'PalletController@salesOrder');
+                                $router->post('pallet/sales-orders/{id}/invoice', 'PalletController@invoiceSalesOrder');
+
                                 // A customer's invoices at a glance, for their details in Fleet-Ops
                                 $router->get('invoices/customer/{customer}/summary', 'CustomerInvoiceSummaryController@show');
 

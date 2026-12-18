@@ -1347,14 +1347,27 @@ body .ledger-document-pane-more-trigger {
     padding: 3px;
     border: 1px solid var(--fb-border);
     border-radius: 10px;
-    background-color: var(--fb-subtle);
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    /* A narrow window scrolls the tabs: a soft shadow at an edge says more are there. */
+    background:
+        linear-gradient(to right, var(--fb-subtle) 40%, transparent) left center / 28px 100% no-repeat local,
+        linear-gradient(to left, var(--fb-subtle) 40%, transparent) right center / 28px 100% no-repeat local,
+        linear-gradient(to right, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) left center / 12px 100% no-repeat scroll,
+        linear-gradient(to left, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) right center / 12px 100% no-repeat scroll,
+        var(--fb-subtle);
 }
 
 .ledger-statement-tab {
-    padding: 6px 12px;
+    flex: none;
+    padding: 6px 10px;
     border-radius: 7px;
     color: var(--fb-muted);
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .ledger-statement-tab:hover {
@@ -1586,27 +1599,6 @@ body.fleetbase-console .ember-basic-dropdown-content.ledger-statement-popover {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-}
-
-.ledger-statement-tabs {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-
-    /* A narrow window scrolls the tabs: a soft shadow at an edge says more are there. */
-    background:
-        linear-gradient(to right, var(--fb-subtle) 40%, transparent) left center / 28px 100% no-repeat local,
-        linear-gradient(to left, var(--fb-subtle) 40%, transparent) right center / 28px 100% no-repeat local,
-        linear-gradient(to right, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) left center / 12px 100% no-repeat scroll,
-        linear-gradient(to left, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) right center / 12px 100% no-repeat scroll,
-        var(--fb-subtle);
-}
-
-.ledger-statement-tab {
-    flex: none;
-    padding: 6px 10px;
-    white-space: nowrap;
 }
 
 .ledger-statement-button.is-icon {
@@ -1874,4 +1866,212 @@ body[data-theme='dark'] .fb-dashboard-canvas .ledger-kpi-value {
 
 .fb-dashboard-canvas .grid-stack-item-content:has(.ledger-kpi-tile:hover) {
     transform: translateY(-1px);
+}
+
+/* ── Credit notes ─────────────────────────────────────────────────────────
+   The list on an invoice (in its panel and under its document on the canvas),
+   one note opened to its lines, and the form that issues one. */
+.ledger-credit-notes {
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 13px;
+    overflow: hidden;
+}
+
+.ledger-credit-notes-in-panel .ledger-credit-notes {
+    margin: 12px;
+}
+
+.ledger-credit-notes-in-document {
+    flex: 0 0 auto;
+}
+
+.ledger-credit-notes-in-document .ledger-credit-notes {
+    max-height: 40%;
+    margin: 12px 22px 0;
+    overflow: auto;
+}
+
+.ledger-credit-notes-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 12px;
+}
+
+.ledger-credit-notes-space {
+    flex: 1 1 auto;
+}
+
+.ledger-credit-notes-empty {
+    margin: 0;
+    padding: 10px 12px;
+    border-top: 1px solid var(--fb-border);
+    font-size: 12px;
+}
+
+.ledger-credit-note-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 12px;
+    border: 0;
+    border-top: 1px solid var(--fb-border);
+    background-color: transparent;
+    color: inherit;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ledger-credit-note-row:hover,
+.ledger-credit-note-row[aria-expanded='true'] {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-credit-note-number {
+    font-family: var(--fb-font-mono, ui-monospace, monospace);
+    font-weight: 600;
+}
+
+.ledger-credit-note-body {
+    padding: 8px 12px 12px;
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-subtle);
+}
+
+.ledger-credit-note-lines {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.ledger-credit-note-cell {
+    padding: 4px 6px 4px 0;
+    white-space: nowrap;
+}
+
+.ledger-credit-note-cell.is-name {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ledger-credit-note-cell.is-end {
+    padding-left: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-credit-note-facts {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0;
+    font-size: 12px;
+}
+
+.ledger-credit-note-facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ledger-credit-note-fact-name {
+    color: var(--fb-muted);
+}
+
+.ledger-credit-note-fact-value {
+    margin: 0;
+    text-align: right;
+}
+
+.ledger-credit-lines {
+    margin-bottom: 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    color: var(--fb-text);
+    font-size: 13px;
+}
+
+.ledger-credit-lines-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+.ledger-credit-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 84px minmax(90px, auto);
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--fb-border);
+    white-space: nowrap;
+}
+
+.ledger-credit-line-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+body .ledger-credit-line-quantity {
+    width: 84px;
+    text-align: right;
+}
+
+.ledger-credit-line-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-credit-other {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 8px;
+}
+
+.ledger-action-note.is-warn {
+    border-color: transparent;
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+/* ── Ledger on a Pallet sales order ───────────────────────────────────────
+   Invoices and credit notes in the card Pallet draws in the order's invoice
+   slot. The card, its head and its badges are Pallet's own (pk-*). */
+.ledger-pk-row {
+    display: grid;
+    gap: 2px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-pk-row.is-void {
+    opacity: 0.6;
+}
+
+.ledger-pk-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.ledger-pk-sub {
+    padding: 8px 14px 6px;
+    border-top: 1px solid var(--fb-border);
+    color: var(--fb-muted);
+    font-size: 11.5px;
+    font-weight: 600;
 }

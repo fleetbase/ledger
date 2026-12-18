@@ -93,6 +93,7 @@ class LedgerServiceProvider extends CoreServiceProvider
         $this->app->singleton(RevenueLifecycleService::class);
         $this->app->singleton(TalerRefundVerificationService::class);
         $this->app->singleton(DriverCashService::class);
+        $this->app->singleton(\Fleetbase\Ledger\Services\CreditNoteService::class);
 
         // Payment gateway system
         // The PaymentGatewayManager is bound as a singleton and also aliased
@@ -148,6 +149,9 @@ class LedgerServiceProvider extends CoreServiceProvider
         if (DriverCashService::available()) {
             $this->registerDriverCash();
         }
+
+        // Pallet, when it is installed: its sales orders are invoiced, and its returns credited, here.
+        \Fleetbase\Ledger\Support\Pallet\Extension::register();
 
         // Register the ledger-invoice context type with the template builder so
         // the frontend variable picker knows which variables are available when

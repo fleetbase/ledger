@@ -147,6 +147,11 @@ class InvoiceService
             throw new \InvalidArgumentException('An invoice with payments cannot be voided. Refund it instead.');
         }
 
+        // A credit note already took part of it back in the books; voiding would take all of it back again.
+        if (\Fleetbase\Ledger\Models\CreditNote::ready() && $invoice->creditNotes()->exists()) {
+            throw new \InvalidArgumentException('An invoice with credit notes cannot be voided. Credit what is left of it instead.');
+        }
+
         $previousStatus = (string) $invoice->status;
 
         DB::transaction(function () use ($invoice, $previousStatus, $reason) {
@@ -489,7 +494,7 @@ class InvoiceService
 
             // Update invoice payment tracking
             $invoice->amount_paid += $amount;
-            $invoice->balance      = $invoice->total_amount - $invoice->amount_paid;
+            $invoice->balance      = $invoice->total_amount - $invoice->amount_paid - $invoice->creditApplied();
 
             if ($invoice->balance <= 0) {
                 $invoice->markAsPaid($paidAt);

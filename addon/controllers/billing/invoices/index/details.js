@@ -4,6 +4,7 @@ import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
 import { registeredTabs } from '../../../../utils/extension-registry';
 import { shellState } from '@fleetbase/ember-ui/services/shell';
+import { issueCreditNote } from '../../../../utils/credit-notes';
 
 const OPEN_STATUSES = ['sent', 'viewed', 'overdue', 'partial'];
 
@@ -165,8 +166,18 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
             });
         }
 
+        // Credit note — takes part or all of an issued invoice back; the server says how much is left.
+        if (this.canIssueCreditNote) {
+            dropdownItems.push({
+                id: 'issue-credit-note',
+                text: this.intl.t('credit-note.issue'),
+                icon: 'file-circle-minus',
+                fn: () => this.issueCreditNote(),
+            });
+        }
+
         // Void — for any non-terminal status.
-        if (!['paid', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled'].includes(invoice?.status)) {
+        if (!['paid', 'credited', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled'].includes(invoice?.status)) {
             dropdownItems.push({
                 id: 'void-invoice',
                 text: this.intl.t('invoice.actions.void'),
@@ -214,6 +225,18 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         const status = this.model?.status;
 
         return ['paid', 'partial', 'partial_refund_pending', 'refund_pending'].includes(status) && this.remainingRefundableAmount > 0;
+    }
+
+    /** Anything issued and not void can be credited; a draft is edited instead. */
+    get canIssueCreditNote() {
+        return !['draft', 'credited', 'void', 'voided', 'cancelled', 'canceled'].includes(this.model?.status);
+    }
+
+    @action issueCreditNote() {
+        return issueCreditNote(this, this.model, async () => {
+            await this.model.reload();
+            this.hostRouter.refresh();
+        });
     }
 
     get hasRefunds() {

@@ -35,6 +35,7 @@
             </Layout::ChromeMenu>
         {{/if}}
     </div>
+    <Invoice::CreditNotes @invoice={{@invoice}} class="ledger-credit-notes-in-document" />
     <div class="ledger-document-pane-desk">
         {{#if this.previewHtml}}
             <iframe

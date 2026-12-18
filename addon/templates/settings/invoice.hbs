@@ -86,6 +86,11 @@
         <Settings::Row @label={{t "ledger-settings.invoice.auto-send"}} @sub={{t "ledger-settings.invoice.auto-send-sub"}}>
             <Toggle @isToggled={{this.auto_send_on_creation}} @onToggle={{fn (mut this.auto_send_on_creation)}} />
         </Settings::Row>
+        {{#if this.hasPallet}}
+            <Settings::Row @label={{t "ledger-settings.invoice.pallet-auto-invoice"}} @sub={{t "ledger-settings.invoice.pallet-auto-invoice-sub"}}>
+                <Toggle @isToggled={{this.pallet_auto_invoice}} @onToggle={{fn (mut this.pallet_auto_invoice)}} />
+            </Settings::Row>
+        {{/if}}
     </Settings::Section>
 
     <RegistryYield @registry="ledger:template:settings:invoice" as |RegistryComponent|>

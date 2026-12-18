@@ -19,6 +19,9 @@ export default class SettingsInvoiceController extends Controller {
     @tracked default_notes = '';
     @tracked default_terms = '';
     @tracked auto_send_on_creation = false;
+    /** Pallet sales orders are invoiced when they ship; only shown where Pallet is installed. */
+    @tracked pallet_auto_invoice = true;
+    @tracked hasPallet = false;
     @tracked default_template_uuid = null;
     @tracked default_template = null;
 
@@ -89,7 +92,8 @@ export default class SettingsInvoiceController extends Controller {
 
     @task *getSettings() {
         try {
-            const { invoiceSettings } = yield this.fetch.get('settings/invoice-settings', {}, { namespace: 'ledger/int/v1' });
+            const { invoiceSettings, hasPallet } = yield this.fetch.get('settings/invoice-settings', {}, { namespace: 'ledger/int/v1' });
+            this.hasPallet = Boolean(hasPallet);
             if (invoiceSettings) {
                 this.invoice_prefix = invoiceSettings.invoice_prefix ?? 'INV';
                 // null means "not yet set — use company default"
@@ -99,6 +103,7 @@ export default class SettingsInvoiceController extends Controller {
                 this.default_notes = invoiceSettings.default_notes ?? '';
                 this.default_terms = invoiceSettings.default_terms ?? '';
                 this.auto_send_on_creation = invoiceSettings.auto_send_on_creation ?? false;
+                this.pallet_auto_invoice = invoiceSettings.pallet_auto_invoice ?? true;
                 this.default_template_uuid = invoiceSettings.default_template_uuid ?? null;
                 this.default_template = invoiceSettings.default_template ?? null;
             }
@@ -122,6 +127,7 @@ export default class SettingsInvoiceController extends Controller {
                         default_notes: this.default_notes,
                         default_terms: this.default_terms,
                         auto_send_on_creation: this.auto_send_on_creation,
+                        pallet_auto_invoice: this.pallet_auto_invoice,
                         default_template_uuid: this.default_template_uuid,
                     },
                 },

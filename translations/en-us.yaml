@@ -260,6 +260,86 @@ driver-cash:
   settings-tell-dispatch: Tell dispatch
   settings-stop-cod: Stop COD offers
   settings-when-over-help: Tell dispatch sends the Driver Over Cash Limit notification to whoever it is set up for. Stop COD offers keeps new cash-on-delivery orders from the driver until they hand in.
+credit-note:
+  title: Credit notes
+  issue: Issue credit note
+  issue-for: "Issue credit note — {number}"
+  issued: "Credit note {number} issued."
+  issued-refund-failed: "Credit note {number} issued, but the refund did not go through. Try the refund again from the credit note."
+  not-available: Credit notes are not available for this invoice.
+  nothing-chosen: Say how many of which line to credit, or enter an amount.
+  too-much: This is more than the invoice has left to credit.
+  left-to-credit: "Left to credit: {amount}"
+  credited: "{amount} credited"
+  none: No credit notes yet.
+  line: Line
+  credit-everything: Credit everything left
+  of: "of {count}"
+  units-of: "Units of {name} to credit"
+  no-lines-left: Every line is credited in full.
+  other-amount: Other amount
+  other-amount-help: An amount that belongs to no line, such as goodwill. No tax is added to it.
+  other-description: What it is for
+  other-credit: Credit
+  reason: Reason
+  reason-help: Shown on the credit note and kept with its journal entry.
+  reason-placeholder: Why this is credited
+  refund: Refund what was paid
+  refund-help: Give back what the customer paid past the balance, through the gateway that took the payment where there was one. Off keeps it as their credit.
+  credit-total: Credit total
+  off-the-balance: Off the balance
+  to-refund: To refund
+  kept-as-credit: Kept as credit
+  applied: Applied
+  refunded: Refunded
+  refunded-by-hand: Refund recorded
+  refund-pending: Refund on its way
+  refund-failed: Refund failed
+  retry-refund: Try the refund again
+  refund-sent: Refund sent.
+  refund-failed-again: The gateway refused the refund again.
+  journal: Journal
+  not-posted: No entry posted, because the invoice had no recognised revenue.
+
+ledger-pallet:
+  invoices: Invoices
+  invoice: Invoice
+  credit-notes: Credit notes
+  create-invoice: Create invoice
+  open-in-ledger: Open in Ledger
+  open-invoice-in-ledger: Open invoice in Ledger
+  pay-link: Pay link
+  paid-and-balance: "Paid {paid} · Balance {balance}"
+  invoiced-when-it-ships: Invoiced automatically when it ships.
+  not-invoiced: Not invoiced yet.
+  shipped-not-invoiced: Shipped without an invoice. You can create one.
+  not-invoiced-yet: "{amount} is not invoiced yet."
+  shipment-undone: Its shipment was undone, but it has payments or credit notes. Check it in Ledger.
+  off-invoice: "{amount} off {invoice}"
+  refunded: "{amount} refunded"
+  refunded-by-hand: "{amount} refund recorded"
+  refund-pending: "{amount} being refunded"
+  refund-failed: "{amount} refund failed. Try again in Ledger"
+  kept-as-credit: "{amount} kept as credit"
+  state:
+    open: Invoiced
+    part: Part paid
+    paid: Paid
+    credited: Credited
+  status:
+    draft: Draft
+    sent: Sent
+    viewed: Viewed
+    partial: Part paid
+    overdue: Overdue
+    paid: Paid
+    credited: Credited
+    refunded: Refunded
+    refund_pending: Refund pending
+    partial_refund_pending: Refund pending
+    void: Void
+    cancelled: Cancelled
+
 accounting-sync:
   title: Accounting sync
   subtitle: Keep an accounting system in step with Ledger's invoices and payments.
@@ -466,6 +546,8 @@ ledger-settings:
     automation: Automation
     auto-send: Auto-send on creation
     auto-send-sub: Email the invoice to the customer when it is created.
+    pallet-auto-invoice: Invoice Pallet orders when they ship
+    pallet-auto-invoice-sub: A sales order in Pallet gets its invoice when its shipment ships. Off, somebody creates it from the order.
   payment:
     gateway-section: Default payment gateway
     gateway-help: The gateway used for all invoice payments unless overridden on the invoice. Only active gateways are listed.

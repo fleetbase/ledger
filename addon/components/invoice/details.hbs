@@ -232,6 +232,9 @@
         </ContentPanel>
     {{/if}}
 
+    {{! ── CREDIT NOTES (drawn only when the invoice has, or can get, one) ─────── }}
+    <Invoice::CreditNotes @invoice={{@resource}} class="ledger-credit-notes-in-panel" />
+
     <RegistryYield @registry="ledger:component:invoice:details" as |RegistryComponent|>
         <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
     </RegistryYield>

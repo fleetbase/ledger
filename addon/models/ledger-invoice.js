@@ -261,6 +261,7 @@ export default class LedgerInvoiceModel extends Model {
             partial: 'yellow',
             partial_refund_pending: 'yellow',
             paid: 'green',
+            credited: 'gray',
             refund_pending: 'yellow',
             refunded: 'green',
             overdue: 'red',
