@@ -29,7 +29,10 @@ module('Integration | Component | invoice on the canvas', function (hooks) {
 
     hooks.beforeEach(function () {
         const self = this;
+        // Made here: it sets its locale when it is made, which is not allowed halfway a render
+        this.owner.lookup('service:intl');
         this.transactions = [];
+        this.history = [];
         this.summary = { currency: 'SGD', outstanding: 23201, outstanding_count: 4, overdue: 13610, overdue_count: 2, other_currencies: { overdue: 1 } };
         this.sent = [];
         this.owner.register(
@@ -38,6 +41,9 @@ module('Integration | Component | invoice on the canvas', function (hooks) {
                 async get(url) {
                     if (url === 'invoices/summary') {
                         return self.summary;
+                    }
+                    if (url.endsWith('/activity')) {
+                        return { activity: self.history };
                     }
                     return url.endsWith('/transactions') ? { transactions: self.transactions } : { credit_notes: [] };
                 }
@@ -71,6 +77,19 @@ module('Integration | Component | invoice on the canvas', function (hooks) {
         assert.dom('[data-test-invoice-alert]').exists({ count: 2 }, 'late, and without a customer to remind');
         assert.dom('.ledger-iv-alert.is-critical').exists();
         assert.dom('.ledger-iv-alert.is-warn').exists();
+    });
+
+    test('who it was emailed to is kept, and a late one says when it was last reminded', async function (assert) {
+        this.history = [
+            { id: 'a2', event: 'reminded', to: 'books@example.test', cc: ['boss@example.test'], by: null, created_at: new Date(2020, 0, 20, 9) },
+            { id: 'a1', event: 'sent', to: 'alice@example.test', cc: [], by: 'Ada', created_at: new Date(2020, 0, 2, 9) },
+        ];
+        this.invoice = invoice({ status: 'overdue', sent_at: new Date(2020, 0, 2, 9), due_date: new Date(2020, 0, 17) });
+        await render(hbs`<Invoice::Sheet @invoice={{this.invoice}} @controller={{this.controller}} />`);
+
+        assert.dom('.ledger-iv-alert.is-critical').includesText('20 Jan 2020');
+        await click('[data-test-invoice-launch="activity"]');
+        assert.dom('.ledger-iv-flyout', document).includesText('books@example.test').includesText('boss@example.test').includesText('Ada');
     });
 
     test('its payments open beside it and close again', async function (assert) {

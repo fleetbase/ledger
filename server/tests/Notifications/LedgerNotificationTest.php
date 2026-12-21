@@ -156,6 +156,20 @@ test('invoice sent mail provides safe fallbacks for sparse invoice relationships
     expect($mailWithoutOrder->viewData['orderLabel'])->toBeNull();
 });
 
+test('invoice sent mail says what was written, copies who was asked and marks a reminder', function () {
+    $notification = new InvoiceSentProbe(notificationInvoice(), ['cc' => ['boss@example.test'], 'subject' => 'Yours', 'message' => 'Hello']);
+    $notification->useCompany(new Company());
+    $mail = $notification->toMail((object) []);
+
+    expect($mail->subject)->toBe('Yours')
+        ->and($mail->viewData['personal'])->toBe('Hello')
+        ->and($mail->cc)->toBe([['boss@example.test', null]]);
+
+    $reminder = new InvoiceSentProbe(notificationInvoice(), ['is_reminder' => true]);
+    $reminder->useCompany(new Company());
+    expect($reminder->toMail((object) [])->subject)->toBe('Reminder: invoice INV-1001 from Your service provider');
+});
+
 test('refund URI mail renders provider handoff and customer context', function () {
     $company = new Company();
     $company->setRawAttributes(['name' => 'Refund Merchant', 'logo_url' => 'logo.svg'], true);

@@ -49,6 +49,8 @@ export async function issueCreditNote({ fetch, modalsManager, notifications, int
         otherDescription: '',
         reason: '',
         isRefunding: true,
+        // It closes itself once it is issued: what was chosen stays when it was not
+        keepOpen: true,
         confirm: async (modal) => {
             const figures = creditFigures(creditable, options.quantities, options.other, options.isRefunding);
             if (figures.total <= 0) {

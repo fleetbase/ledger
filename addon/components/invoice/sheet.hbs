@@ -1,4 +1,4 @@
-<div class="ledger-iv" data-test-invoice-sheet {{did-update this.reload @invoice.balance @invoice.status @invoice.updated_at}} ...attributes>
+<div class="ledger-iv" data-test-invoice-sheet {{did-update this.reload @invoice.balance @invoice.status @invoice.updated_at this.invoiceActions.emailsSent}} ...attributes>
     <div class="ledger-iv-top">
         <div class="ledger-iv-actions" data-test-invoice-actions>
             <Layout::Resource::ActionButtons @buttons={{this.actionButtons}} @horizontalPosition="right" />

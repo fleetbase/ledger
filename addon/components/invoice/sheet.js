@@ -70,15 +70,16 @@ export default class InvoiceSheetComponent extends Component {
     @task({ restartable: true }) *load() {
         const options = { namespace: 'ledger/int/v1' };
         const quiet = (request, fallback) => request.catch(() => fallback);
-        const [transactions, credits] = yield Promise.all([
+        const [transactions, credits, history] = yield Promise.all([
             quiet(this.fetch.get(`invoices/${this.invoice.id}/transactions`, { limit: 50 }, options), null),
             quiet(this.fetch.get(`invoices/${this.invoice.id}/credit-notes`, {}, options), null),
+            quiet(this.fetch.get(`invoices/${this.invoice.id}/activity`, {}, options), null),
         ]);
-        return { transactions: transactions?.transactions ?? [], notes: credits?.credit_notes ?? [], hasFailed: transactions === null };
+        return { transactions: transactions?.transactions ?? [], notes: credits?.credit_notes ?? [], history: history?.activity ?? [], hasFailed: transactions === null };
     }
 
     get found() {
-        return this.load.lastSuccessful?.value ?? { transactions: [], notes: [], hasFailed: false };
+        return this.load.lastSuccessful?.value ?? { transactions: [], notes: [], history: [], hasFailed: false };
     }
 
     @action reload() {
@@ -98,11 +99,10 @@ export default class InvoiceSheetComponent extends Component {
             text: t('send'),
             icon: 'paper-plane',
             type: 'primary',
-            disabled: !invoice.customerEmail,
             onClick: () => actions.confirmSend(invoice),
             permission: 'ledger update invoice',
         };
-        const remind = { id: 'remind', text: t('remind'), icon: 'bell', disabled: !invoice.customerEmail, onClick: () => actions.confirmSend(invoice), permission: 'ledger update invoice' };
+        const remind = { id: 'remind', text: t('remind'), icon: 'bell', onClick: () => actions.confirmSend(invoice), permission: 'ledger update invoice' };
         const pay = { id: 'pay', text: t('record-payment'), icon: 'credit-card', onClick: () => actions.recordPayment(invoice), permission: 'ledger update invoice' };
         const again = {
             id: 'duplicate',
@@ -134,9 +134,7 @@ export default class InvoiceSheetComponent extends Component {
             buttons.push({ id: 'edit', text: t('edit'), onClick: this.args.controller.editInvoice, permission: 'ledger update invoice' });
         }
         buttons.push({ id: 'copy-link', icon: 'link', type: 'link', class: 'ledger-iv-icon', helpText: t('copy-link'), onClick: () => actions.copyInvoiceUrl(invoice) });
-        if (invoice.template_uuid) {
-            buttons.push({ id: 'download', icon: 'download', type: 'link', class: 'ledger-iv-icon', helpText: t('download'), onClick: () => actions.downloadPdf(invoice) });
-        }
+        buttons.push({ id: 'download', icon: 'download', type: 'link', class: 'ledger-iv-icon', helpText: t('download'), onClick: () => actions.downloadPdf(invoice) });
         buttons.push({ id: 'more', icon: 'ellipsis', type: 'link', helpText: t('more'), items: this.moreItems });
 
         return mergeHeaderButtons(lookupResourceView(getOwner(this)), 'ledger:invoice:details', buttons, { resource: invoice }, { withMenu: true });
@@ -196,7 +194,13 @@ export default class InvoiceSheetComponent extends Component {
             return { tone: 'muted', icon: 'ban', title: t('void-title'), text: [on ? t('void-on', { date: on }) : null, why && why !== 'user' ? why : null].filter(Boolean).join('. ') };
         }
         if (shownStatus(invoice) === 'overdue' || (daysLate(invoice) > 0 && invoice.status === 'partial')) {
-            return { tone: 'critical', icon: 'triangle-exclamation', title: t('late-title', { date: longDate(invoice.due_date), days: daysLate(invoice) }) };
+            const reminder = this.found.history.find((entry) => entry.event === 'reminded');
+            return {
+                tone: 'critical',
+                icon: 'triangle-exclamation',
+                title: t('late-title', { date: longDate(invoice.due_date), days: daysLate(invoice) }),
+                text: reminder ? t('last-reminder', { date: shortDate(reminder.created_at) }) : null,
+            };
         }
         return null;
     }
@@ -314,9 +318,18 @@ export default class InvoiceSheetComponent extends Component {
         const invoice = this.invoice;
         const t = (key, options) => this.intl.t(`invoice.activity.${key}`, options);
         const order = invoice.orderTrackingLabel;
+        const emails = this.found.history.map(({ event, to, cc, by, created_at: at }) => ({
+            id: event,
+            icon: event === 'reminded' ? 'bell' : event === 'sent' ? 'paper-plane' : 'check',
+            text: event === 'marked_sent' ? t('marked-sent') : t(event === 'reminded' ? 'reminded' : 'sent-to', { email: to }),
+            at,
+            note: [cc?.length ? t('copied', { emails: cc.join(', ') }) : null, by ? t('by', { name: by }) : t('automatic')].filter(Boolean).join(' · '),
+        }));
         const happened = [
             { icon: 'plus', text: order ? t('created-from', { order }) : t('created'), at: invoice.created_at },
-            { icon: 'paper-plane', text: invoice.customerEmail ? t('sent-to', { email: invoice.customerEmail }) : t('sent'), at: invoice.sent_at },
+            // One sent before its emails were kept only has the day it went
+            ...(emails.some((entry) => entry.id !== 'reminded') ? [] : [{ icon: 'paper-plane', text: t('sent'), at: invoice.sent_at }]),
+            ...emails,
             { icon: 'eye', text: t('viewed'), at: invoice.viewed_at },
             { icon: 'ban', text: t('voided'), at: invoice.meta?.voided_at, note: invoice.meta?.void_reason === 'user' ? null : invoice.meta?.void_reason },
             ...this.moneyEntries.map((entry) => ({

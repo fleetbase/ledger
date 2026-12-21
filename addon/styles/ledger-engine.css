@@ -1785,6 +1785,85 @@ body .ledger-iv-choice:hover {
     line-height: 1.4;
 }
 
+/* The email an invoice goes out with */
+.ledger-ie {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.ledger-ie-field {
+    display: block;
+}
+
+.ledger-ie-label {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+body .ledger-ie textarea.form-input {
+    height: auto;
+    min-height: 168px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+body[data-theme] .ledger-ie input.form-input.is-invalid,
+body[data-theme]:has(.fb-canvas) .ledger-ie input.form-input.is-invalid:not([type='checkbox'], [type='radio']) {
+    border-color: var(--fb-critical);
+}
+
+.ledger-ie-problem {
+    margin: -7px 0 0;
+    color: var(--fb-critical);
+    font-size: 12px;
+}
+
+body .ledger-ie-add {
+    align-self: flex-start;
+    margin-top: -4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fb-accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+body .ledger-ie-add:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: 2px;
+}
+
+.ledger-ie-check,
+.ledger-ie-switch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--fb-text);
+}
+
+.ledger-ie-switch small {
+    display: block;
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+/* The test stands apart from what sends it for real. */
+.ledger-ie-modal .modal-footer-actions {
+    width: 100%;
+}
+
+.ledger-ie-modal .modal-footer-actions > .ledger-ie-test {
+    order: -1;
+    margin-right: auto;
+    margin-left: 0;
+}
+
 /* Writing an invoice */
 .ledger-ic {
     display: flex;

@@ -127,6 +127,7 @@ test('invoice settings return defaults and resolve a company template', function
             'payment_terms_days'    => 30,
             'due_date_offset_days'  => 30,
             'auto_send_on_creation' => false,
+            'auto_remind'           => false,
             'default_template'      => null,
             // credit notes are numbered CN-…, and Pallet orders are invoiced when they ship unless switched off
             'credit_note_prefix'    => 'CN',

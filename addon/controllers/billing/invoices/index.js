@@ -337,7 +337,7 @@ export default class BillingInvoicesIndexController extends Controller {
             { id: 'record-payment', label: t('record-payment'), icon: 'credit-card', fn: actions.recordPayment, isVisible: canRecordPayment, permission: may },
             { id: 'remind', label: t('remind'), icon: 'bell', fn: actions.confirmSend, isVisible: canRemind, permission: may },
             { id: 'copy-invoice-url', label: t('copy-link'), icon: 'link', fn: actions.copyInvoiceUrl, permission: 'ledger view invoice' },
-            { id: 'download', label: t('download'), icon: 'download', fn: actions.downloadPdf, isVisible: (invoice) => Boolean(invoice.template_uuid), permission: 'ledger view invoice' },
+            { id: 'download', label: t('download'), icon: 'download', fn: actions.downloadPdf, permission: 'ledger view invoice' },
             { id: 'edit', label: t('edit'), icon: 'pencil', fn: actions.transition.edit, isVisible: canEdit, permission: may },
             { separator: true },
             { id: 'correct', label: t('correct'), icon: 'file-circle-minus', fn: actions.correctFromList, isVisible: canCorrect, permission: may },

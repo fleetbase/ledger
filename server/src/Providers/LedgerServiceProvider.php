@@ -165,6 +165,7 @@ class LedgerServiceProvider extends CoreServiceProvider
                 \Fleetbase\Ledger\Console\Commands\ProvisionLedgerDefaults::class,
                 \Fleetbase\Ledger\Console\Commands\BackfillTransactionDirection::class,
                 \Fleetbase\Ledger\Console\Commands\UpdateOverdueInvoices::class,
+                \Fleetbase\Ledger\Console\Commands\SendInvoiceReminders::class,
                 \Fleetbase\Ledger\Console\Commands\RepairRevenueLifecycle::class,
                 \Fleetbase\Ledger\Console\Commands\VerifyTalerSettlements::class,
                 \Fleetbase\Ledger\Console\Commands\VerifyTalerRefunds::class,
@@ -177,6 +178,10 @@ class LedgerServiceProvider extends CoreServiceProvider
             ]);
 
             $this->scheduleCommands(function ($schedule) {
+                $schedule->command('ledger:send-invoice-reminders')
+                    ->dailyAt('09:00')
+                    ->name('ledger-send-invoice-reminders')
+                    ->withoutOverlapping();
                 $schedule->command('ledger:taler:verify-refunds')
                     ->everyFifteenMinutes()
                     ->name('ledger-taler-verify-refunds')

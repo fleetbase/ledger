@@ -3,6 +3,7 @@
 namespace Fleetbase\Ledger\Notifications;
 
 use Fleetbase\Ledger\Models\Invoice;
+use Fleetbase\Ledger\Support\InvoicePdf;
 use Fleetbase\Models\Company;
 use Fleetbase\Support\Utils;
 use Illuminate\Bus\Queueable;
@@ -18,7 +19,11 @@ class InvoiceSent extends Notification implements ShouldQueue
 
     protected ?Company $company = null;
 
-    public function __construct(protected Invoice $invoice)
+    /**
+     * @param array $email `cc`, `subject`, `message`, `attach_pdf` and `is_reminder`; what is left
+     *                     out is as an invoice is always sent
+     */
+    public function __construct(protected Invoice $invoice, protected array $email = [])
     {
     }
 
@@ -35,9 +40,11 @@ class InvoiceSent extends Notification implements ShouldQueue
         $companyName = $this->companyName();
         $currency    = strtoupper((string) ($this->invoice->currency ?: 'USD'));
 
-        return (new MailMessage())
+        $isReminder  = (bool) data_get($this->email, 'is_reminder', false);
+
+        $mail = (new MailMessage())
             ->from(config('mail.from.address'), $companyName)
-            ->subject("Invoice {$number} from {$companyName}")
+            ->subject(data_get($this->email, 'subject') ?: ($isReminder ? "Reminder: invoice {$number} from {$companyName}" : "Invoice {$number} from {$companyName}"))
             ->view('ledger::mail.invoice-sent', [
                 'companyName'    => $companyName,
                 'companyLogoUrl' => $this->companyLogoUrl(),
@@ -55,7 +62,29 @@ class InvoiceSent extends Notification implements ShouldQueue
                 'balance'        => $this->formatMoney($this->invoice->balance, $currency),
                 'hasAmountPaid'  => (int) $this->invoice->amount_paid > 0,
                 'invoiceUrl'     => $this->invoiceUrl(),
+                'isReminder'     => $isReminder,
+                'personal'       => data_get($this->email, 'message'),
             ]);
+
+        foreach ((array) data_get($this->email, 'cc', []) as $address) {
+            $mail->cc($address);
+        }
+
+        if (data_get($this->email, 'attach_pdf')) {
+            $this->attachPdf($mail);
+        }
+
+        return $mail;
+    }
+
+    /** The invoice as a file. The email has a button to the same invoice, so it goes without one that cannot be made. */
+    protected function attachPdf(MailMessage $mail): void
+    {
+        try {
+            $mail->attachData(InvoicePdf::make($this->invoice)->output(), InvoicePdf::filename($this->invoice), ['mime' => 'application/pdf']);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     protected function invoiceNumber(): string

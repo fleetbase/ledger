@@ -8,11 +8,13 @@ use Fleetbase\Ledger\Events\InvoicePaymentRecorded;
 use Fleetbase\Ledger\Events\InvoiceSaved;
 use Fleetbase\Ledger\Models\Account;
 use Fleetbase\Ledger\Models\Invoice;
+use Fleetbase\Ledger\Models\InvoiceActivity;
 use Fleetbase\Ledger\Models\InvoiceItem;
 use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Ledger\Notifications\InvoiceSent;
 use Fleetbase\Ledger\Support\InvoiceEvents;
 use Fleetbase\Models\Setting;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -103,9 +105,14 @@ class InvoiceService
     }
 
     /**
-     * Send an invoice to its customer using the standard Ledger sent flow.
+     * Email an invoice, or a reminder of one that is already out.
+     *
+     * @param array $email `to` (the customer when left out), `cc`, `subject`, `message`,
+     *                     `attach_pdf`, `remind` (follow it with reminders), `user_uuid` who sends it,
+     *                     `save_email` (keep `to` as the customer's address when they have none)
+     *                     and `test`: only to `to`, leaving the invoice as it is
      */
-    public function send(Invoice $invoice): Invoice
+    public function send(Invoice $invoice, array $email = []): Invoice
     {
         $invoice->loadMissing(['customer']);
 
@@ -113,16 +120,39 @@ class InvoiceService
             throw new \InvalidArgumentException('Invoice cannot be sent in its current status.');
         }
 
-        $email = $this->customerEmail($invoice);
-        if (!$email) {
+        $to = data_get($email, 'to') ?: $this->customerEmail($invoice);
+        if (!$to) {
             throw new \InvalidArgumentException('Invoice customer does not have a valid email address.');
         }
 
-        if ($invoice->status === 'draft') {
-            $invoice->markAsSent();
-        }
+        $isTest     = (bool) data_get($email, 'test', false);
+        $isReminder = $invoice->status !== 'draft';
+        $cc         = $isTest ? [] : array_values(array_filter((array) data_get($email, 'cc', [])));
 
-        Notification::route('mail', $email)->notify(new InvoiceSent($invoice->fresh(['customer', 'items', 'template'])));
+        Notification::route('mail', $to)->notify(new InvoiceSent($invoice->fresh(['customer', 'items', 'template']), [
+            'cc'          => $cc,
+            'subject'     => data_get($email, 'subject'),
+            'message'     => data_get($email, 'message'),
+            'attach_pdf'  => (bool) data_get($email, 'attach_pdf', false),
+            'is_reminder' => $isReminder,
+        ]));
+
+        // Only once the email is on its way: one that failed leaves the invoice as it was.
+        if (!$isTest) {
+            if (array_key_exists('remind', $email)) {
+                $invoice->remind = $email['remind'];
+            }
+            if (!$isReminder) {
+                $invoice->markAsSent();
+            } elseif ($invoice->isDirty('remind')) {
+                $invoice->saveQuietly();
+            }
+            if (data_get($email, 'save_email') && !$this->customerEmail($invoice) && $invoice->customer instanceof Model) {
+                $invoice->customer->email = $to;
+                $invoice->customer->save();
+            }
+            InvoiceActivity::note($invoice, $isReminder ? InvoiceActivity::REMINDED : InvoiceActivity::SENT, ['to' => $to, 'cc' => $cc], data_get($email, 'user_uuid'));
+        }
 
         return $invoice->fresh(['customer', 'items', 'template']);
     }

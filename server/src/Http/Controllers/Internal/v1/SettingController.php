@@ -44,6 +44,8 @@ class SettingController extends Controller
             'auto_send_on_creation'    => false,
             'default_template_uuid'    => null,
             'credit_note_prefix'       => 'CN',
+            // Customers are reminded of an unpaid invoice around its due date
+            'auto_remind'              => false,
             // Pallet sales orders are invoiced when they ship (only used where Pallet is installed)
             'pallet_auto_invoice'      => true,
         ];
@@ -90,6 +92,7 @@ class SettingController extends Controller
             'invoiceSettings.default_template_uuid'    => 'nullable|string',
             'invoiceSettings.credit_note_prefix'       => 'nullable|string|max:20',
             'invoiceSettings.pallet_auto_invoice'      => 'nullable|boolean',
+            'invoiceSettings.auto_remind'              => 'nullable|boolean',
         ]);
 
         // Validate that the template UUID belongs to this company (if provided)

@@ -3,6 +3,7 @@
 use Fleetbase\Ledger\DTO\GatewayResponse;
 use Fleetbase\Ledger\Events\InvoiceSaved;
 use Fleetbase\Ledger\Http\Controllers\Internal\v1\InvoiceController;
+use Fleetbase\Ledger\Models\InvoiceActivity;
 use Fleetbase\Ledger\Models\InvoiceItem;
 use Fleetbase\Ledger\Notifications\RefundUriAvailable;
 use Fleetbase\Ledger\Services\InvoiceService;
@@ -564,13 +565,19 @@ test('invoice preview normalizes legacy template contexts without persisting cha
     expect($renderer->calls[1])->toBe(['html', 'invoice', $canonicalInvoice->uuid]);
 });
 
-test('invoice preview and PDF rendering reject missing templates and honor filenames', function () {
+test('invoice previews need a template, a PDF does not, and filenames are honored', function () {
     $invoice    = invoiceControllerInvoice(['number' => 'INV-PDF']);
     $controller = new InvoiceController();
 
     expect($controller->preview($invoice->uuid, invoiceControllerRequest())->getStatusCode())->toBe(422);
-    expect(fn () => $controller->renderPdf($invoice->uuid, invoiceControllerRequest()))
-        ->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class, 'no template');
+
+    config()->set('money.isoCurrenciesPath', dirname((new ReflectionClass(Money\Currencies\ISOCurrencies::class))->getFileName(), 3) . '/resources/currency.php');
+    invoiceControllerCompanyTables();
+    $written = invoiceControllerPdfWriter();
+    $plain   = $controller->renderPdf($invoice->uuid, invoiceControllerRequest());
+    expect($plain->headers->get('Content-Disposition'))->toContain('invoice-INV-PDF.pdf')
+        ->and($written->html)->toBe('ledger::pdf.invoice INV-PDF')
+        ->and($written->paper)->toBe('a4');
 
     $template               = invoiceControllerTemplate();
     $invoice->template_uuid = $template->uuid;
@@ -583,7 +590,8 @@ test('invoice preview and PDF rendering reject missing templates and honor filen
 
     $custom = $controller->renderPdf($invoice->uuid, invoiceControllerRequest(['filename' => 'custom-refund-invoice']));
     expect($custom->headers->get('Content-Disposition'))->toContain('custom-refund-invoice.pdf')
-        ->and($renderer->calls)->toHaveCount(2);
+        ->and($renderer->calls)->toHaveCount(2)
+        ->and($written->html)->toContain('Rendered invoice');
 });
 
 test('order conversion is tenant scoped and delegates invoice construction', function () {
@@ -683,4 +691,15 @@ test('the overdue filter also finds open invoices past their due date', function
         ->toBe(collect([$marked->uuid, $late->uuid])->sort()->values()->all());
 
     Carbon\Carbon::setTestNow();
+});
+
+test('the emails of an invoice are kept: to whom, by whom, and whether reminders follow it', function () {
+    invoiceControllerActivityTable();
+    $invoice = invoiceControllerInvoice(['status' => 'sent']);
+    InvoiceActivity::note($invoice, InvoiceActivity::REMINDED, ['to' => 'books@example.test', 'cc' => ['boss@example.test']]);
+
+    $answer = (new InvoiceController())->activity($invoice->public_id)->getData(true);
+    expect($answer['activity'])->toHaveCount(1)
+        ->and($answer['activity'][0])->toMatchArray(['event' => 'reminded', 'to' => 'books@example.test', 'cc' => ['boss@example.test'], 'by' => null])
+        ->and($answer['is_followed'])->toBeFalse();
 });

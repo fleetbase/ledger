@@ -501,7 +501,6 @@ test('invoice refund workflow routes controller and ui are registered', function
         ->toContain('Issue Refund')
         ->toContain('invoices/${invoice.id}/refund-options')
         ->toContain('invoices/${invoice.id}/refund')
-        ->toContain("'paid', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled'")
         ->toContain('confirmRefund(invoice, options, selected, modal)')
         ->toContain('this.modalsManager.confirm')
         ->toContain('Confirm Refund')

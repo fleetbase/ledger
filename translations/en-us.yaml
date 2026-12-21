@@ -118,11 +118,6 @@ invoice:
     document: "Invoice {number}"
     order-deleted: "{order} (order deleted)"
     the-customer: This customer
-    no-email: "{customer} has no email address. Add one to the customer, then send the invoice."
-    no-customer: Choose who this invoice is for, then send it.
-    send-title: "Email invoice {number}?"
-    remind-title: "Send a reminder for invoice {number}?"
-    send-body: "It goes to {email} with a link to view and pay {amount}."
     send: Send invoice
     send-reminder: Send reminder
     sent-to: "Invoice {number} sent to {email}"
@@ -181,7 +176,8 @@ invoice:
     void-on: "Voided {date}"
     late-title: "Due {date}, {days, plural, one {# day} other {# days}} ago"
     no-email-title: "{customer} has no email address"
-    no-email-text: Add one to send this invoice, or copy its link and share it yourself.
+    no-email-text: You can write one when you send it, or copy its link and share it yourself.
+    last-reminder: "The last reminder went out on {date}."
     no-customer-title: This invoice has no customer
     no-customer-text: Edit the invoice and choose who it is for before you send it.
     open-customer: Open the customer
@@ -220,11 +216,48 @@ invoice:
     document: Document
     payments: Payments
     activity: Activity
+  email:
+    title: "Send {number}"
+    reminder-title: Send a reminder
+    to: To
+    cc: Cc
+    add-cc: Add Cc
+    cc-placeholder: Separate addresses with commas
+    save-address: "Save it to {customer}"
+    subject-label: Subject
+    message-label: Message
+    subject: "Invoice {number} from {company}"
+    reminder-subject: "Reminder: invoice {number} from {company}"
+    hello: Hello,
+    about: "Here is invoice {number} for {amount}. You can view and pay it with the button in this email."
+    about-due: "Here is invoice {number} for {amount}, due {due}. You can view and pay it with the button in this email."
+    reminder: "Invoice {number} for {amount} is still open. If you have paid already, please ignore this."
+    reminder-due: "Invoice {number} for {amount} is due on {due}. If you have paid already, please ignore this."
+    reminder-late: "Invoice {number} for {amount} was due on {due}. If you have paid already, please ignore this."
+    thanks: Thank you,
+    attach: Attach the PDF
+    remind: Remind them if it is not paid
+    remind-when: 3 days before it is due, on the day, and 7 days after
+    test: Send me a test
+    test-sent: A test is on its way to you
+    send: Send
+    send-reminder: Send reminder
+    again: Try again
+    reminder-sent: "Reminder for {number} sent to {email}"
+    bad-address: Write a whole address, like name@company.com.
+    bad-cc: One of these is not a whole address.
+    not-sent: The email was not sent
+    failed: Something went wrong on the way. The invoice is as it was.
   activity:
     created: Invoice created
     created-from: "Invoice created for order {order}"
     sent: Sent to the customer
     sent-to: "Sent to {email}"
+    reminded: "Reminder sent to {email}"
+    marked-sent: Marked as sent without an email
+    copied: "Copied to {emails}"
+    by: "By {name}"
+    automatic: Automatic
     viewed: Opened by the customer
     voided: Voided
     paid: "Payment of {amount} received"
@@ -748,6 +781,8 @@ ledger-settings:
     automation: Automation
     auto-send: Auto-send on creation
     auto-send-sub: Email the invoice to the customer when it is created.
+    auto-remind: Remind customers automatically
+    auto-remind-sub: "Email them 3 days before an unpaid invoice is due, on the day, and 7 days after."
     pallet-auto-invoice: Invoice Pallet orders when they ship
     pallet-auto-invoice-sub: A sales order in Pallet gets its invoice when its shipment ships. Off, somebody creates it from the order.
   payment:

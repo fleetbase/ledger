@@ -9,14 +9,17 @@ use Fleetbase\Ledger\Http\Resources\v1\Invoice as InvoiceResource;
 use Fleetbase\Ledger\Http\Resources\v1\Transaction as TransactionResource;
 use Fleetbase\Ledger\Models\GatewayTransaction;
 use Fleetbase\Ledger\Models\Invoice;
+use Fleetbase\Ledger\Models\InvoiceActivity;
 use Fleetbase\Ledger\Models\InvoiceItem;
 use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Ledger\Notifications\RefundUriAvailable;
 use Fleetbase\Ledger\Services\InvoiceService;
 use Fleetbase\Ledger\Services\PaymentService;
 use Fleetbase\Ledger\Services\TalerRefundVerificationService;
+use Fleetbase\Ledger\Support\InvoicePdf;
 use Fleetbase\Ledger\Support\InvoiceRefunds;
 use Fleetbase\Services\TemplateRenderService;
+use Fleetbase\Support\Auth;
 use Fleetbase\Support\Utils;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -328,8 +331,34 @@ class InvoiceController extends LedgerResourceController
             ->firstOrFail();
 
         $invoice->markAsSent();
+        InvoiceActivity::note($invoice, InvoiceActivity::MARKED_SENT, [], session('user'));
 
         return new InvoiceResource($invoice);
+    }
+
+    /**
+     * What was emailed and by whom, newest first.
+     *
+     * GET /invoices/{id}/activity
+     */
+    public function activity(string $id): JsonResponse
+    {
+        $invoice = Invoice::where('company_uuid', session('company'))
+            ->where(fn ($q) => $q->where('uuid', $id)->orWhere('public_id', $id))
+            ->firstOrFail();
+
+        return response()->json([
+            'activity' => $invoice->activities()->with('user')->limit(100)->get()->map(fn (InvoiceActivity $activity) => [
+                'id'         => $activity->uuid,
+                'event'      => $activity->event,
+                'to'         => data_get($activity->meta, 'to'),
+                'cc'         => (array) data_get($activity->meta, 'cc', []),
+                'by'         => $activity->user?->name,
+                'created_at' => $activity->created_at?->toISOString(),
+            ])->values(),
+            // Whether reminders follow this invoice, and whether they would if nobody chose
+            'is_followed' => $invoice->isFollowedByReminders(),
+        ]);
     }
 
     /**
@@ -342,10 +371,40 @@ class InvoiceController extends LedgerResourceController
             ->with('customer')
             ->firstOrFail();
 
+        $request->validate([
+            'to'         => 'nullable|email',
+            'cc'         => 'nullable|array|max:10',
+            'cc.*'       => 'email',
+            'subject'    => 'nullable|string|max:200',
+            'message'    => 'nullable|string|max:5000',
+            'attach_pdf' => 'nullable|boolean',
+            'remind'     => 'nullable|boolean',
+            'test'       => 'nullable|boolean',
+            'save_email' => 'nullable|boolean',
+        ]);
+        $email              = array_filter($request->only(['to', 'cc', 'subject', 'message']));
+        $email['user_uuid'] = session('user');
+        foreach (['attach_pdf', 'remind', 'test', 'save_email'] as $choice) {
+            if ($request->has($choice)) {
+                $email[$choice] = $request->boolean($choice);
+            }
+        }
+        // A test goes to whoever asks for it, never to an address in the request.
+        if ($request->boolean('test')) {
+            $email['to'] = Auth::getUserFromSession($request)?->email;
+            if (!$email['to']) {
+                return response()->json(['error' => 'Your account has no email address to send a test to.'], 422);
+            }
+        }
+
         try {
-            $invoice = app(InvoiceService::class)->send($invoice);
+            $invoice = app(InvoiceService::class)->send($invoice, $email);
         } catch (\InvalidArgumentException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['error' => 'The email was not sent: the mail server did not take it. The invoice is as it was.'], 502);
         }
 
         return new InvoiceResource($invoice->load(['customer', 'items', 'template']));
@@ -420,7 +479,7 @@ class InvoiceController extends LedgerResourceController
         // may have context_type = 'ledger-invoice' stored in the database, which
         // would cause TemplateRenderService::buildContext() to key the context
         // array as 'ledger-invoice' instead of 'invoice', breaking substitution.
-        $template = $this->normaliseTemplateContextType($template);
+        $template = InvoicePdf::normaliseTemplate($template);
 
         $html = app(TemplateRenderService::class)->renderToHtml($template, $invoice);
 
@@ -435,48 +494,14 @@ class InvoiceController extends LedgerResourceController
     public function renderPdf(string $id, Request $request): Response
     {
         $invoice  = $this->resolveInvoice($id);
-        $template = $invoice->template;
+        $filename = $request->input('filename');
 
-        if (!$template) {
-            abort(422, 'Invoice has no template assigned.');
-        }
-
-        $template = $this->normaliseTemplateContextType($template);
-
-        $filename = $request->input('filename', 'invoice-' . ($invoice->number ?? $invoice->id));
-        $pdf      = app(TemplateRenderService::class)->renderToPdf($template, $invoice);
-
-        return $pdf->download($filename . '.pdf');
+        return InvoicePdf::make($invoice)->download($filename ? $filename . '.pdf' : InvoicePdf::filename($invoice));
     }
 
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
-
-    /**
-     * Return a template instance whose context_type is normalised to 'invoice'.
-     *
-     * TemplateRenderService::buildContext() uses $template->context_type as the
-     * top-level key in the variable context array.  Variable paths registered
-     * by the Ledger package all use the 'invoice' namespace (e.g. {invoice.number}).
-     * Templates stored in the DB before this normalisation may have
-     * context_type = 'ledger-invoice', which would prevent substitution.
-     *
-     * We clone the model in-memory (without persisting) so the DB record is
-     * not affected.
-     */
-    private function normaliseTemplateContextType(\Fleetbase\Models\Template $template): \Fleetbase\Models\Template
-    {
-        if ($template->context_type === 'invoice') {
-            return $template;
-        }
-
-        // Clone without touching the DB
-        $clone               = clone $template;
-        $clone->context_type = 'invoice';
-
-        return $clone;
-    }
 
     /**
      * Resolve an invoice by UUID or public_id, eager-loading all relations.

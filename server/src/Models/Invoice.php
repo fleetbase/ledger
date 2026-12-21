@@ -316,6 +316,29 @@ class Invoice extends Model
     }
 
     /**
+     * What was done with this invoice, newest first.
+     */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(InvoiceActivity::class, 'invoice_uuid', 'uuid')->latest();
+    }
+
+    /**
+     * Whether its customer is reminded of it automatically: as chosen when it was sent, else as
+     * the company chose. Off unless one of them turned it on.
+     */
+    public function isFollowedByReminders(): bool
+    {
+        if ($this->remind !== null) {
+            return (bool) $this->remind;
+        }
+
+        $settings = Setting::lookupForCompany($this->company_uuid, 'ledger.invoice-settings', []);
+
+        return (bool) data_get(is_array($settings) ? $settings : [], 'auto_remind', false);
+    }
+
+    /**
      * Generate a unique invoice number.
      *
      * Uses a zero-padded random integer so numbers look like INV-004821.

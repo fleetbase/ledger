@@ -122,6 +122,7 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                         $router->post('{id}/refunds/{gatewayTransactionId}/send-refund-uri', $controller('sendRefundUri'));
                                         $router->post('{id}/refunds/{gatewayTransactionId}/verify-status', $controller('verifyRefundStatus'));
                                         $router->get('{id}/transactions', $controller('transactions'));
+                                        $router->get('{id}/activity', $controller('activity'));
                                         $router->post('{id}/mark-as-sent', $controller('markAsSent'));
                                         $router->post('{id}/void', $controller('void'));
                                         $router->post('{id}/send', $controller('send'));

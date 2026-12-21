@@ -2,11 +2,15 @@ import ResourceActionService from '@fleetbase/ember-core/services/resource-actio
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { isArray } from '@ember/array';
+import { tracked } from '@glimmer/tracking';
 import { format } from 'date-fns';
 import formatCurrency from '@fleetbase/ember-ui/utils/format-currency';
 import { registeredPanelTabs } from '../utils/extension-registry';
 import { issueCreditNote } from '../utils/credit-notes';
 import { canCorrect, canVoid } from '../utils/invoice-state';
+import InvoiceEmail from '../utils/invoice-email';
+
+const errorText = (error, fallback) => (Array.isArray(error?.errors) ? error.errors[0] : error?.message) || fallback;
 
 /**
  * What the Record Payment form offers when `GET ledger/int/v1/payment-methods`
@@ -32,6 +36,9 @@ export default class InvoiceActionsService extends ResourceActionService {
 
     /** `{ id, kind }`: what the invoice sheet opens with, set by the list before it goes there. */
     pending = null;
+
+    /** Goes up with each email sent, so an open sheet reads its history again. */
+    @tracked emailsSent = 0;
 
     /** The invoice the form starts as a copy of. */
     copying = null;
@@ -178,6 +185,8 @@ export default class InvoiceActionsService extends ResourceActionService {
         const modalOptions = {
             title: this.intl.t('invoice.actions.record-payment-title', { number: invoice.number }),
             acceptButtonText: this.intl.t('invoice.actions.record-payment'),
+            // It closes itself once it is done: what was typed stays when it was not
+            keepOpen: true,
             acceptButtonIcon: 'check-circle',
             invoice,
             amount: invoice.balance ?? 0,
@@ -233,43 +242,80 @@ export default class InvoiceActionsService extends ResourceActionService {
         this.modalsManager.show('modals/record-payment', modalOptions);
     }
 
-    /** Say who the email goes to, then send the invoice, or send it again as a reminder. */
+    /** Write the email an invoice goes out with, then send it; one that is out already gets a reminder. */
     @action confirmSend(invoice) {
-        const email = invoice.customerEmail;
+        const t = (key, options) => this.intl.t(`invoice.email.${key}`, options);
+        const customerName = invoice.customerName ?? this.intl.t('invoice.canvas.the-customer');
+        const email = new InvoiceEmail(invoice, { intl: this.intl, company: this.currentUser.companyName ?? '' });
+        const accept = t(email.isReminder ? 'send-reminder' : 'send');
 
-        if (!email) {
-            this.notifications.warning(invoice.customerName ? this.intl.t('invoice.canvas.no-email', { customer: invoice.customerName }) : this.intl.t('invoice.canvas.no-customer'));
-            return;
-        }
+        this.findReminders(invoice, email);
 
-        const isDraft = invoice.status === 'draft';
-        this.modalsManager.confirm({
-            title: this.intl.t(isDraft ? 'invoice.canvas.send-title' : 'invoice.canvas.remind-title', { number: invoice.number }),
-            body: this.intl.t('invoice.canvas.send-body', { email, amount: formatCurrency(invoice.balance, invoice.currency) }),
-            acceptButtonText: this.intl.t(isDraft ? 'invoice.canvas.send' : 'invoice.canvas.send-reminder'),
+        return this.modalsManager.show('modals/send-invoice', {
+            title: email.isReminder ? t('reminder-title') : t('title', { number: invoice.number }),
+            modalClass: 'ledger-ie-modal',
+            // It closes itself once it is done: what was typed stays when it was not
+            keepOpen: true,
+            acceptButtonText: accept,
             acceptButtonIcon: 'paper-plane',
+            actionButtons: [{ text: t('test'), wrapperClass: 'ledger-ie-test', onClick: () => this.sendTest(invoice, email) }],
+            email,
+            customerName,
+            canSaveAddress: !email.hadAddress && Boolean(invoice.customer_uuid),
             confirm: async (modal) => {
+                if (!email.check()) {
+                    return;
+                }
                 modal.startLoading();
-                if (await this.send(invoice)) {
+                if (await this.send(invoice, email)) {
                     modal.done();
                 } else {
                     modal.stopLoading();
+                    this.modalsManager.setOptions({ acceptButtonText: t('again') });
                 }
             },
         });
     }
 
-    /** Email the invoice to its customer. Resolves to whether it went. */
-    @action async send(invoice) {
+    /** Whether reminders would follow it: as the settings say, unless it was chosen meanwhile. */
+    async findReminders(invoice, email) {
+        if (!email.canRemind) {
+            return;
+        }
         try {
-            await this.fetch.post(`invoices/${invoice.id}/send`, {}, { namespace: 'ledger/int/v1' });
+            const { is_followed: isFollowed } = await this.fetch.get(`invoices/${invoice.id}/activity`, {}, { namespace: 'ledger/int/v1' });
+            if (!email.hasChosenReminds) {
+                email.reminds = Boolean(isFollowed);
+            }
+        } catch {
+            // it stays off here, and follows the settings when it is sent
+        }
+    }
+
+    /** Email it to whoever is writing it, leaving the invoice as it is. */
+    @action async sendTest(invoice, email) {
+        email.error = null;
+        try {
+            await this.fetch.post(`invoices/${invoice.id}/send`, { ...email.payload, to: null, cc: [], test: true }, { namespace: 'ledger/int/v1' });
+            this.notifications.success(this.intl.t('invoice.email.test-sent'));
         } catch (error) {
-            this.notifications.serverError(error);
+            email.error = errorText(error, this.intl.t('invoice.email.failed'));
+        }
+    }
+
+    /** Email the invoice. Resolves to whether it went; what stopped it is said in the email's dialog. */
+    @action async send(invoice, email) {
+        email.error = null;
+        try {
+            await this.fetch.post(`invoices/${invoice.id}/send`, email.payload, { namespace: 'ledger/int/v1' });
+        } catch (error) {
+            email.error = errorText(error, this.intl.t('invoice.email.failed'));
             return false;
         }
 
-        this.notifications.success(this.intl.t('invoice.canvas.sent-to', { number: invoice.number, email: invoice.customerEmail ?? this.intl.t('invoice.canvas.the-customer') }));
+        this.notifications.success(this.intl.t(email.isReminder ? 'invoice.email.reminder-sent' : 'invoice.canvas.sent-to', { number: invoice.number, email: email.to }));
         await this.reload(invoice);
+        this.emailsSent++;
         this.universe.trigger('ledger.invoice.sent', invoice);
         this.refresh();
         return true;
@@ -328,6 +374,8 @@ export default class InvoiceActionsService extends ResourceActionService {
         const options = {
             title: this.intl.t('invoice.void.title', { number: invoice.number }),
             acceptButtonText: this.intl.t('invoice.void.accept'),
+            // It closes itself once it is done: what was typed stays when it was not
+            keepOpen: true,
             acceptButtonIcon: 'ban',
             acceptButtonScheme: 'danger',
             declineButtonText: this.intl.t('invoice.void.keep'),
