@@ -19,6 +19,8 @@ export default class InvoiceAgingComponent extends Component {
     @service invoiceActions;
 
     @tracked query = '';
+    @tracked found = null;
+    @tracked isBroken = false;
 
     constructor() {
         super(...arguments);
@@ -26,16 +28,22 @@ export default class InvoiceAgingComponent extends Component {
     }
 
     @task({ restartable: true }) *load() {
-        const { customers } = yield this.fetch.get('invoices/aging', {}, { namespace: 'ledger/int/v1' });
-        return customers ?? [];
+        this.isBroken = false;
+        try {
+            const { customers } = yield this.fetch.get('invoices/aging', {}, { namespace: 'ledger/int/v1' });
+            this.found = customers ?? [];
+        } catch {
+            this.isBroken = true;
+        }
     }
 
-    get found() {
-        return this.load.lastSuccessful?.value ?? null;
+    /** An empty list counts as nothing in a template, and nobody owing is an answer. */
+    get hasLoaded() {
+        return this.found !== null;
     }
 
     get hasFailed() {
-        return !this.found && this.load.last?.isError === true;
+        return !this.found && this.isBroken;
     }
 
     get heads() {

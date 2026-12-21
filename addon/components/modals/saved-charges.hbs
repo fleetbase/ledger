@@ -16,7 +16,7 @@
                     ><FaIcon @icon="trash" @size="sm" aria-hidden="true" /></button>
                 </div>
             {{else}}
-                <p class="ledger-ie-empty ledger-muted">{{if this.load.isRunning (t "invoice.sheet.loading") (if this.load.last.isError (t "invoice.charge.failed") (t "invoice.charge.none"))}}</p>
+                <p class="ledger-ie-empty ledger-muted">{{if this.load.isRunning (t "invoice.sheet.loading") (if this.hasFailed (t "invoice.charge.failed") (t "invoice.charge.none"))}}</p>
             {{/each}}
         </div>
         <p class="ledger-ie-about" role="status">{{this.added}}</p>

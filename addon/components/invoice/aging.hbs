@@ -4,7 +4,7 @@
         <span class="ledger-iv-space"></span>
         <Button @size="sm" @icon="download" @text={{t "invoice.aging.export"}} @disabled={{not this.rows.length}} @onClick={{this.export}} />
     </div>
-    {{#if this.found}}
+    {{#if this.hasLoaded}}
         {{#if this.rows.length}}
             <div class="ledger-ag-scroll">
                 <table class="ledger-ag-table">

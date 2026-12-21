@@ -19,6 +19,8 @@ export default class ModalsPickOrdersComponent extends Component {
     @service modalsManager;
 
     @tracked picked = [];
+    @tracked found = null;
+    @tracked hasFailed = false;
 
     constructor() {
         super(...arguments);
@@ -30,15 +32,13 @@ export default class ModalsPickOrdersComponent extends Component {
             yield timeout(250);
         }
         const { customer } = this.args.options;
-        return yield this.fetch.get('invoices/orders-to-bill', { query, limit: 100, ...(customer ? { customer } : {}) }, { namespace: 'ledger/int/v1' });
-    }
-
-    get found() {
-        return this.load.lastSuccessful?.value ?? null;
-    }
-
-    get hasFailed() {
-        return this.load.last?.isError === true;
+        this.hasFailed = false;
+        try {
+            this.found = yield this.fetch.get('invoices/orders-to-bill', { query, limit: 100, ...(customer ? { customer } : {}) }, { namespace: 'ledger/int/v1' });
+        } catch {
+            this.found = null;
+            this.hasFailed = true;
+        }
     }
 
     get rows() {

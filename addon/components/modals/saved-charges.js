@@ -19,6 +19,7 @@ export default class ModalsSavedChargesComponent extends Component {
 
     @tracked charges = [];
     @tracked added = null;
+    @tracked hasFailed = false;
 
     constructor() {
         super(...arguments);
@@ -26,8 +27,12 @@ export default class ModalsSavedChargesComponent extends Component {
     }
 
     @task *load() {
-        const { charges } = yield this.fetch.get('invoices/saved-charges', {}, options);
-        this.charges = charges ?? [];
+        try {
+            const { charges } = yield this.fetch.get('invoices/saved-charges', {}, options);
+            this.charges = charges ?? [];
+        } catch {
+            this.hasFailed = true;
+        }
     }
 
     @task({ drop: true }) *save(charges) {
