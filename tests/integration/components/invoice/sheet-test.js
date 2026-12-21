@@ -56,7 +56,7 @@ module('Integration | Component | invoice on the canvas', function (hooks) {
                 confirmSend = (value) => self.sent.push(value.id);
             }
         );
-        this.controller = { editInvoice() {}, correctInvoice() {}, canIssueRefund: false, hasRefunds: false };
+        this.controller = { extensionPages: [], editInvoice() {}, correctInvoice() {}, canIssueRefund: false, hasRefunds: false };
     });
 
     test('the sheet shows its lines, what is owed and what can be done', async function (assert) {

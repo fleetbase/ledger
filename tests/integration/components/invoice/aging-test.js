@@ -22,6 +22,8 @@ module('Integration | Component | invoice/aging', function (hooks) {
 
     hooks.beforeEach(function () {
         const test = this;
+        // Made here: it sets its locale when it is made, which is not allowed halfway a render
+        this.owner.lookup('service:intl');
         this.customers = [row('Acme', 'USD', { not_due: 1000, total: 1000 }), row('Birch', 'USD', { late_30: 500, total: 500 }), row('Cedar', 'SGD', { late_over: 700, total: 700 })];
         this.owner.register(
             'service:fetch',
