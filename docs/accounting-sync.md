@@ -67,6 +67,15 @@ Rules a provider can rely on:
   `->taxRate($percentage)` each return an `AccountingMapping` (with `external_id`,
   `external_code`) or throw `AccountingSyncException::fixMapping(...)`. A mapping that points at
   something the provider no longer lists throws the same way.
+- A provider that can say when payments change implements `Accounting\Contracts\ReceivesWebhooks`
+  too. `webhookReady(): bool` says whether it can verify deliveries (its secret is set);
+  `verifyWebhook($request): bool` checks a delivery's signature against the raw body; and
+  `webhookTenants($request): array` returns the organisations (`external_id`s) whose payments
+  changed. Ledger receives the delivery at `POST ledger/accounting/{provider}/webhook` and queues a
+  `pull_payments` job (`triggered_by` `webhook`) for each connection to those organisations; the
+  pull itself is the provider's usual `pullPayments`. While `webhookReady()` is true, the 15-minute
+  schedule skips its connections that were pulled in the last 24 hours, so a lost delivery is
+  caught within a day.
 - A provider that does not need every kind of mapping on every connection implements
   `Accounting\Contracts\DescribesMappingNeeds` too: `mappingNeeds($connection): array` returns any of
   `['sales_account' => bool, 'payment_accounts' => bool, 'tax_rates' => bool]` (a missing key means
@@ -194,12 +203,21 @@ Public route: `GET ledger/accounting/{provider}/callback`. The redirect URI a pr
 then `OAUTH_REDIRECT_BASE`, then `APP_URL`. After handling, the browser goes to the console at
 `redirect_to` (default `/ledger/settings/accounting-sync`) with `?provider=xero&status=connected|pending|error&message=…`.
 
+Public route: `POST ledger/accounting/{provider}/webhook`, for a provider that implements
+`ReceivesWebhooks` and whose `webhookReady()` is true; 404 for any other. A body over 1 MB (by its
+`Content-Length` or its size) is answered 413, a delivery that fails verification 400 (and a
+warning in the log). Anything after verification that goes wrong is logged and answered 200, so
+the provider does not resend it; the daily safety-net pull catches up. A connection pulled less
+than a minute ago gets its pull once the minute is up (the sweep starts it), so a burst or a
+replay of deliveries costs at most one pull a minute. A connection that is paused keeps the queued
+pull until it resumes; one that needs reconnecting holds it.
+
 Scheduled:
 
 | Command | When | Does |
 |---|---|---|
 | `ledger:accounting:sweep` | Every minute | Dispatches every queue row that is due, and queues again a row left running for 15 minutes. The table is the queue: a lost worker job costs a minute. |
-| `ledger:accounting:pull-payments` | Every 15 minutes | Queues one `pull_payments` job per connected connection, so pulls take their turn with pushes. A connection whose provider lacks `Capability::PULL_PAYMENTS`, or with `pull_payments` off, is skipped without a word in the log. |
+| `ledger:accounting:pull-payments` | Every 15 minutes | Queues one `pull_payments` job per connected connection, so pulls take their turn with pushes. A connection whose provider lacks `Capability::PULL_PAYMENTS`, or with `pull_payments` off, is skipped without a word in the log. When the provider's webhooks are ready (`ReceivesWebhooks::webhookReady()`), a connection pulled in the last 24 hours is skipped too. |
 | `ledger:accounting:refresh-reference` | Daily | Fetches the provider lists of every connected connection again. |
 | `ledger:accounting:refresh-tokens` | Daily | Keeps refresh tokens alive on quiet connections: refreshes when the access token expires within 24 hours, when the provider gave a `refreshExpiresAt` that is within 14 days, or when the last refresh is 30 days old. A refresh the provider refuses marks the connection `needs_reconnect`. |
 | `ledger:accounting:prune-logs` | Daily | Deletes log lines and finished jobs older than 90 days, and expired connection requests. |
@@ -213,7 +231,7 @@ them; another extension that wants to queue or inspect sync does.
 |---|---|
 | `AccountingProviderRegistry` (singleton) | `register($key, $provider)`, `has($key)`, `get($key)`, `keys()`, `all()` |
 | `Services\ConnectionManager` (singleton) | `startAuthorization($provider, $companyUuid, $userUuid, $redirectTo): string`, `completeAuthorization($provider, $query, &$redirectTo): AccountingConnection`, `selectTenant($connection, $tenantId)`, `disconnect($connection, $reset = false)`, `pause`, `resume`, `markNeedsReconnect($connection, $message)`, `freshCredential($connection)`, `refreshCredential($connection)`, `classify($connection, $e): SyncError`, `failed($connection, $e): SyncError` (classifies, then applies what the class means for the connection), `notify($connection, $reason, $message): bool`, `redirectUri($provider)`, `redirectBase()` |
-| `Services\SyncQueue` (singleton) | `enqueue($connection, $action, $localType, $localUuid, $triggeredBy, $userUuid): AccountingSyncJob`, `syncNow($connection, $localType, $localUuid, $userUuid)`, `retry($job, $userUuid)`, `retryFailed($connection, $userUuid): int`, `backfillCount($connection, $since): int`, `backfill($connection, $since, $userUuid): int`, `resolve($link, $action, $userUuid): AccountingLink`, `due($limit)`, `sweep(): int`, `dispatch($job)`, `hasOpen(...)`, `hold`, `releaseHeld`, `releaseBlocked`, `cancelOpen`, `backoff($attempts)` |
+| `Services\SyncQueue` (singleton) | `enqueue($connection, $action, $localType, $localUuid, $triggeredBy, $userUuid): AccountingSyncJob`, `enqueueNotBefore($notBefore, ...the same)` (a new or finished row does not run before then), `syncNow($connection, $localType, $localUuid, $userUuid)`, `retry($job, $userUuid)`, `retryFailed($connection, $userUuid): int`, `backfillCount($connection, $since): int`, `backfill($connection, $since, $userUuid): int`, `resolve($link, $action, $userUuid): AccountingLink`, `due($limit)`, `sweep(): int`, `dispatch($job)`, `hasOpen(...)`, `hold`, `releaseHeld`, `releaseBlocked`, `cancelOpen`, `backoff($attempts)` |
 | `Services\SyncProcessor` | `process(AccountingSyncJob $job): AccountingSyncJob`, what the queued `Jobs\ProcessAccountingSyncJob` runs |
 | `Services\PaymentPuller` | `wanted($connection): bool`, `pull($connection): ['recorded' => n, 'skipped' => n, 'flagged' => n]` |
 | `Services\MappingService` | `list`, `save($connection, $mappings)`, `needed`, `missing` |

@@ -21,10 +21,11 @@ test('Ledger registers public API internal resource action settings search and r
         $routes
     );
 
-    expect($routes)->toHaveCount(100)
+    expect($routes)->toHaveCount(101)
         ->and($signatures)->toContain(
             'POST|webhooks/{driver}|WebhookController@handle',
             'GET|accounting/{provider}/callback|Public\AccountingCallbackController@handle',
+            'POST|accounting/{provider}/webhook|Public\AccountingWebhookController@handle',
             'GET|providers|AccountingSyncController@providers',
             'GET|providers/{provider}/app-credentials|AccountingSyncController@appCredentials',
             'PUT|providers/{provider}/app-credentials|AccountingSyncController@saveAppCredentials',
@@ -89,6 +90,8 @@ test('Ledger logs requests to its public API and customer invoice routes but not
         ->and($middleware['POST|webhooks/{driver}|WebhookController@handle'])->toBe([])
         // The provider's callback carries no session; everything else about accounting sync is behind sign-in.
         ->and($middleware['GET|accounting/{provider}/callback|Public\AccountingCallbackController@handle'])->toBe([])
+        // The provider's webhook carries no session either: the provider verifies it, and Intuit sends every company's from a few addresses, so no per-address limit.
+        ->and($middleware['POST|accounting/{provider}/webhook|Public\AccountingWebhookController@handle'])->toBe([])
         ->and($middleware['POST|sync|AccountingSyncJobController@sync'])->toBe(['fleetbase.protected'])
         ->and($middleware['PUT|providers/{provider}/app-credentials|AccountingSyncController@saveAppCredentials'])->toBe(['fleetbase.protected'])
         ->and($middleware['GET|gateways/drivers|GatewayController@drivers'])->toBe(['fleetbase.protected']);

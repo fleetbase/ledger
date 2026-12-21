@@ -66,6 +66,7 @@ class AccountingSyncJob extends Model
     public const TRIGGER_USER     = 'user';
     public const TRIGGER_SCHEDULE = 'schedule';
     public const TRIGGER_BACKFILL = 'backfill';
+    public const TRIGGER_WEBHOOK  = 'webhook';
 
     protected $table = 'ledger_accounting_sync_jobs';
 

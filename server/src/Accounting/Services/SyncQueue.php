@@ -48,10 +48,24 @@ class SyncQueue
      */
     public function enqueue(AccountingConnection $connection, string $action, ?string $localType = null, ?string $localUuid = null, string $triggeredBy = AccountingSyncJob::TRIGGER_EVENT, ?string $userUuid = null): AccountingSyncJob
     {
+        return $this->place($connection, $action, $localType, $localUuid, $triggeredBy, $userUuid, null);
+    }
+
+    /**
+     * As `enqueue()`, for a row that is not to run before a given time: a new or finished row is
+     * queued for then, and the sweep starts it; a row already waiting keeps its time.
+     */
+    public function enqueueNotBefore(\DateTimeInterface $notBefore, AccountingConnection $connection, string $action, ?string $localType = null, ?string $localUuid = null, string $triggeredBy = AccountingSyncJob::TRIGGER_EVENT, ?string $userUuid = null): AccountingSyncJob
+    {
+        return $this->place($connection, $action, $localType, $localUuid, $triggeredBy, $userUuid, $notBefore);
+    }
+
+    protected function place(AccountingConnection $connection, string $action, ?string $localType, ?string $localUuid, string $triggeredBy, ?string $userUuid, ?\DateTimeInterface $notBefore): AccountingSyncJob
+    {
         $job = $this->reusable($connection, $action, $localType, $localUuid);
 
         if ($job) {
-            $this->merge($job, $connection, $triggeredBy, $userUuid);
+            $this->merge($job, $connection, $triggeredBy, $userUuid, $notBefore);
         } else {
             $job = AccountingSyncJob::create([
                 'company_uuid'      => $connection->company_uuid,
@@ -61,7 +75,7 @@ class SyncQueue
                 'local_uuid'        => $localUuid,
                 'state'             => $this->openingState($connection),
                 'attempts'          => 0,
-                'next_attempt_at'   => now(),
+                'next_attempt_at'   => $notBefore ?? now(),
                 'triggered_by'      => $triggeredBy,
                 'triggered_by_uuid' => $userUuid,
             ]);
@@ -333,13 +347,13 @@ class SyncQueue
     /**
      * Fold a new request into a row that exists.
      */
-    protected function merge(AccountingSyncJob $job, AccountingConnection $connection, string $triggeredBy, ?string $userUuid): void
+    protected function merge(AccountingSyncJob $job, AccountingConnection $connection, string $triggeredBy, ?string $userUuid, ?\DateTimeInterface $notBefore = null): void
     {
         $byUser = $triggeredBy === AccountingSyncJob::TRIGGER_USER;
 
         if (!in_array($job->state, static::MERGEABLE_STATES, true)) {
             // Finished (failed, or an earlier pull): the same row goes round again.
-            $this->requeue($job, $connection, $triggeredBy, $userUuid);
+            $this->requeue($job, $connection, $triggeredBy, $userUuid, $notBefore);
 
             return;
         }
@@ -353,7 +367,7 @@ class SyncQueue
         if ($job->state === AccountingSyncJob::STATE_BLOCKED && $byUser) {
             $job->state           = AccountingSyncJob::STATE_QUEUED;
             $job->next_attempt_at = now();
-        } elseif ($job->state === AccountingSyncJob::STATE_QUEUED && ($byUser || $job->error_class !== SyncError::RETRY)) {
+        } elseif ($job->state === AccountingSyncJob::STATE_QUEUED && $notBefore === null && ($byUser || $job->error_class !== SyncError::RETRY)) {
             // Waiting on nothing but its turn (or on another record that has now gone): go now.
             // A row backing off after a failure keeps its time unless a person asked.
             $job->next_attempt_at = now();
@@ -365,12 +379,12 @@ class SyncQueue
     /**
      * Start a row over: queued, due now, attempts and error cleared.
      */
-    protected function requeue(AccountingSyncJob $job, AccountingConnection $connection, string $triggeredBy, ?string $userUuid): void
+    protected function requeue(AccountingSyncJob $job, AccountingConnection $connection, string $triggeredBy, ?string $userUuid, ?\DateTimeInterface $notBefore = null): void
     {
         $job->forceFill([
             'state'             => $this->openingState($connection),
             'attempts'          => 0,
-            'next_attempt_at'   => now(),
+            'next_attempt_at'   => $notBefore ?? now(),
             'error_class'       => null,
             'error_code'        => null,
             'error_message'     => null,
