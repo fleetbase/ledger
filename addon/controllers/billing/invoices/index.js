@@ -137,9 +137,6 @@ export default class BillingInvoicesIndexController extends Controller {
     }
 
     @action switchView(id) {
-        if (id === 'aging') {
-            return this.hostRouter.transitionTo('console.ledger.reports.ar-aging');
-        }
         this.view = id;
     }
 
@@ -173,6 +170,22 @@ export default class BillingInvoicesIndexController extends Controller {
     get bulkActions() {
         const selected = this.tableContext.getSelectedRows();
         return [
+            ...(this.isCanvas
+                ? [
+                      {
+                          id: 'bulk-send',
+                          label: this.intl.t('invoice.several.send'),
+                          icon: 'paper-plane',
+                          fn: (rows) => this.invoiceActions.sendSeveral(rows ?? this.tableContext.getSelectedRows()),
+                      },
+                      {
+                          id: 'bulk-pdf',
+                          label: this.intl.t('invoice.several.pdf'),
+                          icon: 'download',
+                          fn: (rows) => this.invoiceActions.downloadSeveral(rows ?? this.tableContext.getSelectedRows()),
+                      },
+                  ]
+                : []),
             {
                 id: 'bulk-delete',
                 label: this.intl.t('common.delete-selected-count', { count: selected.length }),

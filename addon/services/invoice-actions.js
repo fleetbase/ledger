@@ -7,8 +7,10 @@ import { format } from 'date-fns';
 import formatCurrency from '@fleetbase/ember-ui/utils/format-currency';
 import { registeredPanelTabs } from '../utils/extension-registry';
 import { issueCreditNote } from '../utils/credit-notes';
-import { canCorrect, canVoid } from '../utils/invoice-state';
+import { canCorrect, canRemind, canSend, canVoid } from '../utils/invoice-state';
 import InvoiceEmail from '../utils/invoice-email';
+import InvoiceNotice from '../utils/invoice-notice';
+import InvoicePayment from '../utils/invoice-payment';
 
 const errorText = (error, fallback) => (Array.isArray(error?.errors) ? error.errors[0] : error?.message) || fallback;
 
@@ -182,13 +184,17 @@ export default class InvoiceActionsService extends ResourceActionService {
      */
     @action async recordPayment(invoice, options = {}) {
         const paymentMethodOptions = await this.loadPaymentMethods();
+        const written = new InvoicePayment(invoice);
         const modalOptions = {
-            title: this.intl.t('invoice.actions.record-payment-title', { number: invoice.number }),
-            acceptButtonText: this.intl.t('invoice.actions.record-payment'),
+            title: this.intl.t('invoice.pay.title'),
+            acceptButtonText: this.intl.t('invoice.sheet.record-payment'),
             // It closes itself once it is done: what was typed stays when it was not
             keepOpen: true,
             acceptButtonIcon: 'check-circle',
             invoice,
+            payment: written,
+            // The amount field keeps its own text while it is typed in
+            startAmount: invoice.balance ?? 0,
             amount: invoice.balance ?? 0,
             paymentMethod: (paymentMethodOptions.find((method) => method.value === 'bank_transfer') ?? paymentMethodOptions[0])?.value,
             reference: '',
@@ -197,6 +203,8 @@ export default class InvoiceActionsService extends ResourceActionService {
             paymentMethodOptions,
             setAmount: (centsValue) => {
                 modalOptions.amount = centsValue;
+                written.amount = Number(centsValue) || 0;
+                this.modalsManager.setOptions({ acceptButtonDisabled: !written.isReady });
             },
             setPaymentMethod: (value) => {
                 modalOptions.paymentMethod = value;
@@ -216,6 +224,7 @@ export default class InvoiceActionsService extends ResourceActionService {
                     this.notifications.warning(this.intl.t('invoice.pay.too-much', { amount: formatCurrency(invoice.balance, invoice.currency) }));
                     return;
                 }
+                written.error = null;
                 modal.startLoading();
                 try {
                     const payment = {
@@ -224,16 +233,22 @@ export default class InvoiceActionsService extends ResourceActionService {
                         payment_method: modalOptions.paymentMethod,
                         reference: modalOptions.reference || null,
                         ...(modalOptions.paidAt ? { paid_at: modalOptions.paidAt } : {}),
+                        ...(written.emailsReceipt ? { email_receipt: true } : {}),
                     };
 
-                    await this.fetch.post(`invoices/${invoice.id}/record-payment`, payment, { namespace: 'ledger/int/v1' });
-                    this.notifications.success('Payment recorded successfully.');
-                    await invoice.reload();
+                    const answer = await this.fetch.post(`invoices/${invoice.id}/record-payment`, payment, { namespace: 'ledger/int/v1' });
+                    await this.reload(invoice);
+                    const said = { amount: formatCurrency(payment.amount, invoice.currency), number: invoice.number };
+                    this.notifications.success(this.intl.t(invoice.status === 'paid' ? 'invoice.pay.done-paid' : 'invoice.pay.done', said));
+                    if (answer?.receipt?.error) {
+                        this.notifications.warning(this.intl.t('invoice.receipt.not-sent', { why: answer.receipt.error }));
+                    }
+                    this.emailsSent++;
                     this.universe.trigger('ledger.invoice.payment_recorded', invoice, payment);
                     modal.done();
                     this.refresh();
                 } catch (error) {
-                    this.notifications.serverError(error);
+                    written.error = errorText(error, this.intl.t('invoice.pay.failed'));
                     modal.stopLoading();
                 }
             },
@@ -319,6 +334,206 @@ export default class InvoiceActionsService extends ResourceActionService {
         this.universe.trigger('ledger.invoice.sent', invoice);
         this.refresh();
         return true;
+    }
+
+    /** Ask who a receipt or statement goes to, then send it. */
+    #sendNotice({ title, about, accept, notice, path, payload = {}, done }) {
+        return this.modalsManager.show('modals/send-notice', {
+            title,
+            about,
+            notice,
+            modalClass: 'ledger-ie-modal',
+            // It closes itself once it is done: what was typed stays when it was not
+            keepOpen: true,
+            acceptButtonText: accept,
+            acceptButtonIcon: 'paper-plane',
+            confirm: async (modal) => {
+                if (!notice.check()) {
+                    return;
+                }
+                notice.error = null;
+                modal.startLoading();
+                try {
+                    const { sent_to: email } = await this.fetch.post(path, { ...payload, ...notice.payload }, { namespace: 'ledger/int/v1' });
+                    this.notifications.success(done(email));
+                    this.emailsSent++;
+                    modal.done();
+                } catch (error) {
+                    notice.error = errorText(error, this.intl.t('invoice.email.failed'));
+                    modal.stopLoading();
+                }
+            },
+        });
+    }
+
+    /** Email the customer that their payment arrived. */
+    @action sendReceipt(invoice) {
+        const t = (key, options) => this.intl.t(`invoice.receipt.${key}`, options);
+        return this.#sendNotice({
+            title: t('title'),
+            about: t('about', { number: invoice.number }),
+            accept: t('send'),
+            notice: new InvoiceNotice({ to: invoice.customerEmail }),
+            path: `invoices/${invoice.id}/send-receipt`,
+            done: (email) => t('sent', { email }),
+        });
+    }
+
+    /** Email a customer everything they still owe. `customer` is a line of `Invoice::Aging`. */
+    @action sendStatement(customer) {
+        const t = (key, options) => this.intl.t(`invoice.statement.${key}`, options);
+        const name = customer.customer_name ?? this.intl.t('invoice.canvas.the-customer');
+        return this.#sendNotice({
+            title: t('title', { customer: name }),
+            about: t('about', { count: customer.count }),
+            accept: t('send'),
+            notice: new InvoiceNotice({ to: customer.customer_email, message: t('message') }),
+            path: 'invoices/send-statement',
+            payload: { customer: customer.customer_uuid },
+            done: (email) => t('sent', { email }),
+        });
+    }
+
+    /** Email several: drafts are sent, ones that are out get a reminder, the rest are left out. */
+    @action sendSeveral(invoices) {
+        const t = (key, options) => this.intl.t(`invoice.several.${key}`, options);
+        const waiting = invoices.filter((invoice) => canSend(invoice) || canRemind(invoice));
+        const isReminders = waiting.every(canRemind);
+        if (!waiting.length) {
+            this.notifications.warning(t('nothing-to-send'));
+            return;
+        }
+        const names = [...new Set(waiting.map((invoice) => invoice.customerName).filter(Boolean))];
+        return this.modalsManager.confirm({
+            title: t(isReminders ? 'remind-title' : 'send-title', { count: waiting.length }),
+            body: [
+                names.length ? t('to', { customers: this.intl.formatList(names) }) : null,
+                waiting.length < invoices.length ? t('left-out', { count: invoices.length - waiting.length }) : null,
+            ]
+                .filter(Boolean)
+                .join(' '),
+            acceptButtonText: t(isReminders ? 'remind' : 'send'),
+            keepOpen: true,
+            confirm: async (modal) => {
+                modal.startLoading();
+                try {
+                    const { sent, failed } = await this.fetch.post('invoices/send-several', { ids: waiting.map((invoice) => invoice.id) }, { namespace: 'ledger/int/v1' });
+                    if (sent.length) {
+                        const customers = [...new Set(sent.map((entry) => entry.customer ?? entry.number))];
+                        this.notifications.success(t(isReminders ? 'reminded' : 'sent', { customers: this.intl.formatList(customers) }));
+                    }
+                    if (failed.length) {
+                        this.notifications.warning(t('not-sent', { list: failed.map((entry) => `${entry.number}: ${entry.error}`).join(' ') }));
+                    }
+                    modal.done();
+                    this.emailsSent++;
+                    this.refresh();
+                } catch (error) {
+                    this.notifications.serverError(error);
+                    modal.stopLoading();
+                }
+            },
+        });
+    }
+
+    /** Several invoices as PDFs in one file. */
+    @action async downloadSeveral(invoices) {
+        try {
+            await this.fetch.download(
+                'invoices/pdf-several',
+                { ids: invoices.map((invoice) => invoice.id) },
+                { method: 'POST', fileName: 'invoices.zip', mimeType: 'application/zip', namespace: 'ledger/int/v1' }
+            );
+        } catch (error) {
+            this.notifications.serverError(error);
+        }
+    }
+
+    // ── Billing orders ──────────────────────────────────────────────────────
+
+    /**
+     * Pick delivered orders nobody has billed yet. `use(orders)` gets them; the dialog closes when
+     * it resolves to anything but `false`.
+     */
+    @action pickOrders({ use, ...options }) {
+        let picked = [];
+        return this.modalsManager.show('modals/pick-orders', {
+            title: this.intl.t('invoice.bill.pick-title'),
+            modalClass: 'ledger-ie-modal',
+            keepOpen: true,
+            acceptButtonText: this.intl.t('invoice.bill.accept', { count: 0 }),
+            acceptButtonDisabled: true,
+            onPick: (orders) => (picked = orders),
+            ...options,
+            confirm: async (modal) => {
+                modal.startLoading();
+                if ((await use(picked)) === false) {
+                    modal.stopLoading();
+                } else {
+                    modal.done();
+                }
+            },
+        });
+    }
+
+    /** Pick orders and make their invoice. */
+    @action billOrder() {
+        return this.pickOrders({ use: (orders) => this.billOrders(orders, { isTogether: true }) });
+    }
+
+    /** Make a draft for each order, or one for all of them. Resolves to whether any was made. */
+    @action async billOrders(orders, { isTogether = false } = {}) {
+        const t = (key, options) => this.intl.t(`invoice.bill.${key}`, options);
+        try {
+            const { invoices, failed } = await this.fetch.post('invoices/bill-orders', { orders: orders.map((order) => order.id), together: isTogether }, { namespace: 'ledger/int/v1' });
+            this.notifications.success(invoices.length === 1 ? t('made-one', { number: invoices[0].number }) : t('made', { count: invoices.length }));
+            if (failed.length) {
+                this.notifications.warning(failed.map((entry) => entry.error).join(' '));
+            }
+            this.universe.trigger('ledger.invoice.created', invoices);
+            this.refresh();
+            return true;
+        } catch (error) {
+            this.notifications.serverError(error);
+            return false;
+        }
+    }
+
+    /** Keep an order out of the orders to bill, or put it back. Resolves to whether it worked. */
+    @action async setBillable(order, isBillable) {
+        try {
+            await this.fetch.post('invoices/not-billable', { order: order.id, is_billable: isBillable }, { namespace: 'ledger/int/v1' });
+            return true;
+        } catch (error) {
+            this.notifications.serverError(error);
+            return false;
+        }
+    }
+
+    /** Pay an invoice with credit its customer kept. `credit` is what the server says of it. */
+    @action useCredit(invoice, credit) {
+        const t = (key, options) => this.intl.t(`invoice.credit.${key}`, options);
+        const amount = formatCurrency(credit.usable, invoice.currency);
+        return this.modalsManager.confirm({
+            title: t('title', { amount, number: invoice.number }),
+            body: t(credit.usable >= Number(invoice.balance) ? 'pays-it' : 'pays-part', { left: formatCurrency(Number(invoice.balance) - credit.usable, invoice.currency) }),
+            acceptButtonText: t('use'),
+            keepOpen: true,
+            confirm: async (modal) => {
+                modal.startLoading();
+                try {
+                    await this.fetch.post(`invoices/${invoice.id}/use-credit`, {}, { namespace: 'ledger/int/v1' });
+                    this.notifications.success(t('used', { amount, number: invoice.number }));
+                    await this.reload(invoice);
+                    this.emailsSent++;
+                    modal.done();
+                    this.refresh();
+                } catch (error) {
+                    this.notifications.serverError(error);
+                    modal.stopLoading();
+                }
+            },
+        });
     }
 
     /** Mark a draft as sent without an email: it was handed over some other way. */

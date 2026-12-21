@@ -120,9 +120,11 @@ class CreditNote extends Model
         return max(0, (int) $this->refund_amount - (int) $this->refunded_amount);
     }
 
-    /** Credit the customer keeps: neither taken off the invoice nor refunded. */
+    /** Credit the customer keeps: neither taken off the invoice nor refunded, and not used on another since. */
     public function unapplied(): int
     {
-        return max(0, (int) $this->total_amount - (int) $this->applied_amount - (int) $this->refund_amount);
+        $kept = max(0, (int) $this->total_amount - (int) $this->applied_amount - (int) $this->refund_amount);
+
+        return $kept > 0 ? max(0, $kept - CreditApplication::usedOn('credit_note_uuid', $this->uuid)) : 0;
     }
 }

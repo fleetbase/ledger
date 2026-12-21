@@ -8,17 +8,20 @@ use Fleetbase\Ledger\Gateways\CashDriver;
 use Fleetbase\Ledger\Gateways\StripeDriver;
 use Fleetbase\Ledger\Http\Resources\v1\Gateway as GatewayResource;
 use Fleetbase\Ledger\Http\Resources\v1\Invoice as InvoiceResource;
+use Fleetbase\Ledger\Models\CreditNote;
 use Fleetbase\Ledger\Models\Gateway;
 use Fleetbase\Ledger\Models\GatewayTransaction;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\PaymentGatewayManager;
 use Fleetbase\Ledger\Services\InvoiceService;
 use Fleetbase\Ledger\Services\PaymentService;
+use Fleetbase\Ledger\Support\InvoicePdf;
 use Fleetbase\Models\Company;
 use Fleetbase\Support\Utils;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Collection;
 use Milon\Barcode\Facades\DNS2DFacade as DNS2D;
 
 /**
@@ -78,7 +81,45 @@ class PublicInvoiceController extends Controller
 
         return response()->json([
             'invoice' => (new InvoiceResource($invoice->load(['customer', 'items', 'template'])))->resolve(),
+            // Who it is from, and what was taken off it since
+            'company'      => $this->sender($invoice),
+            'credit_notes' => $this->creditNotes($invoice)->map(fn (CreditNote $note) => ['number' => $note->number, 'date' => $note->date?->toDateString(), 'amount' => (int) $note->applied_amount])->values(),
         ]);
+    }
+
+    /** The invoice as a file, for whoever has its link. */
+    public function pdf(string $publicId)
+    {
+        $invoice = $this->resolvePublicInvoice($publicId);
+        if ($invoice->status === 'draft') {
+            return response()->json(['error' => 'This invoice is not yet available. Please contact the sender.'], 403);
+        }
+
+        return InvoicePdf::make($invoice)->download(InvoicePdf::filename($invoice));
+    }
+
+    /** A credit note of the invoice as a file, for whoever has the invoice's link. */
+    public function creditNotePdf(string $publicId, string $number)
+    {
+        $note = $this->creditNotes($this->resolvePublicInvoice($publicId))->firstWhere('number', $number);
+        if (!$note) {
+            return response()->json(['error' => 'Credit note not found.'], 404);
+        }
+
+        return InvoicePdf::creditNote($note)->download(InvoicePdf::creditNoteFilename($note));
+    }
+
+    /** @return Collection<int, CreditNote> */
+    protected function creditNotes(Invoice $invoice): Collection
+    {
+        return CreditNote::ready() ? CreditNote::where('invoice_uuid', $invoice->uuid)->where('status', CreditNote::STATUS_ISSUED)->orderBy('id')->get() : collect();
+    }
+
+    protected function sender(Invoice $invoice): array
+    {
+        $company = Company::where('uuid', $invoice->company_uuid)->first();
+
+        return ['name' => $company?->name, 'logo_url' => $company?->logo_url];
     }
 
     // -------------------------------------------------------------------------

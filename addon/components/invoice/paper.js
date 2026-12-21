@@ -6,6 +6,7 @@ import { isVoid, itemsOf, longDate, taxLabel } from '../../utils/invoice-state';
  * `Invoice::Paper`: the invoice as its customer gets it when it has no template of its own.
  *
  * - `@invoice` the invoice.
+ * - `@company` who it is from, where nobody is signed in.
  * - `@items` its lines, when they are still being written: the figures are then added up here
  *   instead of read from the invoice.
  */
@@ -13,7 +14,7 @@ export default class InvoicePaperComponent extends Component {
     @service currentUser;
 
     get companyName() {
-        return this.currentUser.companyName ?? null;
+        return this.args.company ?? this.currentUser.companyName ?? null;
     }
 
     get companyInitials() {

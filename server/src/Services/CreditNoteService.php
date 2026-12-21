@@ -5,10 +5,12 @@ namespace Fleetbase\Ledger\Services;
 use Fleetbase\Ledger\DTO\RefundRequest;
 use Fleetbase\Ledger\Events\CreditNoteIssued;
 use Fleetbase\Ledger\Models\Account;
+use Fleetbase\Ledger\Models\CreditApplication;
 use Fleetbase\Ledger\Models\CreditNote;
 use Fleetbase\Ledger\Models\CreditNoteItem;
 use Fleetbase\Ledger\Models\GatewayTransaction;
 use Fleetbase\Ledger\Models\Invoice;
+use Fleetbase\Ledger\Models\InvoiceActivity;
 use Fleetbase\Ledger\Models\InvoiceItem;
 use Fleetbase\Ledger\Models\Journal;
 use Fleetbase\Ledger\Models\Transaction;
@@ -58,7 +60,7 @@ class CreditNoteService
             'credited'    => $credited,
             'remaining'   => max(0, (int) $invoice->total_amount - $credited),
             // what a credit would take off the balance first, and what could go back after that
-            'outstanding' => max(0, (int) $invoice->total_amount - (int) $invoice->amount_paid - $applied),
+            'outstanding' => max(0, (int) $invoice->total_amount - (int) $invoice->amount_paid - $applied - CreditApplication::usedOn('invoice_uuid', $invoice->uuid)),
             'refundable'  => max(0, InvoiceRefunds::remaining($invoice) - $owed),
             'currency'    => $invoice->currency,
             'refusal'     => $this->refusal($invoice, $credited),
@@ -266,6 +268,84 @@ class CreditNoteService
         $sent += (int) data_get($note->meta, 'refunded_by_hand', 0);
 
         return max(0, (int) $note->refund_amount - max((int) $note->refunded_amount, $sent));
+    }
+
+    /**
+     * Credit notes this invoice's customer kept something of, oldest first, in its currency.
+     *
+     * @return Collection<int, CreditNote>
+     */
+    protected function kept(Invoice $invoice): Collection
+    {
+        if (!$invoice->customer_uuid || !CreditNote::ready() || !CreditApplication::ready()) {
+            return collect();
+        }
+
+        return CreditNote::where('company_uuid', $invoice->company_uuid)
+            ->where('customer_uuid', $invoice->customer_uuid)
+            ->where('currency', $invoice->currency)
+            ->where('status', CreditNote::STATUS_ISSUED)
+            ->whereRaw('total_amount - applied_amount - refund_amount > 0')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (CreditNote $note) => $note->unapplied() > 0)
+            ->values();
+    }
+
+    /** What credit this invoice's customer kept, and how much of it the invoice can use. */
+    public function keptFor(Invoice $invoice): array
+    {
+        $kept = (int) $this->kept($invoice)->sum(fn (CreditNote $note) => $note->unapplied());
+
+        return [
+            'available' => $kept,
+            'usable'    => in_array($invoice->status, Invoice::OPEN_STATUSES, true) ? min($kept, max(0, (int) $invoice->balance)) : 0,
+            'used'      => CreditApplication::usedOn('invoice_uuid', $invoice->uuid),
+            'currency'  => $invoice->currency,
+        ];
+    }
+
+    /**
+     * Pay an invoice, or part of it, with credit its customer kept: the oldest first. The books
+     * need no entry: both sides are the same customer's receivable.
+     *
+     * @throws \InvalidArgumentException when there is nothing to use or it is not out
+     */
+    public function useKept(Invoice $invoice, ?int $amount = null): Invoice
+    {
+        return DB::transaction(function () use ($invoice, $amount) {
+            $invoice = Invoice::withoutEagerLoads()->where('uuid', $invoice->uuid)->lockForUpdate()->firstOrFail();
+            if (!in_array($invoice->status, Invoice::OPEN_STATUSES, true)) {
+                throw new \InvalidArgumentException("Invoice {$invoice->number} is not waiting for a payment.");
+            }
+            // Two invoices reaching for the same credit: the second waits, then sees what is left.
+            CreditNote::where('company_uuid', $invoice->company_uuid)->where('customer_uuid', $invoice->customer_uuid)->lockForUpdate()->pluck('uuid');
+            $notes = $this->kept($invoice);
+            $left  = min((int) $notes->sum(fn (CreditNote $note) => $note->unapplied()), (int) $invoice->balance, $amount ?? PHP_INT_MAX);
+            if ($left <= 0) {
+                throw new \InvalidArgumentException('This customer has no credit left to use.');
+            }
+
+            foreach ($notes as $note) {
+                $part = min($left, $note->unapplied());
+                CreditApplication::create(['company_uuid' => $invoice->company_uuid, 'credit_note_uuid' => $note->uuid, 'invoice_uuid' => $invoice->uuid, 'created_by_uuid' => session('user'), 'amount' => $part]);
+                InvoiceActivity::note($invoice, InvoiceActivity::CREDIT_USED, ['amount' => $part, 'number' => $note->number], session('user'));
+                $left -= $part;
+                if ($left <= 0) {
+                    break;
+                }
+            }
+
+            $invoice->balance = max(0, (int) $invoice->total_amount - (int) $invoice->amount_paid - $invoice->creditApplied());
+            if ((int) $invoice->balance === 0) {
+                // The credit was money the customer paid before, so this is paid
+                $invoice->status  = 'paid';
+                $invoice->paid_at = now();
+            }
+            $invoice->save();
+
+            return $invoice;
+        });
     }
 
     /** A credit note as the console reads it. */

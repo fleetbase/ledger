@@ -129,6 +129,7 @@ class Invoice extends Model
         'sent_at'       => 'datetime',
         'viewed_at'     => 'datetime',
         'paid_at'       => 'datetime',
+        'reminded_at'   => 'datetime',
     ];
 
     /**
@@ -303,7 +304,8 @@ class Invoice extends Model
     }
 
     /**
-     * What credit notes have taken off what this invoice asks for, in the smallest currency unit.
+     * What credit has taken off what this invoice asks for, in the smallest currency unit: its own
+     * credit notes, and credit the customer kept from other invoices.
      * Nothing until the credit note tables exist.
      */
     public function creditApplied(): int
@@ -312,7 +314,8 @@ class Invoice extends Model
             return 0;
         }
 
-        return (int) CreditNote::where('invoice_uuid', $this->uuid)->where('status', CreditNote::STATUS_ISSUED)->sum('applied_amount');
+        return (int) CreditNote::where('invoice_uuid', $this->uuid)->where('status', CreditNote::STATUS_ISSUED)->sum('applied_amount')
+            + CreditApplication::usedOn('invoice_uuid', $this->uuid);
     }
 
     /**

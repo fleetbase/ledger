@@ -31,7 +31,7 @@
         <tr>
             <td class="company">{{ $company }}</td>
             <td class="end">
-                <div class="title">Invoice</div>
+                <div class="title">{{ $title }}</div>
                 <div class="muted">{{ $number }}</div>
                 @if ($stamp)<div class="stamp">{{ $stamp }}</div>@endif
             </td>
@@ -46,7 +46,7 @@
                 @if ($customer['email'])<div>{{ $customer['email'] }}</div>@endif
             </td>
             <td><div class="muted">Issued</div><strong>{{ $issued ?? '-' }}</strong></td>
-            <td><div class="muted">Due</div><strong>{{ $due ?? '-' }}</strong></td>
+            <td>@if ($against)<div class="muted">For invoice</div><strong>{{ $against }}</strong>@else<div class="muted">Due</div><strong>{{ $due ?? '-' }}</strong>@endif</td>
             <td>@if ($order)<div class="muted">Order</div><strong>{{ $order }}</strong>@endif</td>
         </tr>
     </table>
@@ -73,7 +73,7 @@
         <tr><td class="muted">{{ $taxLabel }}</td><td class="end">{{ $tax }}</td></tr>
         @if ($paid)<tr><td class="muted">Paid</td><td class="end">-{{ $paid }}</td></tr>@endif
         @if ($credit)<tr><td class="muted">Credited</td><td class="end">-{{ $credit }}</td></tr>@endif
-        <tr class="due"><td>Amount due</td><td class="end">{{ $balance }}</td></tr>
+        <tr class="due"><td>{{ $dueLabel }}</td><td class="end">{{ $balance }}</td></tr>
     </table>
 
     @if ($notes)<div class="text"><div class="muted">Notes</div>{!! nl2br(e($notes)) !!}</div>@endif

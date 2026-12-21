@@ -1,0 +1,37 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    {{#let @options.notice as |notice|}}
+        <div class="modal-body-container ledger-ie" data-test-send-notice>
+            {{#if notice.error}}
+                <div class="ledger-iv-alert is-critical" role="alert">
+                    <FaIcon @icon="triangle-exclamation" @size="sm" aria-hidden="true" />
+                    <div>
+                        <strong>{{t "invoice.email.not-sent"}}</strong>
+                        <p>{{notice.error}}</p>
+                    </div>
+                </div>
+            {{/if}}
+            <p class="ledger-ie-about">{{@options.about}}</p>
+            <label class="ledger-ie-field">
+                <span class="ledger-ie-label">{{t "invoice.email.to"}}</span>
+                <input
+                    type="email"
+                    class="w-full form-input {{if notice.isBadTo 'is-invalid'}}"
+                    value={{notice.to}}
+                    placeholder="name@company.com"
+                    aria-invalid={{if notice.isBadTo "true" "false"}}
+                    data-test-notice-to
+                    {{on "input" (fn this.write "to")}}
+                />
+            </label>
+            {{#if notice.isBadTo}}
+                <p class="ledger-ie-problem" role="alert"><FaIcon @icon="triangle-exclamation" @size="xs" aria-hidden="true" /> {{t "invoice.email.bad-address"}}</p>
+            {{/if}}
+            {{#if notice.hasMessage}}
+                <label class="ledger-ie-field">
+                    <span class="ledger-ie-label">{{t "invoice.email.message-label"}}</span>
+                    <textarea class="w-full form-input" rows="6" maxlength="5000" {{on "input" (fn this.write "message")}}>{{notice.message}}</textarea>
+                </label>
+            {{/if}}
+        </div>
+    {{/let}}
+</Modal::Default>

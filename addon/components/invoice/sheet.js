@@ -70,16 +70,17 @@ export default class InvoiceSheetComponent extends Component {
     @task({ restartable: true }) *load() {
         const options = { namespace: 'ledger/int/v1' };
         const quiet = (request, fallback) => request.catch(() => fallback);
-        const [transactions, credits, history] = yield Promise.all([
+        const [transactions, credits, history, kept] = yield Promise.all([
             quiet(this.fetch.get(`invoices/${this.invoice.id}/transactions`, { limit: 50 }, options), null),
             quiet(this.fetch.get(`invoices/${this.invoice.id}/credit-notes`, {}, options), null),
             quiet(this.fetch.get(`invoices/${this.invoice.id}/activity`, {}, options), null),
+            this.invoice.customer_uuid ? quiet(this.fetch.get(`invoices/${this.invoice.id}/kept-credit`, {}, options), null) : null,
         ]);
-        return { transactions: transactions?.transactions ?? [], notes: credits?.credit_notes ?? [], history: history?.activity ?? [], hasFailed: transactions === null };
+        return { transactions: transactions?.transactions ?? [], notes: credits?.credit_notes ?? [], history: history?.activity ?? [], kept, hasFailed: transactions === null };
     }
 
     get found() {
-        return this.load.lastSuccessful?.value ?? { transactions: [], notes: [], history: [], hasFailed: false };
+        return this.load.lastSuccessful?.value ?? { transactions: [], notes: [], history: [], kept: null, hasFailed: false };
     }
 
     @action reload() {
@@ -125,6 +126,9 @@ export default class InvoiceSheetComponent extends Component {
         if (canRemind(invoice) && !isLate) {
             waiting.push(remind);
         }
+        if (invoice.status === 'paid' && Number(invoice.amount_paid) > 0) {
+            waiting.push({ id: 'receipt', text: t('send-receipt'), icon: 'receipt', onClick: () => actions.sendReceipt(invoice), permission: 'ledger update invoice' });
+        }
         if (!isOpen(invoice) && !canSend(invoice)) {
             waiting.push(again);
         }
@@ -163,6 +167,9 @@ export default class InvoiceSheetComponent extends Component {
         if (isOpen(invoice) || canSend(invoice)) {
             items.push({ id: 'duplicate', text: t('duplicate'), icon: 'copy', fn: () => actions.duplicate(invoice) });
         }
+        if (invoice.status === 'partial') {
+            items.push({ id: 'receipt', text: t('send-receipt'), icon: 'receipt', fn: () => actions.sendReceipt(invoice) });
+        }
         items.push({ id: 'customer-page', text: t('customer-page'), icon: 'arrow-up-right-from-square', fn: () => actions.openCustomerPage(invoice) });
         if (canVoid(invoice)) {
             items.push({ separator: true }, { id: 'void', text: t('void'), icon: 'ban', class: 'ledger-iv-danger', fn: () => actions.voidInvoice(invoice) });
@@ -181,7 +188,7 @@ export default class InvoiceSheetComponent extends Component {
     }
 
     get alerts() {
-        return [this.stateAlert, this.sendAlert].filter(Boolean);
+        return [this.stateAlert, this.creditAlert, this.sendAlert].filter(Boolean);
     }
 
     get stateAlert() {
@@ -203,6 +210,22 @@ export default class InvoiceSheetComponent extends Component {
             };
         }
         return null;
+    }
+
+    /** The customer kept credit from another invoice, and this one can use it. */
+    get creditAlert() {
+        const { kept } = this.found;
+        if (!(kept?.usable > 0) || !canRecordPayment(this.invoice)) {
+            return null;
+        }
+        const t = (key, options) => this.intl.t(`invoice.credit.${key}`, options);
+        return {
+            tone: 'info',
+            icon: 'wallet',
+            title: t('has', { customer: this.invoice.customerName ?? this.intl.t('invoice.canvas.the-customer'), amount: this.money(kept.available) }),
+            text: t('has-note'),
+            link: { label: t('use-here', { amount: this.money(kept.usable) }), run: () => this.invoiceActions.useCredit(this.invoice, kept) },
+        };
     }
 
     /** Why it cannot be sent. */
@@ -237,7 +260,8 @@ export default class InvoiceSheetComponent extends Component {
         const owed = isVoid(invoice) ? 0 : Number(invoice.balance ?? 0);
         const back = Number(invoice.meta?.refunded_amount ?? 0);
         const credited = this.found.notes.reduce((sum, note) => sum + (Number(note.applied_amount) || 0), 0);
-        return { total, paid, owed, back, credited, hasMore: paid > 0 || credited > 0 || back > 0 };
+        const fromCredit = Number(this.found.kept?.used ?? 0);
+        return { total, paid, owed, back, credited, fromCredit, hasMore: paid > 0 || credited > 0 || back > 0 };
     }
 
     get taxLabel() {
@@ -318,17 +342,19 @@ export default class InvoiceSheetComponent extends Component {
         const invoice = this.invoice;
         const t = (key, options) => this.intl.t(`invoice.activity.${key}`, options);
         const order = invoice.orderTrackingLabel;
-        const emails = this.found.history.map(({ event, to, cc, by, created_at: at }) => ({
+        const icons = { reminded: 'bell', sent: 'paper-plane', receipt: 'receipt', statement: 'file-lines', credit_used: 'wallet' };
+        const words = { reminded: 'reminded', sent: 'sent-to', receipt: 'receipt', statement: 'statement', marked_sent: 'marked-sent', credit_used: 'credit-used' };
+        const emails = this.found.history.map(({ event, to, cc, by, amount, number, created_at: at }) => ({
             id: event,
-            icon: event === 'reminded' ? 'bell' : event === 'sent' ? 'paper-plane' : 'check',
-            text: event === 'marked_sent' ? t('marked-sent') : t(event === 'reminded' ? 'reminded' : 'sent-to', { email: to }),
+            icon: icons[event] ?? 'check',
+            text: words[event] ? t(words[event], { email: to, number, amount: this.money(amount ?? 0) }) : methodLabel(event),
             at,
             note: [cc?.length ? t('copied', { emails: cc.join(', ') }) : null, by ? t('by', { name: by }) : t('automatic')].filter(Boolean).join(' · '),
         }));
         const happened = [
             { icon: 'plus', text: order ? t('created-from', { order }) : t('created'), at: invoice.created_at },
             // One sent before its emails were kept only has the day it went
-            ...(emails.some((entry) => entry.id !== 'reminded') ? [] : [{ icon: 'paper-plane', text: t('sent'), at: invoice.sent_at }]),
+            ...(emails.some((entry) => ['sent', 'marked_sent'].includes(entry.id)) ? [] : [{ icon: 'paper-plane', text: t('sent'), at: invoice.sent_at }]),
             ...emails,
             { icon: 'eye', text: t('viewed'), at: invoice.viewed_at },
             { icon: 'ban', text: t('voided'), at: invoice.meta?.voided_at, note: invoice.meta?.void_reason === 'user' ? null : invoice.meta?.void_reason },
@@ -372,8 +398,14 @@ export default class InvoiceSheetComponent extends Component {
         return id ? this.hostRouter.transitionTo(`console.fleet-ops.management.${this.isVendor ? 'vendors' : 'customers'}.index.details`, id) : null;
     }
 
-    @action openOrder() {
-        return this.hostRouter.transitionTo('console.fleet-ops.operations.orders.index.details', this.invoice.orderRouteIdentifier);
+    /** The orders it bills: usually one. */
+    get orders() {
+        const { orders, orderTrackingLabel, orderRouteIdentifier } = this.invoice;
+        return orders?.length > 1 ? orders : orderTrackingLabel ? [{ id: orderRouteIdentifier, label: orderTrackingLabel }] : [];
+    }
+
+    @action openOrder(order) {
+        return this.hostRouter.transitionTo('console.fleet-ops.operations.orders.index.details', order.id);
     }
 
     @action openTransaction(transaction) {

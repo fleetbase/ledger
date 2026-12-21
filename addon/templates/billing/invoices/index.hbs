@@ -4,14 +4,14 @@
     <Layout::Canvas::CenterSlot>
         <Layout::ViewSwitch @label={{t "invoice.canvas.view"}} @views={{this.canvasViews}} @selected={{this.view}} @onChange={{this.switchView}} data-test-invoices-view-switch>
             <:actions>
-                {{#unless (eq this.view "todo")}}<Layout::ChromeMenu
+                {{#if (eq this.view "list")}}<Layout::ChromeMenu
                     class="ledger-invoices-period"
                     @label={{this.periodLabel}}
                     @ariaLabel={{t "invoice.canvas.created-in"}}
                     @items={{this.periodItems}}
                     @triggerClass="fb-view-switch-option"
                     data-test-invoices-period
-                />{{/unless}}
+                />{{/if}}
                 {{#if (can "ledger create invoice")}}
                     <button type="button" class="fb-view-switch-primary" {{on "click" this.createInvoice}} data-test-new-invoice>{{t "invoice.canvas.new-invoice"}}</button>
                 {{/if}}
@@ -21,6 +21,8 @@
 
     {{#if (eq this.view "todo")}}
         <Invoice::Todo @reloadOn={{@model}} />
+    {{else if (eq this.view "aging")}}
+        <Invoice::Aging @reloadOn={{@model}} {{window-claim}} />
     {{else}}
         <Invoice::Tiles @period={{this.period}} @selected={{this.tile}} @onSelect={{this.selectTile}} @reloadOn={{@model}} />
         <Layout::Resource::Tabular
@@ -37,6 +39,10 @@
             @setupTable={{fn (mut this.table)}}
             @actionButtons={{this.canvasButtons}}
             @bulkActions={{this.bulkActions}}
+            @emptyStateTitle={{t "invoice.canvas.none-yet"}}
+            @emptyStateDescription={{t "invoice.canvas.none-yet-note"}}
+            @emptyStateIcon="file-lines"
+            @emptyStateAction={{hash label=(t "invoice.bill.an-order") onClick=this.invoiceActions.billOrder}}
             @controller={{this}}
         />
     {{/if}}

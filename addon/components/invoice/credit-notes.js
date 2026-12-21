@@ -82,6 +82,14 @@ export default class InvoiceCreditNotesComponent extends Component {
         return issueCreditNote(this, this.args.invoice, () => this.changed());
     }
 
+    @action async download(note) {
+        try {
+            await this.fetch.download(`credit-notes/${note.id}/pdf`, {}, { fileName: `credit-note-${note.number}.pdf`, mimeType: 'application/pdf', namespace: 'ledger/int/v1' });
+        } catch (error) {
+            this.notifications.serverError(error);
+        }
+    }
+
     @action async retry(note) {
         try {
             const { credit_note: after } = await this.fetch.post(`credit-notes/${note.id}/refund`, {}, { namespace: 'ledger/int/v1' });

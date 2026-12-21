@@ -7,6 +7,7 @@ use Fleetbase\Ledger\Http\Controllers\LedgerResourceController;
 use Fleetbase\Ledger\Models\CreditNote;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Services\CreditNoteService;
+use Fleetbase\Ledger\Support\InvoicePdf;
 use Fleetbase\Ledger\Support\Permissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -101,6 +102,18 @@ class CreditNoteController extends LedgerResourceController
         }
 
         return response()->json(['credit_note' => $service->show($service->refund($note))]);
+    }
+
+    /** The credit note as a file. */
+    #[SkipAuthorizationCheck]
+    public function pdf(string $id)
+    {
+        if ($why = Permissions::refusal('view')) {
+            return response()->error($why, 403);
+        }
+        $note = $this->note($id);
+
+        return InvoicePdf::creditNote($note)->download(InvoicePdf::creditNoteFilename($note));
     }
 
     private function invoice(string $id): Invoice

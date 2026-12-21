@@ -65,6 +65,7 @@
                                             "credit-note.not-posted"
                                         }}</dd></div>{{/unless}}
                         </dl>
+                        <button type="button" class="ledger-iv-button" {{on "click" (fn this.download note)}} data-test-credit-note-download>{{t "invoice.sheet.download"}}</button>
                         {{#if note.canRetry}}
                             <button type="button" class="ledger-iv-button" {{on "click" (fn this.retry note)}}>{{t "credit-note.retry-refund"}}</button>
                         {{/if}}

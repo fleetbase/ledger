@@ -20,6 +20,9 @@ class InvoiceActivity extends Model
     public const SENT        = 'sent';
     public const REMINDED    = 'reminded';
     public const MARKED_SENT = 'marked_sent';
+    public const RECEIPT     = 'receipt';
+    public const STATEMENT   = 'statement';
+    public const CREDIT_USED = 'credit_used';
 
     protected $table = 'ledger_invoice_activities';
 

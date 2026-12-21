@@ -3,6 +3,7 @@
 namespace Fleetbase\Ledger\Support;
 
 use Fleetbase\FleetOps\Support\LabelPdf;
+use Fleetbase\Ledger\Models\CreditNote;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Models\Company;
 use Fleetbase\Models\Template;
@@ -52,17 +53,58 @@ class InvoicePdf
         return 'invoice-' . ($invoice->number ?: $invoice->public_id) . '.pdf';
     }
 
+    /** A credit note, on the same page as its invoice. */
+    public static function creditNote(CreditNote $note)
+    {
+        $note->loadMissing('items');
+        $invoice = Invoice::where('uuid', $note->invoice_uuid)->firstOrFail();
+        $money   = fn ($amount) => static::money((int) $amount, strtoupper((string) ($note->currency ?: 'USD')));
+
+        return static::write(view('ledger::pdf.invoice', array_merge(static::page($invoice), [
+            'title'    => 'Credit note',
+            'number'   => $note->number,
+            'stamp'    => null,
+            'issued'   => $note->date?->format('j M Y'),
+            'due'      => null,
+            'against'  => $invoice->number,
+            'items'    => $note->items->map(fn ($item) => [
+                'description' => $item->description,
+                'quantity'    => $item->quantity,
+                'price'       => $money($item->unit_price),
+                'tax'         => (float) $item->tax_rate ? (float) $item->tax_rate . '%' : null,
+                'amount'      => $money($item->amount),
+            ])->all(),
+            'taxLabel' => 'Tax',
+            'subtotal' => $money($note->subtotal),
+            'tax'      => $money($note->tax),
+            'paid'     => null,
+            'credit'   => null,
+            'dueLabel' => 'Credited',
+            'balance'  => $money($note->total_amount),
+            'notes'    => $note->reason,
+            'terms'    => null,
+        ]))->render(), 'a4');
+    }
+
+    public static function creditNoteFilename(CreditNote $note): string
+    {
+        return 'credit-note-' . $note->number . '.pdf';
+    }
+
     /** What the plain page shows. */
     public static function page(Invoice $invoice): array
     {
         $invoice->loadMissing(['customer', 'items', 'order.trackingNumber']);
-        $money  = fn ($amount) => Utils::moneyFormat((int) $amount, strtoupper((string) ($invoice->currency ?: 'USD')));
+        $money  = fn ($amount) => static::money((int) $amount, strtoupper((string) ($invoice->currency ?: 'USD')));
         $isVoid = InvoiceEvents::isVoidStatus($invoice->status);
         $rates  = $invoice->items->map(fn ($item) => (float) $item->tax_rate)->filter()->unique();
         $credit = $isVoid ? 0 : max(0, (int) $invoice->total_amount - (int) $invoice->amount_paid - (int) $invoice->balance);
 
         return [
             'company'  => Company::where('uuid', $invoice->company_uuid)->first()?->name,
+            'title'    => 'Invoice',
+            'dueLabel' => 'Amount due',
+            'against'  => null,
             'number'   => $invoice->number ?: $invoice->public_id,
             'stamp'    => $isVoid ? 'Void' : (['paid' => 'Paid', 'refunded' => 'Refunded'][$invoice->status] ?? null),
             'customer' => ['name' => data_get($invoice, 'customer.name'), 'email' => data_get($invoice, 'customer.email')],
@@ -101,5 +143,15 @@ class InvoicePdf
         $copy->context_type = 'invoice';
 
         return $copy;
+    }
+
+    /** Some gateways pay in currencies of their own, which the money library does not know. */
+    protected static function money(int $amount, string $currency): string
+    {
+        try {
+            return Utils::moneyFormat($amount, $currency);
+        } catch (\Throwable) {
+            return $currency . ' ' . number_format($amount / 100, 2);
+        }
     }
 }

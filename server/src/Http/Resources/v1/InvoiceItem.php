@@ -25,6 +25,7 @@ class InvoiceItem extends FleetbaseResource
             'public_id'    => $this->public_id,
             // ── Ownership ──────────────────────────────────────────────────
             'invoice_uuid' => $this->when($isInternal, $this->invoice_uuid),
+            'order_uuid'   => $this->when((bool) $this->order_uuid, $this->order_uuid),
             // ── Line item details ──────────────────────────────────────────
             'description'  => $this->description,
             'quantity'     => $this->quantity,

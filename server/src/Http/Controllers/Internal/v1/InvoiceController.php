@@ -129,6 +129,7 @@ class InvoiceController extends LedgerResourceController
             'payment_method' => 'nullable|string',
             'reference'      => 'nullable|string',
             'paid_at'        => 'nullable|date',
+            'email_receipt'  => 'nullable|boolean',
         ]);
 
         $invoice = Invoice::where('company_uuid', session('company'))
@@ -142,7 +143,17 @@ class InvoiceController extends LedgerResourceController
             'origin'         => 'manual',
         ]);
 
-        return new InvoiceResource($invoice->load(['customer', 'items', 'template']));
+        // The payment is recorded whether or not the email goes; the answer says which.
+        $receipt = [];
+        if ($request->boolean('email_receipt')) {
+            try {
+                $receipt = ['receipt' => ['sent_to' => app(InvoiceService::class)->sendReceipt($invoice, null, null, session('user'))]];
+            } catch (\Throwable $e) {
+                $receipt = ['receipt' => ['error' => $e instanceof \InvalidArgumentException ? $e->getMessage() : 'The mail server did not take it.']];
+            }
+        }
+
+        return (new InvoiceResource($invoice->load(['customer', 'items', 'template'])))->additional($receipt);
     }
 
     /**
@@ -352,6 +363,8 @@ class InvoiceController extends LedgerResourceController
                 'id'         => $activity->uuid,
                 'event'      => $activity->event,
                 'to'         => data_get($activity->meta, 'to'),
+                'amount'     => data_get($activity->meta, 'amount'),
+                'number'     => data_get($activity->meta, 'number'),
                 'cc'         => (array) data_get($activity->meta, 'cc', []),
                 'by'         => $activity->user?->name,
                 'created_at' => $activity->created_at?->toISOString(),
@@ -723,6 +736,9 @@ class InvoiceController extends LedgerResourceController
                         'unit_price'  => data_get($itemData, 'unit_price', 0),
                         'tax_rate'    => data_get($itemData, 'tax_rate', 0),
                     ]);
+                    if ($order = $this->ownOrder($invoice, data_get($itemData, 'order_uuid'))) {
+                        $existing->order_uuid = $order;
+                    }
                     $existing->calculateAmount();
                     $existing->save();
 
@@ -736,6 +752,9 @@ class InvoiceController extends LedgerResourceController
                     'unit_price'   => data_get($itemData, 'unit_price', 0),
                     'tax_rate'     => data_get($itemData, 'tax_rate', 0),
                 ]);
+                if ($order = $this->ownOrder($invoice, data_get($itemData, 'order_uuid'))) {
+                    $item->order_uuid = $order;
+                }
                 $item->calculateAmount();
                 $item->save();
 
@@ -747,5 +766,11 @@ class InvoiceController extends LedgerResourceController
         $invoice->items()
             ->whereNotIn('uuid', $incomingUuids)
             ->delete();
+    }
+
+    /** The order a line says it is for, when it is one of the same company's. */
+    protected function ownOrder(Invoice $invoice, ?string $uuid): ?string
+    {
+        return $uuid ? \Fleetbase\FleetOps\Models\Order::where('company_uuid', $invoice->company_uuid)->where('uuid', $uuid)->value('uuid') : null;
     }
 }

@@ -50,7 +50,7 @@ module('Unit | Controller | billing/invoices/index | canvas (S4)', function (hoo
         assert.strictEqual(monthPeriod().id.length, 7, 'now by default');
     });
 
-    test('it follows the shell; the pill has List, To do and Aging, and Aging opens the report', function (assert) {
+    test('it follows the shell; the pill has List, To do and Aging, and each opens in the window', function (assert) {
         const controller = this.owner.lookup('controller:billing/invoices/index');
         assert.false(controller.isCanvas);
         shellState.explicitLayout = 'canvas';
@@ -65,7 +65,7 @@ module('Unit | Controller | billing/invoices/index | canvas (S4)', function (hoo
         controller.switchView('list');
         assert.strictEqual(controller.view, 'list');
         controller.switchView('aging');
-        assert.deepEqual(this.went, ['console.ledger.reports.ar-aging']);
+        assert.strictEqual(controller.view, 'aging');
 
         controller.createInvoice();
         assert.strictEqual(this.created, 1);

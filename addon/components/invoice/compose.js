@@ -43,6 +43,8 @@ class LineRow {
 export default class InvoiceComposeComponent extends InvoiceLineItemsComponent {
     @service currentUser;
     @service intl;
+    @service invoiceActions;
+    @service modalsManager;
 
     @tracked currency = this.args.resource?.currency ?? 'USD';
     /** The order picked here, or a stand-in for the one the invoice already has. */
@@ -212,13 +214,18 @@ export default class InvoiceComposeComponent extends InvoiceLineItemsComponent {
         invoice.order_public_id = order?.public_id ?? null;
         invoice.order_tracking_number = order?.tracking ?? null;
 
-        // An invoice without a customer takes the order's.
+        await this.takeCustomer(order);
+    }
+
+    /** An invoice without a customer takes the order's. */
+    async takeCustomer(order) {
+        const invoice = this.args.resource;
         const customerId = order?.customer_uuid;
         if (customerId && !invoice.customerName) {
             try {
                 const found = await this.store.query('customer', { query: order.customer_name ?? order.customer?.get?.('name') ?? '', limit: 25 });
                 const customer = Array.from(found).find((entry) => entry.id === customerId);
-                if (customer && this.order === order && !invoice.customerName) {
+                if (customer && !invoice.customerName && (!this.order || this.order.id === order.id)) {
                     this.setCustomer(customer);
                 }
             } catch {
@@ -275,6 +282,82 @@ export default class InvoiceComposeComponent extends InvoiceLineItemsComponent {
         this.addItem();
         this.items.at(-1).tax_rate = rate;
         this.hasTouched = true;
+    }
+
+    /** Puts lines on the invoice after the ones that are there; the empty first line makes room. */
+    addWritten(lines) {
+        this.hasTouched = true;
+        const blank = this.items.filter(isBlank);
+        const written = lines.map(({ description, quantity = 1, unit_price: price = 0, tax_rate: rate = 0, order_uuid: order = null }) =>
+            this.store.createRecord('ledger-invoice-item', { invoice: this.args.resource, description, quantity, unit_price: String(price), tax_rate: rate, order_uuid: order })
+        );
+        this.items = [...this.items.filter((item) => !isBlank(item)), ...written];
+        blank.forEach((item) => (item.isNew ? item.unloadRecord() : item.deleteRecord()));
+    }
+
+    /** The orders its lines are for already. */
+    get billedOrders() {
+        return [...new Set([this.args.resource?.order_uuid, ...this.items.map((item) => item.order_uuid)].filter(Boolean))];
+    }
+
+    /** Pick delivered orders and charge for them here. */
+    @action addFromOrders() {
+        const invoice = this.args.resource;
+        const isStarted = this.items.some((item) => !isBlank(item));
+        return this.invoiceActions.pickOrders({
+            customer: invoice.customerName ? invoice.customer_uuid : null,
+            currency: isStarted ? this.currency : null,
+            leaveOut: this.billedOrders,
+            use: (orders) => this.takeOrders(orders, isStarted),
+        });
+    }
+
+    takeOrders(orders, isStarted = false) {
+        const invoice = this.args.resource;
+        const isOnlyOne = orders.length === 1 && this.billedOrders.length === 0;
+        if (!isStarted && orders[0].currency !== this.currency) {
+            this.setCurrency(orders[0].currency);
+        }
+        this.addWritten(
+            orders.flatMap((order) => order.lines.map((line) => ({ ...line, order_uuid: order.id, description: isOnlyOne ? line.description : `${order.label}: ${line.description}` })))
+        );
+        if (isOnlyOne) {
+            this.setOrder({
+                id: orders[0].id,
+                uuid: orders[0].id,
+                public_id: orders[0].public_id,
+                tracking: orders[0].label,
+                customer_uuid: orders[0].customer_uuid,
+                customer_name: orders[0].customer_name,
+            });
+        } else {
+            // Its lines say which orders it is for
+            if (invoice.order_uuid) {
+                this.items.filter((item) => !item.order_uuid).forEach((item) => (item.order_uuid = invoice.order_uuid));
+            }
+            this.order = null;
+            invoice.order_uuid = null;
+            invoice.order_public_id = null;
+            invoice.order_tracking_number = null;
+            this.takeCustomer(orders[0]);
+        }
+    }
+
+    /** Charges kept from other invoices, to add here, and a way to keep these. */
+    @action openSavedCharges() {
+        return this.modalsManager.show('modals/saved-charges', {
+            title: this.intl.t('invoice.charge.title'),
+            modalClass: 'ledger-ie-modal',
+            hideAcceptButton: true,
+            declineButtonText: this.intl.t('invoice.charge.done'),
+            currency: this.currency,
+            lines: this.paperItems.map((item) => ({
+                description: item.description?.trim(),
+                unit_price: Math.round(item.computedAmount / Math.max(1, Number(item.quantity) || 1)),
+                tax_rate: Number(item.tax_rate) || 0,
+            })),
+            onAdd: (charge) => this.addWritten([charge]),
+        });
     }
 
     @action removeLine(item) {

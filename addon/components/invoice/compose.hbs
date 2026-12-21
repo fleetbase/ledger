@@ -143,10 +143,14 @@
                     </div>
                 {{/each}}
                 {{#if this.problem}}<p class="ledger-iv-late" role="alert" data-test-invoice-compose-problem>{{this.problem}}</p>{{/if}}
-                <button type="button" class="ledger-iv-link ledger-ic-add" {{on "click" this.addLine}} data-test-invoice-compose-add>
-                    <FaIcon @icon="plus" @size="xs" aria-hidden="true" />
-                    {{t "invoice.form.add-line"}}
-                </button>
+                <div class="ledger-ic-adds">
+                    <button type="button" class="ledger-iv-link ledger-ic-add" {{on "click" this.addLine}} data-test-invoice-compose-add>
+                        <FaIcon @icon="plus" @size="xs" aria-hidden="true" />
+                        {{t "invoice.form.add-line"}}
+                    </button>
+                    <button type="button" class="ledger-iv-link ledger-ic-add" {{on "click" this.addFromOrders}} data-test-invoice-compose-from-order>{{t "invoice.form.add-from-order"}}</button>
+                    <button type="button" class="ledger-iv-link ledger-ic-add" {{on "click" this.openSavedCharges}} data-test-invoice-compose-saved>{{t "invoice.form.add-saved"}}</button>
+                </div>
                 <dl class="ledger-iv-totals">
                     <div><dt>{{t "invoice.canvas.subtotal"}}</dt><dd>{{format-currency this.subtotal this.currency}}</dd></div>
                     <div><dt>{{this.taxLabel}}</dt><dd>{{format-currency this.tax this.currency}}</dd></div>

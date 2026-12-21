@@ -20,6 +20,8 @@ export default class LedgerInvoiceModel extends Model {
     @attr('string') order_public_id;
     @attr('string') order_tracking_number;
     @attr('boolean') order_deleted;
+    /** Every order it bills, `{ id, label }`, when that is more than one. */
+    @attr('raw') orders;
     @attr('string') transaction_uuid;
     @attr('string') template_uuid;
 
@@ -45,6 +47,7 @@ export default class LedgerInvoiceModel extends Model {
     @attr('date') paid_at;
     @attr('date') sent_at;
     @attr('date') viewed_at;
+    @attr('date') reminded_at;
     @attr('date') created_at;
     @attr('date') updated_at;
 
@@ -69,7 +72,10 @@ export default class LedgerInvoiceModel extends Model {
     }
 
     /** What the order is called: its tracking number, else its id. Never its internal uuid. */
-    @computed('order_tracking_number', 'order_public_id') get orderTrackingLabel() {
+    @computed('order_public_id', 'order_tracking_number', 'orders.length') get orderTrackingLabel() {
+        if (this.orders?.length > 1) {
+            return `${this.orders[0].label} +${this.orders.length - 1}`;
+        }
         return this.order_tracking_number ?? this.order_public_id ?? null;
     }
 

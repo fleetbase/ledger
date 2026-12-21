@@ -13,7 +13,7 @@
     <div class="ledger-paper-facts">
         <div>
             <span class="ledger-paper-label">{{t "invoice.canvas.bill-to"}}</span>
-            <strong class="ledger-paper-value">{{or @invoice.customerName (t "invoice.form.choose-customer")}}</strong>
+            <strong class="ledger-paper-value">{{or @invoice.customerName (if @company "—" (t "invoice.form.choose-customer"))}}</strong>
             {{#if @invoice.customerEmail}}<span class="ledger-paper-value is-plain">{{@invoice.customerEmail}}</span>{{/if}}
         </div>
         <div>

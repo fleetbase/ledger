@@ -87,6 +87,7 @@ class InvoiceFilter extends Filter
 
         $this->builder->where(function ($query) use ($order) {
             $query->where('order_uuid', $order)
+                ->orWhereHas('items', fn ($items) => $items->where('order_uuid', $order))
                 ->orWhereHas('order', function ($orderQuery) use ($order) {
                     $orderQuery->where('uuid', $order)
                         ->orWhere('public_id', $order)
