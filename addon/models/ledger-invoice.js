@@ -1,6 +1,7 @@
 import Model, { attr, belongsTo, hasMany } from '@ember-data/model';
 import { computed } from '@ember/object';
 import { format as formatDate, formatDistanceToNow, isValid as isValidDate } from 'date-fns';
+import { isVoid } from '../utils/invoice-state';
 
 export default class LedgerInvoiceModel extends Model {
     // -------------------------------------------------------------------------
@@ -85,6 +86,11 @@ export default class LedgerInvoiceModel extends Model {
     // @computed on 'customer.name' etc. correctly tracks the async proxy.
     @computed('customer.{name,isFulfilled}') get customerName() {
         return this.customer?.get('name') ?? null;
+    }
+
+    /** What is still asked for: nothing once it is void. */
+    @computed('balance', 'status') get owed() {
+        return isVoid(this) ? 0 : Number(this.balance ?? 0);
     }
 
     @computed('customer.{email,isFulfilled}') get customerEmail() {

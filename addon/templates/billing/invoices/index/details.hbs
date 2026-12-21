@@ -1,17 +1,21 @@
 {{#if this.isCanvas}}
-    {{! S4: on the canvas the invoice opens as its document beside the list. }}
-    <Invoice::DocumentPane
-        @invoice={{@model}}
+    {{! On the canvas the invoice is a sheet over the list; what is long opens beside it. }}
+    <Layout::Resource::Panel
+        @resource={{@model}}
         @controller={{this}}
-        @tabs={{this.canvasTabs}}
-        @onEdit={{this.editInvoice}}
-        @onDownload={{this.downloadPdf}}
-        @sendLabel={{this.sendLabel}}
-        @onSend={{this.confirmSend}}
-        @canRecordPayment={{this.canRecordPayment}}
-        @onRecordPayment={{this.recordPayment}}
-        @moreItems={{this.canvasMoreItems}}
-    />
+        @headerTitle={{@model.number}}
+        @headerComponent={{component "invoice/sheet-header"}}
+        @onPressCancel={{transition-to "billing.invoices.index"}}
+        @onOverlayReady={{fn (mut this.overlay)}}
+        @sheetWidth="xl"
+        @bodyClass="no-scroll"
+        class="ledger-iv-sheet"
+    >
+        {{! Keyed by invoice: another one starts afresh. }}
+        {{#each (array @model) key="id" as |invoice|}}
+            <Invoice::Sheet @invoice={{invoice}} @controller={{this}} />
+        {{/each}}
+    </Layout::Resource::Panel>
 {{else}}
     <Layout::Resource::Panel
         @registry="ledger:invoice:details"

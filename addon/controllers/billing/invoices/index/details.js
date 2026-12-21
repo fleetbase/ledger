@@ -4,14 +4,10 @@ import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
 import { registeredPanelTabs, registeredTabs } from '../../../../utils/extension-registry';
 import { shellState } from '@fleetbase/ember-ui/services/shell';
-import formatCurrency from '@fleetbase/ember-ui/utils/format-currency';
-import { issueCreditNote } from '../../../../utils/credit-notes';
-
-const OPEN_STATUSES = ['sent', 'viewed', 'overdue', 'partial'];
+import { canCorrect, canEdit, canRecordPayment, canVoid } from '../../../../utils/invoice-state';
 
 export default class BillingInvoicesIndexDetailsController extends Controller {
     @service('universe/menu-service') menuService;
-    @service universe;
     @service notifications;
     @service modalsManager;
     @service fetch;
@@ -40,64 +36,23 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         ];
     }
 
-    /** S4: on the canvas the invoice is a document with a toolbar instead of a panel. */
+    /** On the canvas the invoice is a sheet over the list, with what is long beside it. */
     get isCanvas() {
         return shellState.isCanvas;
     }
 
-    /** A draft is sent; an open invoice gets a reminder (sending it again); others neither. */
-    get sendLabel() {
-        const status = this.model?.status;
-
-        if (status === 'draft') {
-            return this.intl.t('invoice.canvas.send');
-        }
-
-        return OPEN_STATUSES.includes(status) ? this.intl.t('invoice.canvas.send-reminder') : null;
-    }
-
-    get canRecordPayment() {
-        return OPEN_STATUSES.includes(this.model?.status);
-    }
-
-    /** The tabs other extensions add to an invoice, drawn in the canvas pane itself. */
-    get canvasTabs() {
+    /** The pages other extensions add to an invoice, each opened beside it. */
+    get extensionPages() {
         return registeredPanelTabs(this.menuService, 'ledger:component:invoice:details');
     }
 
-    /** Opens the invoice's form; nothing for an invoice that can no longer change. */
-    get editInvoice() {
-        return this.actionButtons.find((button) => button.id === 'edit')?.onClick ?? null;
+    @action editInvoice() {
+        return this.hostRouter.transitionTo('console.ledger.billing.invoices.index.edit', this.model.id);
     }
 
-    /** The panel's dropdown items for the toolbar's More menu. */
-    get canvasMoreItems() {
-        const items = [];
-        const more = this.actionButtons.find((button) => button.id === 'more');
-
-        for (const item of more?.items ?? []) {
-            if (item.separator) {
-                items.push({ separator: true });
-            } else if (!['send-invoice', 'record-payment'].includes(item.id)) {
-                items.push({ label: item.text, action: item.fn });
-            }
-        }
-
-        return items;
-    }
-
-    @action async downloadPdf() {
-        const invoice = this.model;
-
-        try {
-            await this.fetch.download(
-                `invoices/${invoice.id}/render-pdf`,
-                {},
-                { method: 'POST', fileName: `invoice-${invoice.number ?? invoice.id}.pdf`, mimeType: 'application/pdf', namespace: 'ledger/int/v1' }
-            );
-        } catch (error) {
-            this.notifications.serverError(error);
-        }
+    /** Ask what is wrong with it, with the ways this page has to put it right. */
+    @action correctInvoice() {
+        return this.invoiceActions.correct(this.model, { edit: canEdit(this.model) ? this.editInvoice : null, refund: this.canIssueRefund ? this.issueRefund : null });
     }
 
     get actionButtons() {
@@ -117,14 +72,14 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
 
         // Edit — individual button, available for open invoice statuses.
-        if (!['paid', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled'].includes(invoice?.status)) {
+        if (canEdit(invoice)) {
             buttons.push({
                 id: 'edit',
                 label: 'Edit',
                 icon: 'pencil',
                 type: 'default',
                 helpText: this.intl.t('invoice.actions.edit'),
-                onClick: () => this.hostRouter.transitionTo('console.ledger.billing.invoices.index.edit', invoice.id),
+                onClick: this.editInvoice,
             });
         }
 
@@ -142,7 +97,7 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
 
         // Record Payment — for open / overdue / partially-paid invoices.
-        if (['sent', 'viewed', 'overdue', 'partial'].includes(invoice?.status)) {
+        if (canRecordPayment(invoice)) {
             dropdownItems.push({
                 id: 'record-payment',
                 text: this.intl.t('invoice.actions.record-payment'),
@@ -182,7 +137,7 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
 
         // Void — for any non-terminal status.
-        if (!['paid', 'credited', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled'].includes(invoice?.status)) {
+        if (canVoid(invoice)) {
             dropdownItems.push({
                 id: 'void-invoice',
                 text: this.intl.t('invoice.actions.void'),
@@ -234,54 +189,19 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
 
     /** Anything issued and not void can be credited; a draft is edited instead. */
     get canIssueCreditNote() {
-        return !['draft', 'credited', 'void', 'voided', 'cancelled', 'canceled'].includes(this.model?.status);
+        return canCorrect(this.model);
     }
 
     @action issueCreditNote() {
-        return issueCreditNote(this, this.model, async () => {
-            await this.model.reload();
-            this.hostRouter.refresh();
-        });
+        return this.invoiceActions.issueCreditNote(this.model);
     }
 
     get hasRefunds() {
         return Boolean(this.refundRows.length > 0 || this.model?.meta?.last_taler_refund_uri || this.refundedAmount > 0);
     }
 
-    /** On the canvas: say who the email goes to before it goes. */
-    @action confirmSend() {
-        const invoice = this.model;
-        const email = invoice.customerEmail;
-
-        if (!email) {
-            this.notifications.warning(this.intl.t('invoice.canvas.no-email', { customer: invoice.customerName ?? this.intl.t('invoice.canvas.the-customer') }));
-            return;
-        }
-
-        this.modalsManager.confirm({
-            title: this.intl.t('invoice.canvas.send-title', { number: invoice.number }),
-            body: this.intl.t('invoice.canvas.send-body', { email, amount: formatCurrency(invoice.balance, invoice.currency) }),
-            acceptButtonText: this.sendLabel,
-            acceptButtonIcon: 'paper-plane',
-            confirm: async (modal) => {
-                modal.startLoading();
-                await this.sendInvoice();
-                modal.done();
-            },
-        });
-    }
-
-    @action async sendInvoice() {
-        const invoice = this.model;
-        try {
-            await this.fetch.post(`invoices/${invoice.id}/send`, {}, { namespace: 'ledger/int/v1' });
-            this.notifications.success('Invoice sent successfully.');
-            await this.reloadInvoice(invoice);
-            this.universe.trigger('ledger.invoice.sent', invoice);
-            this.hostRouter.refresh();
-        } catch (error) {
-            this.notifications.serverError(error);
-        }
+    @action sendInvoice() {
+        return this.invoiceActions.confirmSend(this.model);
     }
 
     @action recordPayment() {
@@ -491,38 +411,7 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
     }
 
-    /**
-     * Bring the record up to date before other extensions are told about a
-     * change, so listeners read the new status. The request it follows has
-     * already succeeded, so a failed reload is not an error to show.
-     */
-    async reloadInvoice(invoice) {
-        try {
-            await invoice.reload();
-        } catch {
-            // The route refresh that follows loads the invoice again.
-        }
-    }
-
-    @action async voidInvoice() {
-        const invoice = this.model;
-        this.modalsManager.confirm({
-            title: `Void Invoice ${invoice.number}?`,
-            body: 'This will mark the invoice as void and cannot be undone.',
-            confirm: async (modal) => {
-                modal.startLoading();
-                try {
-                    await this.fetch.post(`invoices/${invoice.id}/void`, {}, { namespace: 'ledger/int/v1' });
-                    this.notifications.success('Invoice voided.');
-                    await this.reloadInvoice(invoice);
-                    this.universe.trigger('ledger.invoice.voided', invoice);
-                    this.hostRouter.refresh();
-                    modal.done();
-                } catch (error) {
-                    this.notifications.serverError(error);
-                    modal.stopLoading();
-                }
-            },
-        });
+    @action voidInvoice() {
+        return this.invoiceActions.voidInvoice(this.model);
     }
 }

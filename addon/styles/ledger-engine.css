@@ -363,6 +363,50 @@ body[data-theme='dark'] .ledger-dashboard-page {
     white-space: nowrap;
 }
 
+/* Invoices: the tables in the sheet, and the list's money columns. */
+td:has(> .ledger-iv-money),
+td:has(> div > .ledger-iv-money) {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.ledger-iv-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+}
+
+.ledger-iv-table th,
+.ledger-iv-table td {
+    padding: 8px 0 8px 14px;
+    border-bottom: 1px solid var(--fb-border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.ledger-iv-table th {
+    padding-top: 2px;
+    color: var(--fb-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ledger-iv-table th:first-child,
+.ledger-iv-table td:first-child {
+    padding-left: 0;
+}
+
+.ledger-iv-table .is-end {
+    text-align: right;
+}
+
+.ledger-iv-table .is-name {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .ledger-gateway-connections-panel .table-wrapper table tbody tr td,
 .ledger-gateway-connections-panel .next-table-wrapper table tbody tr td {
     vertical-align: middle;
@@ -858,370 +902,16 @@ body[data-theme='dark'] .ledger-gateway-kpi-accent-rose .ledger-gateway-kpi-icon
     border-color: #f87171;
 }
 
-/* ── Invoices on the canvas (S4) ─────────────────────────────────────────
-   A 540px list card (tiles, header, 50px rows) and the open invoice's
-   document on a desk beside it, 12px apart, filling the content area. */
-.ledger-invoices-canvas {
-    display: flex;
-    gap: 12px;
-    height: 100%;
-    min-height: 0;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-}
-
-.ledger-invoice-list {
-    display: flex;
-    flex: 0 0 540px;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-    border: 1px solid var(--fb-border);
-    border-radius: 16px;
-    background-color: var(--fb-surface);
-    box-shadow: 0 6px 20px rgb(15 23 42 / 6%);
-}
-
-.ledger-invoices-canvas-pane {
-    display: flex;
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 0;
-}
-
-.ledger-invoice-list-tiles {
-    flex: none;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--fb-border);
-}
-
-.ledger-invoice-list-tile {
-    display: flex;
-    flex-direction: column;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background-color: var(--fb-subtle);
-}
-
-.ledger-invoice-list-tile-label {
-    color: var(--fb-muted);
-    font-size: 11.5px;
-}
-
-.ledger-invoice-list-tile-value {
-    font-size: 18px;
-}
-
-.ledger-invoice-list-tile.is-danger {
-    background-color: #fef2f2;
-}
-
-.ledger-invoice-list-tile.is-danger .ledger-invoice-list-tile-label,
-.ledger-invoice-list-tile.is-danger .ledger-invoice-list-tile-value {
-    color: #991b1b;
-}
-
-.ledger-invoice-list-tile.is-success {
-    background-color: #f0fdf4;
-}
-
-.ledger-invoice-list-tile.is-success .ledger-invoice-list-tile-label,
-.ledger-invoice-list-tile.is-success .ledger-invoice-list-tile-value {
-    color: #166534;
-}
-
-.ledger-invoice-list-head,
-.ledger-invoice-list-row {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr) 70px 90px 82px;
-    gap: 8px;
-    align-items: center;
-    padding: 0 16px;
-}
-
-.ledger-invoice-list-head {
-    flex: none;
-    height: 34px;
-    border-bottom: 1px solid var(--fb-border);
-    background-color: var(--fb-subtle);
-    color: var(--fb-muted);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-}
-
-.ledger-invoice-list .is-end {
-    text-align: right;
-}
-
-.ledger-invoice-list-rows {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: thin;
-}
-
-.ledger-invoice-list-row,
-.ledger-invoice-list-row:hover {
-    height: 50px;
-    border-bottom: 1px solid var(--fb-border);
-    color: var(--fb-text);
-    text-decoration: none;
-}
-
-.ledger-invoice-list-row:hover {
-    background-color: var(--fb-subtle);
-}
-
-.ledger-invoice-list-row.active {
-    background-color: #f0fdf4;
-    box-shadow: inset 3px 0 0 #16a34a;
-}
-
-.ledger-invoice-list-number {
-    font-weight: 600;
-}
-
-.ledger-invoice-list-customer {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.ledger-invoice-list-customer-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ledger-invoice-list-customer-sub,
-.ledger-invoice-list-muted {
-    color: var(--fb-muted);
-    font-size: 11.5px;
-}
-
-.ledger-invoice-list-customer-sub {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ledger-invoice-list-muted {
-    font-size: 13px;
-}
-
-.ledger-invoice-list-status {
-    justify-self: start;
-    padding: 2px 8px;
-    border-radius: 99px;
-    font-size: 11px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.ledger-invoice-list-status.is-info {
-    background-color: var(--fb-info-subtle);
-    color: var(--fb-info);
-}
-
-.ledger-invoice-list-status.is-success {
-    background-color: var(--fb-ok-subtle);
-    color: var(--fb-ok);
-}
-
-.ledger-invoice-list-status.is-danger {
-    background-color: var(--fb-critical-subtle);
-    color: var(--fb-critical);
-}
-
-.ledger-invoice-list-status.is-muted {
-    background-color: var(--fb-subtle);
-    color: var(--fb-muted);
-}
-
-.ledger-invoice-list-empty {
-    padding: 24px 16px;
-    color: var(--fb-muted);
-    text-align: center;
-}
-
-.ledger-document-pane {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    border: 1px solid #d5dce6;
-    border-radius: 16px;
-    background-color: #e2e7ee;
-}
-
-.ledger-document-pane.is-empty {
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    color: var(--fb-muted);
-}
-
-.ledger-document-pane-header {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 4px;
-    padding: 14px 16px 0;
-    border-bottom: 1px solid var(--fb-border);
-    background-color: var(--fb-surface);
-}
-
-.ledger-document-pane-identity {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.ledger-document-pane-number {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-}
-
-.ledger-document-pane-balance {
-    margin-left: auto;
-    font-size: 16px;
-}
-
-.ledger-document-pane-note {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
-    color: var(--fb-muted);
-    font-size: 12.5px;
-}
-
-.ledger-document-pane-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 8px;
-}
-
-.ledger-document-pane-tabs {
-    display: flex;
-    gap: 18px;
-    margin-top: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-body .ledger-document-pane-tab {
-    flex: none;
-    height: 38px;
-    padding: 0;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--fb-muted);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-body .ledger-document-pane-tab:hover {
-    color: var(--fb-text);
-}
-
-body .ledger-document-pane-tab[aria-selected='true'] {
-    border-bottom-color: var(--fb-accent);
-    color: var(--fb-text);
-}
-
-body .ledger-document-pane-tab:focus-visible {
-    outline: 2px solid var(--fb-focus);
-    outline-offset: -2px;
-}
-
-.ledger-document-pane-body .field-value,
-.ledger-document-pane-body .field-value * {
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    white-space: normal;
-}
-
-.ledger-document-pane-body .field-info-container {
-    min-width: 0;
-}
-
-.ledger-document-pane-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-    background-color: var(--fb-surface);
-}
-
-.ledger-invoice-list-filters {
-    display: flex;
-    flex: none;
-    gap: 8px;
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--fb-border);
-}
-
-body .ledger-invoice-list-search {
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 32px;
-    padding: 0 12px;
-    border: 1px solid var(--fb-border);
-    border-radius: 9px;
-    background-color: var(--fb-surface);
-    color: var(--fb-text);
-    font-size: 13px;
-}
-
-body .ledger-invoice-list-filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-body .ledger-document-pane-button {
-    height: 32px;
-    padding: 0 12px;
-    border: 1px solid #cbd3df;
-    border-radius: 9px;
-    background-color: #fff;
-    color: var(--fb-text);
-    font-size: 13px;
-    cursor: pointer;
-}
-
-body .ledger-document-pane-button.is-primary {
-    padding: 0 14px;
-    border: 0;
-    background-color: #16a34a;
-    color: #fff;
-    font-weight: 600;
-}
-
-body .ledger-document-pane-more-trigger {
-    width: 32px;
-    padding: 0;
-    justify-content: center;
-}
-
+/* The page a customer gets: paper, in light and dark. */
 .ledger-document-pane-desk {
     container-type: inline-size;
     display: flex;
     flex: 1 1 auto;
     justify-content: center;
     min-height: 0;
-    padding: 22px;
+    min-width: 0;
+    padding: 16px;
+    background-color: var(--fb-subtle);
     overflow: auto;
 }
 
@@ -1266,8 +956,8 @@ body .ledger-document-pane-more-trigger {
     width: 34px;
     height: 34px;
     border-radius: 8px;
-    background-color: #eab308;
-    color: #422006;
+    background-color: #dbeafe;
+    color: #1d4ed8;
     font-weight: 700;
 }
 
@@ -1284,7 +974,7 @@ body .ledger-document-pane-more-trigger {
 }
 
 .ledger-paper-label,
-.ledger-paper-totals dt {
+.ledger-paper-totals > div {
     color: #526077;
 }
 
@@ -1370,57 +1060,1015 @@ body .ledger-document-pane-more-trigger {
 
 .ledger-paper-totals dd {
     margin: 0;
+    color: #0f172a;
 }
 
 .ledger-paper-totals .is-total {
     padding-top: 8px;
     border-top: 1px solid #e3e8ef;
+    color: #0f172a;
     font-size: 15px;
     font-weight: 700;
 }
 
-.ledger-paper-totals .is-total dt {
-    color: #0f172a;
+.ledger-paper-foot {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px;
 }
 
-.ledger-invoices-period-trigger {
-    border: 1px solid var(--fb-border);
+.ledger-paper-stamp {
+    align-self: flex-end;
+    margin-top: 4px;
+    padding: 1px 8px;
+    border: 1px solid currentcolor;
+    border-radius: 5px;
+    color: #526077;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
 }
 
-[data-theme='dark'] .ledger-invoice-list {
-    box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
-}
-
-[data-theme='dark'] .ledger-invoice-list-tile.is-danger {
-    background-color: rgb(239 68 68 / 15%);
-}
-
-[data-theme='dark'] .ledger-invoice-list-tile.is-danger .ledger-invoice-list-tile-label,
-[data-theme='dark'] .ledger-invoice-list-tile.is-danger .ledger-invoice-list-tile-value {
-    color: #fca5a5;
-}
-
-[data-theme='dark'] .ledger-invoice-list-tile.is-success {
-    background-color: rgb(34 197 94 / 15%);
-}
-
-[data-theme='dark'] .ledger-invoice-list-tile.is-success .ledger-invoice-list-tile-label,
-[data-theme='dark'] .ledger-invoice-list-tile.is-success .ledger-invoice-list-tile-value {
-    color: #86efac;
-}
-
-[data-theme='dark'] .ledger-invoice-list-row.active {
-    background-color: rgb(22 163 74 / 15%);
-}
-
-[data-theme='dark'] .ledger-document-pane {
-    border-color: var(--fb-border);
-    background-color: #0b1220;
-}
-
-[data-theme='dark'] .ledger-document-pane-button:not(.is-primary) {
-    border-color: var(--fb-border);
+/* ── Invoices on the canvas ──────────────────────────────────────────────
+   Five figures over the table (or the To do groups); the invoice is a sheet
+   over it, and its form a sheet with the customer's page beside it. */
+.ledger-iv-tiles {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-bottom: 1px solid var(--fb-border);
     background-color: var(--fb-surface);
+    font-variant-numeric: tabular-nums;
+}
+
+body .ledger-iv-tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    padding: 10px 16px 11px;
+    border: 0;
+    border-right: 1px solid var(--fb-border);
+    background: none;
+    color: var(--fb-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+body .ledger-iv-tile:last-child {
+    border-right: 0;
+}
+
+body .ledger-iv-tile:hover {
+    background-color: var(--fb-subtle);
+}
+
+body .ledger-iv-tile.is-on {
+    background-color: var(--fb-info-subtle);
+}
+
+.ledger-iv-tile-label,
+.ledger-iv-tile-count {
+    overflow: hidden;
+    color: var(--fb-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-tile-amount {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-tile-more {
+    margin-left: 3px;
+    color: var(--fb-muted);
+    font-weight: 500;
+}
+
+.ledger-iv-tile.is-late .ledger-iv-tile-amount,
+.ledger-iv-late {
+    color: var(--fb-critical);
+}
+
+.ledger-iv-late {
+    font-weight: 600;
+}
+
+.ledger-iv-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ledger-iv-pill.is-info {
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-info);
+}
+
+.ledger-iv-pill.is-ok {
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+}
+
+.ledger-iv-pill.is-warn {
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+.ledger-iv-pill.is-critical {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.next-table-wrapper th.ledger-iv-money .th-inner-wrapper {
+    justify-content: flex-end;
+}
+
+/* A long number gives way to the columns after it. */
+.ledger-iv-cell {
+    display: block;
+    max-width: 119px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A tracking number fits whole. */
+.ledger-iv-cell.is-order {
+    max-width: 132px;
+}
+
+.ledger-iv-money.is-owed {
+    font-weight: 600;
+}
+
+.ledger-iv-space {
+    flex: 1 1 auto;
+}
+
+.ledger-iv-cut {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body .ledger-iv-link,
+body[data-theme] a.ledger-iv-link,
+body .ledger-iv-name {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--fb-accent);
+    font-size: inherit;
+    font-weight: 500;
+    line-height: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+body .ledger-iv-name {
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+body .ledger-iv-link:hover,
+body .ledger-iv-name:hover {
+    text-decoration: underline;
+}
+
+body .ledger-iv-button {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 8px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.next-dd-item.ledger-iv-danger,
+.ledger-iv-danger {
+    color: var(--fb-critical);
+}
+
+/* To do */
+.ledger-iv-todo {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    background-color: var(--fb-surface);
+    overflow-y: auto;
+    color: var(--fb-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    scrollbar-width: thin;
+}
+
+.ledger-iv-todo-group {
+    flex: none;
+    border-bottom: 1px solid var(--fb-border);
+}
+
+.ledger-iv-todo-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 0 16px;
+    background-color: var(--fb-subtle);
+}
+
+.ledger-iv-todo-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.ledger-iv-count {
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background-color: var(--fb-surface);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.ledger-iv-todo-row {
+    display: grid;
+    grid-template-columns: 150px minmax(90px, 1.3fr) minmax(90px, 1fr) minmax(120px, 1.3fr) 110px 230px;
+    gap: 14px;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-iv-end {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ledger-iv-todo-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.ledger-iv-todo-left {
+    margin: 0;
+    padding: 12px 16px;
+}
+
+.ledger-iv-blank {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 240px;
+    color: var(--fb-muted);
+}
+
+.ledger-iv-blank strong {
+    color: var(--fb-text);
+}
+
+/* The invoice's sheet */
+.fb-sheet.ledger-iv-sheet .fb-sheet-header {
+    min-height: 0;
+    padding: 12px 10px 4px 16px;
+    border-bottom: 0;
+}
+
+.fb-sheet.ledger-iv-sheet .fb-sheet-body,
+.fb-sheet.ledger-ic-sheet .fb-sheet-body,
+.fb-sheet.ledger-iv-sheet .resource-panel-sheet-body,
+.fb-sheet.ledger-ic-sheet .resource-panel-sheet-body {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.ledger-iv-head {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-iv-head-number {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-head-owed {
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ledger-iv,
+.ledger-iv-flyout,
+.ledger-ic {
+    color: var(--fb-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+}
+
+.ledger-iv {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ledger-iv-top {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 11px;
+    padding: 6px 16px 12px;
+    border-bottom: 1px solid var(--fb-border);
+}
+
+.ledger-iv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+}
+
+body[data-theme] .ledger-iv-actions .btn,
+body[data-theme] .ledger-iv-todo-actions .btn,
+body[data-theme] .ledger-ic-foot .btn {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ledger-iv-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ledger-iv-steps li {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-top: 6px;
+    border-top: 2px solid var(--fb-border);
+    font-size: 12.5px;
+}
+
+.ledger-iv-steps li > .ledger-iv-step-note {
+    min-height: 1.4em;
+    overflow: hidden;
+    color: var(--fb-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-steps .is-next strong {
+    color: var(--fb-muted);
+}
+
+.ledger-iv-steps .is-done {
+    border-top-color: var(--fb-ok-dot, var(--fb-ok));
+}
+
+.ledger-iv-steps .is-now {
+    border-top-color: var(--fb-accent);
+}
+
+.ledger-iv-steps .is-late {
+    border-top-color: var(--fb-critical-dot, var(--fb-critical));
+}
+
+.ledger-iv-steps .is-late strong {
+    color: var(--fb-critical);
+}
+
+.ledger-iv-launch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+body .ledger-iv-launcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 8px;
+    background: none;
+    color: var(--fb-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+body .ledger-iv-launcher:hover {
+    background-color: var(--fb-subtle);
+}
+
+body .ledger-iv-launcher.is-on {
+    border-color: var(--fb-accent);
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-accent);
+}
+
+.ledger-iv-body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) 236px;
+    gap: 20px;
+    align-content: start;
+    align-items: start;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.ledger-iv-main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.ledger-iv-side,
+.ledger-iv-fly {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ledger-iv-fly {
+    padding: 14px;
+}
+
+.ledger-iv-main h3,
+.ledger-iv-card h3,
+.ledger-ic h3 {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
+    color: var(--fb-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ledger-iv-main p {
+    margin: 0;
+}
+
+.ledger-iv-main .is-text {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.ledger-iv-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: 10px;
+}
+
+.ledger-iv-card > .ledger-muted {
+    overflow-wrap: anywhere;
+}
+
+body .ledger-iv-card > .ledger-iv-link {
+    margin-top: 2px;
+}
+
+.ledger-iv-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+}
+
+.ledger-iv-facts > div,
+.ledger-iv-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ledger-iv-facts dt,
+.ledger-iv-totals dt {
+    flex: none;
+    color: var(--fb-muted);
+    font-weight: 400;
+}
+
+.ledger-iv-facts dd,
+.ledger-iv-totals dd {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-totals {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 250px;
+    max-width: 100%;
+    margin: 10px 0 0 auto;
+}
+
+.ledger-iv-totals.is-wide {
+    width: 100%;
+    margin: 0 0 4px;
+}
+
+.ledger-iv-totals .is-owed dt {
+    color: var(--fb-text);
+    font-weight: 700;
+}
+
+.ledger-iv-totals .is-owed {
+    margin-top: 3px;
+    padding-top: 8px;
+    border-top: 1px solid var(--fb-border);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.ledger-iv-alert {
+    display: flex;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: 10px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-text);
+}
+
+.ledger-iv-alert > svg {
+    flex: none;
+    margin-top: 3px;
+}
+
+.ledger-iv-alert p {
+    margin: 1px 0 0;
+}
+
+.ledger-iv-alert.is-warn {
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+.ledger-iv-alert.is-critical {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+body .ledger-iv-alert-link {
+    margin-top: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.ledger-iv-activity {
+    gap: 14px;
+    margin: 0;
+    list-style: none;
+}
+
+.ledger-iv-activity li {
+    display: flex;
+    gap: 10px;
+}
+
+.ledger-iv-activity i {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 99px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
+}
+
+.ledger-iv-activity div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ledger-iv-activity small {
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+body[data-theme] .ledger-iv-flyout .fb-flyout-body.is-desk {
+    display: flex;
+    background-color: var(--fb-subtle);
+}
+
+/* Correct this invoice */
+.ledger-iv-correct {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ledger-iv-correct > p {
+    margin: 0 0 6px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+body .ledger-iv-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--fb-border);
+    border-radius: 10px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+body .ledger-iv-choice:hover {
+    border-color: var(--fb-accent);
+    background-color: var(--fb-info-subtle);
+}
+
+.ledger-iv-choice > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--fb-muted);
+}
+
+.ledger-iv-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ledger-iv-choice small {
+    color: var(--fb-muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+/* Writing an invoice */
+.ledger-ic {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ledger-ic-form {
+    display: flex;
+    flex: 1 1 58%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ledger-ic-scroll {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.ledger-ic-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ledger-ic-grid.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ledger-ic-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.ledger-ic-field > small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-ic-label {
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.ledger-ic-label em {
+    margin-left: 4px;
+    color: var(--fb-muted);
+    font-style: normal;
+    font-weight: 400;
+}
+
+.ledger-ic-field textarea {
+    min-height: 68px;
+    resize: vertical;
+}
+
+.ledger-ic-line {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) 58px 104px 64px 96px 28px;
+    gap: 7px;
+    align-items: center;
+    margin-bottom: 7px;
+}
+
+.ledger-ic-line.is-head {
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ledger-ic-line .is-end {
+    text-align: right;
+}
+
+.ledger-ic-line input {
+    min-width: 0;
+}
+
+.ledger-ic-field .date-picker-container,
+.ledger-ic-field .date-picker-container input {
+    width: 100%;
+    max-width: none;
+}
+
+/* The invoice has one currency, named under More: its lines leave the flag out. */
+body[data-theme]:has(.fb-canvas) .ledger-ic-line .ui-money-input > div > .ui-money-input-prefix {
+    display: none;
+}
+
+body[data-theme]:has(.fb-canvas) .ledger-ic-line .ui-money-input > div > input.form-input {
+    width: 100%;
+    border-radius: 8px;
+}
+
+.ledger-ic-line input[type='number'] {
+    appearance: textfield;
+}
+
+body[data-theme] .ledger-ic-line .is-bad {
+    border-color: var(--fb-critical);
+}
+
+.ledger-ic-amount {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body .ledger-ic-remove {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--fb-muted);
+    cursor: pointer;
+}
+
+body .ledger-ic-remove:hover {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.ledger-ic-lines .ledger-iv-late {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+body .ledger-ic-foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-surface);
+}
+
+.ledger-ic-foot .ledger-ic-foot-total {
+    font-size: 16px;
+}
+
+.ledger-ic-preview {
+    display: flex;
+    flex: 1 1 42%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--fb-border);
+    background-color: var(--fb-subtle);
+}
+
+.ledger-ic-preview > header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 42px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--fb-border);
+    background-color: var(--fb-surface);
+}
+
+.ledger-ic-preview h3 {
+    margin: 0;
+    white-space: nowrap;
+}
+
+body .ledger-ic-peek {
+    display: none;
+}
+
+body .ledger-iv-tile:focus-visible,
+body .ledger-iv-launcher:focus-visible,
+body .ledger-iv-choice:focus-visible,
+body .ledger-iv-link:focus-visible,
+body .ledger-iv-name:focus-visible,
+body .ledger-iv-alert-link:focus-visible,
+body .ledger-ic-remove:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: -2px;
+}
+
+/* Too narrow for both: the page is a press away. */
+@media (width <= 1023px) {
+    .ledger-ic-preview,
+    .ledger-ic.is-previewing .ledger-ic-form {
+        display: none;
+    }
+
+    .ledger-ic.is-previewing .ledger-ic-preview {
+        display: flex;
+        border-left: 0;
+    }
+
+    body .ledger-ic-peek {
+        display: block;
+    }
+
+    .ledger-iv-todo-row {
+        grid-template-columns: 130px minmax(0, 1fr) 100px;
+        padding: 9px 16px;
+    }
+
+    .ledger-iv-todo-row > :nth-child(3) {
+        display: none;
+    }
+
+    .ledger-iv-todo-row > :nth-child(5) {
+        grid-row: 1;
+        grid-column: 3;
+    }
+
+    .ledger-iv-todo-row > :nth-child(4) {
+        grid-column: 1 / 3;
+    }
+
+    .ledger-iv-todo-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (width <= 767px) {
+    /* The number keeps its line; what is owed goes under it. */
+    .ledger-iv-head {
+        flex-wrap: wrap;
+        gap: 2px 8px;
+    }
+
+    .ledger-iv-head > .ledger-iv-space {
+        flex-basis: 100%;
+    }
+
+    .ledger-iv-tiles {
+        display: flex;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    body .ledger-iv-tile {
+        flex: 0 0 150px;
+    }
+
+    .ledger-iv-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ledger-ic-grid,
+    .ledger-ic-grid.is-three {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ledger-ic-line {
+        grid-template-columns: 62px minmax(0, 1fr) 70px 28px;
+    }
+
+    .ledger-ic-line.is-head {
+        display: none;
+    }
+
+    .ledger-ic-line > :first-child {
+        grid-column: 1 / -1;
+    }
+
+    .ledger-ic-line .ledger-ic-amount {
+        display: none;
+    }
+
+    .ledger-ic-foot {
+        flex-wrap: wrap;
+    }
 }
 
 /* H6: the statements on the canvas, one card: tabs, period and currency in a

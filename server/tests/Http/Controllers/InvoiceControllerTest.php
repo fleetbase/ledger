@@ -628,12 +628,14 @@ test('invoice transaction listing builds both direct and contextual relationship
 
 test('the invoices summary totals outstanding, overdue and paid in the period for the company', function () {
     Carbon\Carbon::setTestNow('2026-11-20 10:00:00');
-    invoiceControllerInvoice(['status' => 'sent', 'balance' => 3161, 'due_date' => '2026-12-15', 'currency' => 'SGD']);
+    invoiceControllerInvoice(['status' => 'sent', 'balance' => 3161, 'due_date' => '2026-12-15']);
     invoiceControllerInvoice(['status' => 'overdue', 'balance' => 8820, 'due_date' => '2026-11-18']);
     invoiceControllerInvoice(['status' => 'viewed', 'balance' => 4790, 'due_date' => '2026-11-15']);
     invoiceControllerInvoice(['status' => 'paid', 'balance' => 0, 'amount_paid' => 14250, 'paid_at' => '2026-11-12 09:00:00']);
     invoiceControllerInvoice(['status' => 'paid', 'balance' => 0, 'amount_paid' => 999, 'paid_at' => '2026-10-30 09:00:00']);
-    invoiceControllerInvoice(['status' => 'draft', 'balance' => 5600]);
+    invoiceControllerInvoice(['status' => 'partial', 'balance' => 7000, 'due_date' => '2026-11-27']);
+    invoiceControllerInvoice(['status' => 'draft', 'balance' => 5600, 'total_amount' => 5600]);
+    invoiceControllerInvoice(['status' => 'draft', 'balance' => 900, 'total_amount' => 900, 'currency' => 'SGD', 'created_at' => '2026-01-01 00:00:00']);
     invoiceControllerInvoice(['status' => 'sent', 'balance' => 7000, 'company_uuid' => 'another-company']);
 
     $controller = new InvoiceController();
@@ -641,15 +643,44 @@ test('the invoices summary totals outstanding, overdue and paid in the period fo
     $october    = $controller->summary(Request::create('/invoices/summary', 'GET', ['start' => '2026-10-01', 'end' => '2026-10-31']))->getData(true);
 
     expect($month)->toBe([
-        'currency'      => $month['currency'],
-        'outstanding'   => 16771,
-        'overdue'       => 13610,
-        'overdue_count' => 2,
-        'paid'          => 14250,
-        'period'        => ['start' => '2026-11-01', 'end' => '2026-11-30'],
+        'currency'          => $month['currency'],
+        'outstanding'       => 23771,
+        'outstanding_count' => 4,
+        'overdue'           => 13610,
+        'overdue_count'     => 2,
+        'due_soon'          => 7000,
+        'due_soon_count'    => 1,
+        'drafts'            => 5600,
+        'drafts_count'      => 2,
+        'paid'              => 14250,
+        'paid_count'        => 1,
+        'other_currencies'  => ['outstanding' => 0, 'overdue' => 0, 'due_soon' => 0, 'drafts' => 1, 'paid' => 0],
+        'period'            => ['start' => '2026-11-01', 'end' => '2026-11-30'],
     ])
         ->and($october['paid'])->toBe(999)
         ->and($october['period'])->toBe(['start' => '2026-10-01', 'end' => '2026-10-31']);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('an invoice can be changed until a payment arrives', function () {
+    $controller = new InvoiceController();
+    $open       = invoiceControllerInvoice(['status' => 'sent', 'amount_paid' => 0]);
+    $partial    = invoiceControllerInvoice(['status' => 'partial', 'amount_paid' => 500]);
+
+    expect($controller->onBeforeUpdate(new Request(), $open, []))->toBeNull()
+        ->and($controller->onBeforeUpdate(new Request(), $partial, [])->getStatusCode())->toBe(422);
+});
+
+test('the overdue filter also finds open invoices past their due date', function () {
+    Carbon\Carbon::setTestNow('2026-11-20 10:00:00');
+    $marked = invoiceControllerInvoice(['status' => 'overdue', 'due_date' => '2026-11-10']);
+    $late   = invoiceControllerInvoice(['status' => 'viewed', 'due_date' => '2026-11-15']);
+    invoiceControllerInvoice(['status' => 'viewed', 'due_date' => '2026-12-15']);
+    invoiceControllerInvoice(['status' => 'draft', 'due_date' => '2026-11-15']);
+
+    expect(Fleetbase\Ledger\Models\Invoice::overdue()->pluck('uuid')->sort()->values()->all())
+        ->toBe(collect([$marked->uuid, $late->uuid])->sort()->values()->all());
 
     Carbon\Carbon::setTestNow();
 });

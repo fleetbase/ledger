@@ -97,43 +97,36 @@ invoice:
   canvas:
     view: View
     list: List
+    todo: To do
     aging: Aging
-    period: "Period: {period}"
-    all-time: All time
+    any-date: Any date
+    created-in: Created in
     new-invoice: New invoice
-    invoices: Invoices
+    figures: What is owed
     outstanding: Outstanding
-    overdue: "Overdue · {count}"
+    overdue: Overdue
+    due-soon: Due in 7 days
+    drafts: Drafts
     paid: Paid
     paid-in: "Paid in {month}"
+    paid-this-month: Paid this month
+    and-others: "{count, plural, one {# more is in another currency} other {# more are in other currencies}}"
     invoice: Invoice
     customer: Customer
     due: Due
     amount: Amount
-    status: Status
-    empty: No invoices in this period.
-    pick: Pick an invoice to see it here.
     document: "Invoice {number}"
-    viewed: "Viewed {at}"
-    sent: "Sent {at}"
-    due-on: "Due {date}"
-    edit: Edit
-    tabs: Invoice
-    tab-document: Document
-    tab-details: Details
-    tab-transactions: Transactions
     order-deleted: "{order} (order deleted)"
-    search: Search by invoice number
-    any-status: Any status
     the-customer: This customer
     no-email: "{customer} has no email address. Add one to the customer, then send the invoice."
+    no-customer: Choose who this invoice is for, then send it.
     send-title: "Email invoice {number}?"
+    remind-title: "Send a reminder for invoice {number}?"
     send-body: "It goes to {email} with a link to view and pay {amount}."
-    download-pdf: Download PDF
     send: Send invoice
     send-reminder: Send reminder
-    more: More invoice actions
-    invoice-title: INVOICE
+    sent-to: "Invoice {number} sent to {email}"
+    marked-sent: "Invoice {number} marked as sent"
     bill-to: Bill to
     issued: Issued
     total: Total
@@ -142,10 +135,202 @@ invoice:
     order: Order
     description: Description
     qty: Qty
-    rate: Rate
+    rate: Price
     subtotal: Subtotal
     tax: Tax
-    total-due: Total due
+    total-due: Amount due
+  list:
+    invoice: Invoice
+    customer: Customer
+    order: Order
+    issued: Issued
+    due: Due
+    amount: Amount
+    owed: Owed
+    status: Status
+    sent-on: Sent on
+    viewed-on: Viewed on
+    paid-on: Paid on
+    created-on: Created on
+    currency: Currency
+    select-customer: Choose a customer
+    select-order: Choose an order
+    actions: Invoice actions
+  sheet:
+    owed: owed
+    progress: How far it has come
+    beside: Open beside the invoice
+    open: Open
+    send: Send
+    remind: Send reminder
+    record-payment: Record payment
+    edit: Edit
+    duplicate: Duplicate
+    bill-again: Bill again
+    copy-link: Copy the customer link
+    download: Download PDF
+    more: More
+    correct: Correct this invoice
+    refund: Refund a payment
+    refunds: See the refunds
+    mark-sent: Mark as sent
+    customer-page: Open the customer page
+    void: Void
+    delete: Delete
+    void-title: This invoice is void
+    void-on: "Voided {date}"
+    late-title: "Due {date}, {days, plural, one {# day} other {# days}} ago"
+    no-email-title: "{customer} has no email address"
+    no-email-text: Add one to send this invoice, or copy its link and share it yourself.
+    no-customer-title: This invoice has no customer
+    no-customer-text: Edit the invoice and choose who it is for before you send it.
+    open-customer: Open the customer
+    lines: Lines
+    no-lines: This invoice has no lines.
+    price: Price
+    credited: Credit notes
+    sent-back: Refunded
+    still-owed: Still owed
+    payments-and-credits: Payments and credits
+    no-payments: No payments yet.
+    payments-failed: The payments could not be loaded.
+    loading: Loading…
+    date: Date
+    what: What
+    how: How
+    a-payment: Payment
+    a-refund: Refund
+    a-credit: Credit note
+    a-transaction: Transaction
+    method: Method
+    reference: Reference
+    payer: Paid by
+    status: Status
+    id: Transaction
+    open-transaction: Open the transaction
+    nothing-to-pay: Nothing to pay.
+    note: Note to the customer
+    issued: Issued
+    due: Due
+    no-due-date: None
+    currency: Currency
+    template: Template
+    built-in: Built in
+    changed: Last changed
+    document: Document
+    payments: Payments
+    activity: Activity
+  activity:
+    created: Invoice created
+    created-from: "Invoice created for order {order}"
+    sent: Sent to the customer
+    sent-to: "Sent to {email}"
+    viewed: Opened by the customer
+    voided: Voided
+    paid: "Payment of {amount} received"
+    refunded: "{amount} refunded"
+    credited: "Credit note {number} for {amount} issued"
+  todo:
+    chase: Chase
+    chase-total: "{amount} late"
+    chase-note: Past their due date
+    send: Send
+    send-note: Written but not sent
+    wait: Waiting
+    wait-total: "{amount} not due yet"
+    wait-note: Not due yet
+    record-payment: Record payment
+    remind: Remind
+    edit: Edit
+    draft-since: "Draft since {date}"
+    no-due-date: No due date
+    due-today: Due today
+    due: "Due {date}"
+    part-paid: "{amount} paid"
+    opened: "opened {date}"
+    not-opened: not opened yet
+    no-customer: No customer
+    no-order: No order
+    nothing: Nothing to do
+    nothing-note: No invoice is late, waiting to be sent or waiting to be paid.
+    left: "{count, plural, one {# more invoice is} other {# more invoices are}} in the list."
+    failed: The invoices could not be loaded.
+    retry: Try again
+  form:
+    edit-title: "Edit {number}"
+    bill-to: Bill to
+    choose-customer: Choose a customer
+    no-email: No email address
+    optional: Optional
+    none: None
+    search-order: Order number
+    dates: Dates
+    pick-day: Pick a day
+    pay-within: Pay within
+    on-receipt: On receipt
+    days: "{count, plural, one {# day} other {# days}}"
+    custom-term: Another date
+    tax-percent: Tax %
+    what-for: What are you charging for?
+    add-line: Add a line
+    remove-line: Remove this line
+    no-price: "{name} has no price. Add one or remove the line."
+    no-description: Say what each line is for.
+    add-one: Add at least one line.
+    nothing-yet: Nothing added yet
+    note-and-terms: Note and terms
+    note: Note
+    more: More
+    number: Number
+    number-later: Numbered when saved
+    automatic: Automatic
+    save-draft: Save draft
+    save: Save
+    save-and-send: Save and send
+    save-and-send-again: Save and send again
+    needs-email: The customer has no email address.
+    needs-customer: Choose a customer first.
+    customer-gets: What the customer gets
+    template-note: "Laid out with {name}"
+    preview: Preview
+    back: Back to the form
+    opened: "{customer} has already opened this invoice"
+    was-sent: "{customer} already has this invoice"
+    sent-note: They see your changes at the same link. To lower the amount, a credit note keeps both sets of books right.
+    use-credit-note: Use a credit note instead
+    keep-title: Keep this invoice?
+    leave-title: Leave without saving?
+    keep-body: You have changes that are not saved.
+    keep-writing: Keep writing
+    discard: Discard
+    closed: "Invoice {number} can no longer be changed. Correct it instead."
+  pay:
+    received-on: Received on
+    received-on-help: The day the money arrived.
+    today: Today
+    too-much: "Only {amount} is still owed."
+  void:
+    title: "Void invoice {number}?"
+    accept: Void invoice
+    keep: Keep it
+    about: The customer can no longer pay it, and it leaves what you are owed. It stays in your records as void. This cannot be undone.
+    why: Why (optional)
+    why-placeholder: For example, billed twice
+    done: "Invoice {number} is void"
+  correct:
+    title: "Correct {number}"
+    about: "{customer} already has this invoice. Say what is wrong and we will pick the right way to fix it."
+    about-paid: Money has been received for this invoice, so it can no longer be changed. Say what is wrong and we will pick the right way to fix it.
+    some: Part of it is wrong
+    some-note: Issue a credit note. It is a second document that takes money off an invoice you already sent, so your books and your customer's still match.
+    some-paid-note: Issue a credit note. It takes money off the invoice, and what was already paid is refunded or kept as credit.
+    refund: The money should go back
+    refund-note: Refund all or part of a payment to the customer.
+    all: The whole invoice is wrong
+    all-note: Void it. The customer can no longer pay it, and it stays in your records as void.
+    wording: Only a date, a note or a detail is wrong
+    wording-note: Edit it. The customer sees the change at the same link.
+    not-now: "Invoice {number} has nothing to correct."
   actions:
     preview-invoice: "Preview Invoice #{number}"
     preview-invoice-fallback: Preview Invoice

@@ -1,0 +1,7 @@
+<div class="ledger-iv-head" {{did-insert this.nameCrumb}} {{did-update this.nameCrumb @resource.number}} ...attributes>
+    <strong class="ledger-iv-head-number" data-sheet-title data-test-invoice-number>{{n-a @resource.number}}</strong>
+    <Invoice::Status @invoice={{@resource}} />
+    <span class="ledger-iv-space"></span>
+    <strong class="ledger-iv-head-owed" data-test-invoice-owed>{{format-currency this.owed @resource.currency}}</strong>
+    <span class="ledger-muted">{{t "invoice.sheet.owed"}}</span>
+</div>

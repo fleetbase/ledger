@@ -18,6 +18,7 @@ use Fleetbase\Traits\HasUuid;
 use Fleetbase\Traits\Searchable;
 use Fleetbase\Traits\SendsWebhooks;
 use Fleetbase\Traits\TracksApiCredential;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -68,6 +69,11 @@ class Invoice extends Model
     protected $attributes = [
         'status' => 'draft',
     ];
+
+    /**
+     * Statuses of an invoice that is out and not yet settled.
+     */
+    public const OPEN_STATUSES = ['sent', 'viewed', 'partial', 'overdue'];
 
     /**
      * The attributes that are mass assignable.
@@ -224,6 +230,18 @@ class Invoice extends Model
             if (empty($invoice->template_uuid) && !empty($defTemplateUuid)) {
                 $invoice->template_uuid = $defTemplateUuid;
             }
+        });
+    }
+
+    /**
+     * Open invoices marked overdue, or past their due date and not marked yet.
+     */
+    public function scopeOverdue(Builder $query): Builder
+    {
+        return $query->where(function ($query) {
+            $query->where('status', 'overdue')->orWhere(function ($query) {
+                $query->whereIn('status', self::OPEN_STATUSES)->whereNotNull('due_date')->where('due_date', '<', Carbon::now()->toDateString());
+            });
         });
     }
 

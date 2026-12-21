@@ -37,7 +37,7 @@ class InvoiceController extends LedgerResourceController
     /**
      * Statuses of an invoice that is out and not yet settled.
      */
-    private const OPEN_STATUSES = ['sent', 'viewed', 'partial', 'overdue'];
+    private const OPEN_STATUSES = Invoice::OPEN_STATUSES;
 
     // -------------------------------------------------------------------------
     // Lifecycle hooks — called automatically by HasApiControllerBehavior
@@ -60,6 +60,19 @@ class InvoiceController extends LedgerResourceController
         event(new InvoiceSaved($record, true));
         $record = app(InvoiceService::class)->autoSendOnCreation($record);
         $record->load(['customer', 'items', 'template']);
+    }
+
+    /**
+     * Until a payment arrives an invoice can be changed. After that, or with a credit note against
+     * it, its amounts are part of the books: it is corrected with a credit note or a refund.
+     */
+    public function onBeforeUpdate(Request $request, Invoice $record, array $input): ?JsonResponse
+    {
+        if ($record->amount_paid > 0 || $record->creditApplied() > 0) {
+            return response()->error("Invoice {$record->number} has a payment or a credit note against it, so it can no longer be changed. Issue a credit note or a refund instead.", 422);
+        }
+
+        return null;
     }
 
     /**
@@ -142,20 +155,28 @@ class InvoiceController extends LedgerResourceController
         $end      = $request->filled('end') ? Carbon::parse($request->input('end'))->endOfDay() : Carbon::now()->endOfMonth();
         $invoices = Invoice::where('company_uuid', session('company'));
         $open     = (clone $invoices)->whereIn('status', self::OPEN_STATUSES);
-        $overdue  = (clone $open)->where(function ($query) {
-            $query->where('status', 'overdue')->orWhere(function ($query) {
-                $query->whereNotNull('due_date')->where('due_date', '<', Carbon::now()->toDateString());
-            });
-        });
+        $overdue  = (clone $open)->overdue();
+        $dueSoon  = (clone $open)->whereBetween('due_date', [Carbon::now()->startOfDay(), Carbon::now()->addDays(7)->endOfDay()]);
+        $drafts   = (clone $invoices)->where('status', 'draft');
+        $paid     = (clone $invoices)->whereNotNull('paid_at')->whereBetween('paid_at', [$start, $end]);
 
-        return response()->json([
-            'currency'      => (clone $invoices)->latest()->value('currency'),
-            'outstanding'   => (int) (clone $open)->sum('balance'),
-            'overdue'       => (int) (clone $overdue)->sum('balance'),
-            'overdue_count' => (clone $overdue)->count(),
-            'paid'          => (int) (clone $invoices)->whereNotNull('paid_at')->whereBetween('paid_at', [$start, $end])->sum('amount_paid'),
-            'period'        => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
-        ]);
+        // Amounts in different currencies are not added up: each figure is in one, and says how many it leaves out.
+        $currency = (clone $invoices)->latest()->value('currency');
+        $figures  = ['outstanding' => [$open, 'balance'], 'overdue' => [$overdue, 'balance'], 'due_soon' => [$dueSoon, 'balance'], 'drafts' => [$drafts, 'total_amount'], 'paid' => [$paid, 'amount_paid']];
+        $summary  = ['currency' => $currency];
+        $others   = [];
+        foreach ($figures as $name => [$query, $column]) {
+            $counts                      = (clone $query)->selectRaw("currency, count(*) as invoices, sum({$column}) as amount")->groupBy('currency')->toBase()->get();
+            $same                        = $counts->firstWhere('currency', $currency);
+            $summary[$name]              = (int) data_get($same, 'amount', 0);
+            $summary[$name . '_count']   = (int) $counts->sum('invoices');
+            $others[$name]               = (int) $counts->sum('invoices') - (int) data_get($same, 'invoices', 0);
+        }
+
+        return response()->json(array_merge($summary, [
+            'other_currencies' => $others,
+            'period'           => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
+        ]));
     }
 
     /**

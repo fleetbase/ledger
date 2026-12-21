@@ -8,7 +8,7 @@
                 {{/if}}
                 <span class="ledger-credit-notes-space"></span>
                 {{#if this.canIssue}}
-                    <button type="button" class="ledger-document-pane-button" {{on "click" this.issue}} data-test-issue-credit-note-button>{{t "credit-note.issue"}}</button>
+                    <button type="button" class="ledger-iv-button" {{on "click" this.issue}} data-test-issue-credit-note-button>{{t "credit-note.issue"}}</button>
                 {{/if}}
             </header>
             {{#each this.notes key="uuid" as |note|}}
@@ -21,7 +21,7 @@
                 >
                     <span class="ledger-credit-note-number">{{note.number}}</span>
                     <span class="ledger-muted">{{note.date}}</span>
-                    <span class="ledger-invoice-list-status is-{{note.state.tone}}">{{note.state.text}}</span>
+                    <span class="ledger-iv-pill is-{{note.state.tone}}">{{note.state.text}}</span>
                     <span class="ledger-credit-notes-space"></span>
                     <strong>{{format-currency note.total_amount note.currency}}</strong>
                 </button>
@@ -66,7 +66,7 @@
                                         }}</dd></div>{{/unless}}
                         </dl>
                         {{#if note.canRetry}}
-                            <button type="button" class="ledger-document-pane-button" {{on "click" (fn this.retry note)}}>{{t "credit-note.retry-refund"}}</button>
+                            <button type="button" class="ledger-iv-button" {{on "click" (fn this.retry note)}}>{{t "credit-note.retry-refund"}}</button>
                         {{/if}}
                     </div>
                 {{/if}}

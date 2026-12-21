@@ -1,38 +1,46 @@
 {{#if this.isCanvas}}
-    {{! S4: on the canvas the invoices are a list card on the left and the open invoice's
-        document on the right; the pill switches to Aging, picks the month and starts an invoice. }}
+    {{! On the canvas: what is owed over the invoices, or the ones that need something. The pill
+        switches between them and Aging, picks the month and starts an invoice. }}
     <Layout::Canvas::CenterSlot>
-        <Layout::ViewSwitch @label={{t "invoice.canvas.view"}} @views={{this.canvasViews}} @selected="list" @onChange={{this.switchView}} data-test-invoices-view-switch>
+        <Layout::ViewSwitch @label={{t "invoice.canvas.view"}} @views={{this.canvasViews}} @selected={{this.view}} @onChange={{this.switchView}} data-test-invoices-view-switch>
             <:actions>
-                <Layout::ChromeMenu
+                {{#unless (eq this.view "todo")}}<Layout::ChromeMenu
                     class="ledger-invoices-period"
                     @label={{this.periodLabel}}
-                    @ariaLabel={{this.periodLabel}}
+                    @ariaLabel={{t "invoice.canvas.created-in"}}
                     @items={{this.periodItems}}
-                    @triggerClass="fb-view-switch-option ledger-invoices-period-trigger"
+                    @triggerClass="fb-view-switch-option"
                     data-test-invoices-period
-                />
+                />{{/unless}}
                 {{#if (can "ledger create invoice")}}
-                    <button type="button" class="fb-view-switch-primary" {{on "click" this.createInvoice}} data-test-new-invoice>+ {{t "invoice.canvas.new-invoice"}}</button>
+                    <button type="button" class="fb-view-switch-primary" {{on "click" this.createInvoice}} data-test-new-invoice>{{t "invoice.canvas.new-invoice"}}</button>
                 {{/if}}
             </:actions>
         </Layout::ViewSwitch>
     </Layout::Canvas::CenterSlot>
 
-    <div class="ledger-invoices-canvas" data-test-invoices-canvas>
-        <Invoice::CanvasList
-            @invoices={{@model}}
-            @period={{this.period}}
-            @onPageChange={{fn (mut this.page)}}
-            @query={{this.query}}
+    {{#if (eq this.view "todo")}}
+        <Invoice::Todo @reloadOn={{@model}} />
+    {{else}}
+        <Invoice::Tiles @period={{this.period}} @selected={{this.tile}} @onSelect={{this.selectTile}} @reloadOn={{@model}} />
+        <Layout::Resource::Tabular
+            @registry="ledger:invoice:table"
+            @persistKey="ledger:invoice:canvas"
+            @resource="ledger-invoice"
+            @title={{t "resource.invoices"}}
+            @searchQuery={{this.query}}
             @onSearch={{perform this.invoiceActions.controllerSearchTask this}}
-            @statusLabel={{this.statusLabel}}
-            @statusItems={{this.statusItems}}
+            @data={{@model}}
+            @columns={{this.canvasColumns}}
+            @page={{this.page}}
+            @onPageChange={{fn (mut this.page)}}
+            @setupTable={{fn (mut this.table)}}
+            @actionButtons={{this.canvasButtons}}
+            @bulkActions={{this.bulkActions}}
+            @controller={{this}}
         />
-        <div class="ledger-invoices-canvas-pane">
-            {{outlet}}
-        </div>
-    </div>
+    {{/if}}
+    {{outlet}}
 {{else}}
     <Layout::Resource::Tabular
         @registry="ledger:invoice:table"

@@ -2,7 +2,11 @@ import ResourceActionService from '@fleetbase/ember-core/services/resource-actio
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { isArray } from '@ember/array';
+import { format } from 'date-fns';
+import formatCurrency from '@fleetbase/ember-ui/utils/format-currency';
 import { registeredPanelTabs } from '../utils/extension-registry';
+import { issueCreditNote } from '../utils/credit-notes';
+import { canCorrect, canVoid } from '../utils/invoice-state';
 
 /**
  * What the Record Payment form offers when `GET ledger/int/v1/payment-methods`
@@ -25,6 +29,12 @@ export default class InvoiceActionsService extends ResourceActionService {
 
     /** The payment methods the API returned, kept for the session. */
     paymentMethods = null;
+
+    /** `{ id, kind }`: what the invoice sheet opens with, set by the list before it goes there. */
+    pending = null;
+
+    /** The invoice the form starts as a copy of. */
+    copying = null;
 
     constructor() {
         super(...arguments);
@@ -173,6 +183,7 @@ export default class InvoiceActionsService extends ResourceActionService {
             amount: invoice.balance ?? 0,
             paymentMethod: (paymentMethodOptions.find((method) => method.value === 'bank_transfer') ?? paymentMethodOptions[0])?.value,
             reference: '',
+            paidAt: null,
             extra: {},
             paymentMethodOptions,
             setAmount: (centsValue) => {
@@ -180,6 +191,9 @@ export default class InvoiceActionsService extends ResourceActionService {
             },
             setPaymentMethod: (value) => {
                 modalOptions.paymentMethod = value;
+            },
+            setPaidAt: ({ date }) => {
+                modalOptions.paidAt = date ? format(date, 'yyyy-MM-dd') : null;
             },
             setReference: (event) => {
                 modalOptions.reference = event.target.value;
@@ -189,6 +203,10 @@ export default class InvoiceActionsService extends ResourceActionService {
                     this.notifications.warning('Please enter a valid payment amount greater than zero.');
                     return;
                 }
+                if (Number(modalOptions.amount) > Number(invoice.balance ?? 0)) {
+                    this.notifications.warning(this.intl.t('invoice.pay.too-much', { amount: formatCurrency(invoice.balance, invoice.currency) }));
+                    return;
+                }
                 modal.startLoading();
                 try {
                     const payment = {
@@ -196,6 +214,7 @@ export default class InvoiceActionsService extends ResourceActionService {
                         amount: modalOptions.amount,
                         payment_method: modalOptions.paymentMethod,
                         reference: modalOptions.reference || null,
+                        ...(modalOptions.paidAt ? { paid_at: modalOptions.paidAt } : {}),
                     };
 
                     await this.fetch.post(`invoices/${invoice.id}/record-payment`, payment, { namespace: 'ledger/int/v1' });
@@ -203,6 +222,7 @@ export default class InvoiceActionsService extends ResourceActionService {
                     await invoice.reload();
                     this.universe.trigger('ledger.invoice.payment_recorded', invoice, payment);
                     modal.done();
+                    this.refresh();
                 } catch (error) {
                     this.notifications.serverError(error);
                     modal.stopLoading();
@@ -211,6 +231,169 @@ export default class InvoiceActionsService extends ResourceActionService {
             ...options,
         };
         this.modalsManager.show('modals/record-payment', modalOptions);
+    }
+
+    /** Say who the email goes to, then send the invoice, or send it again as a reminder. */
+    @action confirmSend(invoice) {
+        const email = invoice.customerEmail;
+
+        if (!email) {
+            this.notifications.warning(invoice.customerName ? this.intl.t('invoice.canvas.no-email', { customer: invoice.customerName }) : this.intl.t('invoice.canvas.no-customer'));
+            return;
+        }
+
+        const isDraft = invoice.status === 'draft';
+        this.modalsManager.confirm({
+            title: this.intl.t(isDraft ? 'invoice.canvas.send-title' : 'invoice.canvas.remind-title', { number: invoice.number }),
+            body: this.intl.t('invoice.canvas.send-body', { email, amount: formatCurrency(invoice.balance, invoice.currency) }),
+            acceptButtonText: this.intl.t(isDraft ? 'invoice.canvas.send' : 'invoice.canvas.send-reminder'),
+            acceptButtonIcon: 'paper-plane',
+            confirm: async (modal) => {
+                modal.startLoading();
+                if (await this.send(invoice)) {
+                    modal.done();
+                } else {
+                    modal.stopLoading();
+                }
+            },
+        });
+    }
+
+    /** Email the invoice to its customer. Resolves to whether it went. */
+    @action async send(invoice) {
+        try {
+            await this.fetch.post(`invoices/${invoice.id}/send`, {}, { namespace: 'ledger/int/v1' });
+        } catch (error) {
+            this.notifications.serverError(error);
+            return false;
+        }
+
+        this.notifications.success(this.intl.t('invoice.canvas.sent-to', { number: invoice.number, email: invoice.customerEmail ?? this.intl.t('invoice.canvas.the-customer') }));
+        await this.reload(invoice);
+        this.universe.trigger('ledger.invoice.sent', invoice);
+        this.refresh();
+        return true;
+    }
+
+    /** Mark a draft as sent without an email: it was handed over some other way. */
+    @action async markAsSent(invoice) {
+        try {
+            await this.fetch.post(`invoices/${invoice.id}/mark-as-sent`, {}, { namespace: 'ledger/int/v1' });
+            this.notifications.success(this.intl.t('invoice.canvas.marked-sent', { number: invoice.number }));
+            await this.reload(invoice);
+            this.universe.trigger('ledger.invoice.sent', invoice);
+            this.refresh();
+        } catch (error) {
+            this.notifications.serverError(error);
+        }
+    }
+
+    /**
+     * The invoice as it is on the server. The request before this has already succeeded, so a
+     * failed reload is not an error to show: the refresh that follows loads it again.
+     */
+    async reload(invoice) {
+        try {
+            await invoice.reload();
+        } catch {
+            // See above.
+        }
+    }
+
+    @action async downloadPdf(invoice) {
+        try {
+            await this.fetch.download(
+                `invoices/${invoice.id}/render-pdf`,
+                {},
+                { method: 'POST', fileName: `invoice-${invoice.number ?? invoice.id}.pdf`, mimeType: 'application/pdf', namespace: 'ledger/int/v1' }
+            );
+        } catch (error) {
+            this.notifications.serverError(error);
+        }
+    }
+
+    /** Start a new invoice that says what this one says. */
+    @action duplicate(invoice) {
+        this.copying = invoice;
+        return this.transition.create();
+    }
+
+    /** The page the customer gets, in a tab of its own. */
+    @action openCustomerPage(invoice) {
+        window.open(this.getInvoiceUrl(invoice), '_blank', 'noopener');
+    }
+
+    /** Void an invoice nobody has paid, saying why. */
+    @action voidInvoice(invoice) {
+        const options = {
+            title: this.intl.t('invoice.void.title', { number: invoice.number }),
+            acceptButtonText: this.intl.t('invoice.void.accept'),
+            acceptButtonIcon: 'ban',
+            acceptButtonScheme: 'danger',
+            declineButtonText: this.intl.t('invoice.void.keep'),
+            reason: '',
+            confirm: async (modal) => {
+                modal.startLoading();
+                try {
+                    await this.fetch.post(`invoices/${invoice.id}/void`, { reason: options.reason || null }, { namespace: 'ledger/int/v1' });
+                    this.notifications.success(this.intl.t('invoice.void.done', { number: invoice.number }));
+                    await this.reload(invoice);
+                    this.universe.trigger('ledger.invoice.voided', invoice);
+                    modal.done();
+                    this.refresh();
+                } catch (error) {
+                    this.notifications.serverError(error);
+                    modal.stopLoading();
+                }
+            },
+        };
+
+        return this.modalsManager.show('modals/void-invoice', options);
+    }
+
+    /** Take money off an issued invoice with a credit note. */
+    @action issueCreditNote(invoice) {
+        return issueCreditNote(this, invoice, async () => {
+            await this.reload(invoice);
+            this.refresh();
+        });
+    }
+
+    /**
+     * Ask what is wrong with an issued invoice, then open what puts it right: a credit note, a
+     * void, its form or a refund.
+     *
+     * @param {Model} invoice
+     * @param {{ edit: ?Function, refund: ?Function }} ways What the page can do besides
+     */
+    @action correct(invoice, { edit, refund } = {}) {
+        if (!canCorrect(invoice)) {
+            this.notifications.warning(this.intl.t('invoice.correct.not-now', { number: invoice.number }));
+            return;
+        }
+
+        const t = (key, options) => this.intl.t(`invoice.correct.${key}`, options);
+        const isPaid = Number(invoice.amount_paid) > 0;
+        const choices = [
+            { id: 'some', icon: 'file-circle-minus', title: t('some'), note: t(isPaid ? 'some-paid-note' : 'some-note'), run: () => this.issueCreditNote(invoice) },
+            isPaid && refund ? { id: 'refund', icon: 'undo', title: t('refund'), note: t('refund-note'), run: refund } : null,
+            canVoid(invoice) ? { id: 'void', icon: 'ban', title: t('all'), note: t('all-note'), run: () => this.voidInvoice(invoice) } : null,
+            edit ? { id: 'edit', icon: 'pencil', title: t('wording'), note: t('wording-note'), run: edit } : null,
+        ].filter(Boolean);
+
+        return this.modalsManager.show('modals/correct-invoice', {
+            title: t('title', { number: invoice.number }),
+            body: isPaid ? t('about-paid') : t('about', { customer: invoice.customerName ?? this.intl.t('invoice.canvas.the-customer') }),
+            hideAcceptButton: true,
+            declineButtonText: this.intl.t('common.cancel'),
+            choices,
+        });
+    }
+
+    /** From the list: open the invoice and ask there, where it can also be refunded and edited. */
+    @action correctFromList(invoice) {
+        this.pending = { id: invoice.id, kind: 'correct' };
+        return this.transition.view(invoice);
     }
 
     /**

@@ -1,0 +1,14 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    <div class="modal-body-container ledger-iv-correct" data-test-correct-invoice>
+        <p class="ledger-muted">{{@options.body}}</p>
+        {{#each @options.choices key="id" as |choice|}}
+            <button type="button" class="ledger-iv-choice" data-test-correct-choice={{choice.id}} {{on "click" (fn this.choose choice)}}>
+                <FaIcon @icon={{choice.icon}} @fixedWidth={{true}} aria-hidden="true" />
+                <span class="ledger-iv-choice-text">
+                    <strong>{{choice.title}}</strong>
+                    <small>{{choice.note}}</small>
+                </span>
+            </button>
+        {{/each}}
+    </div>
+</Modal::Default>

@@ -52,13 +52,13 @@ export default class InvoiceCreditNotesComponent extends Component {
     get notes() {
         const t = (key, options) => this.intl.t(`credit-note.${key}`, options);
         return (this.found?.credit_notes ?? []).map((note) => {
-            let state = { text: t('applied'), tone: 'success' };
+            let state = { text: t('applied'), tone: 'ok' };
             if (note.refund_status === 'failed') {
-                state = { text: t('refund-failed'), tone: 'danger' };
+                state = { text: t('refund-failed'), tone: 'critical' };
             } else if (note.refund_status === 'pending') {
                 state = { text: t('refund-pending'), tone: 'info' };
             } else if (note.refund_status === 'refunded') {
-                state = { text: t(note.refund_method === 'manual' ? 'refunded-by-hand' : 'refunded'), tone: 'success' };
+                state = { text: t(note.refund_method === 'manual' ? 'refunded-by-hand' : 'refunded'), tone: 'ok' };
             } else if (note.unapplied_amount > 0) {
                 state = { text: t('kept-as-credit'), tone: 'info' };
             }

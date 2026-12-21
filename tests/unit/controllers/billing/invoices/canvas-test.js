@@ -50,7 +50,7 @@ module('Unit | Controller | billing/invoices/index | canvas (S4)', function (hoo
         assert.strictEqual(monthPeriod().id.length, 7, 'now by default');
     });
 
-    test('it follows the shell; the pill has List and Aging, and Aging opens the report', function (assert) {
+    test('it follows the shell; the pill has List, To do and Aging, and Aging opens the report', function (assert) {
         const controller = this.owner.lookup('controller:billing/invoices/index');
         assert.false(controller.isCanvas);
         shellState.explicitLayout = 'canvas';
@@ -58,9 +58,12 @@ module('Unit | Controller | billing/invoices/index | canvas (S4)', function (hoo
 
         assert.deepEqual(
             controller.canvasViews.map((view) => view.id),
-            ['list', 'aging']
+            ['list', 'todo', 'aging']
         );
+        controller.switchView('todo');
+        assert.strictEqual(controller.view, 'todo');
         controller.switchView('list');
+        assert.strictEqual(controller.view, 'list');
         controller.switchView('aging');
         assert.deepEqual(this.went, ['console.ledger.reports.ar-aging']);
 
@@ -73,7 +76,7 @@ module('Unit | Controller | billing/invoices/index | canvas (S4)', function (hoo
         const thisMonth = monthPeriod(0);
 
         assert.strictEqual(controller.period, null, 'all time to start');
-        assert.strictEqual(controller.periodLabel, 'invoice.canvas.period {"period":"invoice.canvas.all-time"}');
+        assert.strictEqual(controller.periodLabel, 'invoice.canvas.any-date');
 
         const items = controller.periodItems;
         assert.strictEqual(items.length, 8, 'six months, a separator and all time');
@@ -85,7 +88,7 @@ module('Unit | Controller | billing/invoices/index | canvas (S4)', function (hoo
         assert.strictEqual(controller.created_at, thisMonth.filter);
         assert.strictEqual(controller.page, 1);
         assert.strictEqual(controller.period.id, thisMonth.id);
-        assert.strictEqual(controller.periodLabel, `invoice.canvas.period {"period":"${thisMonth.label}"}`);
+        assert.strictEqual(controller.periodLabel, thisMonth.label);
         assert.true(controller.periodItems[0].checked);
         assert.false(controller.periodItems[7].checked);
 
@@ -94,5 +97,25 @@ module('Unit | Controller | billing/invoices/index | canvas (S4)', function (hoo
 
         controller.created_at = '2020-01-01,2020-02-01';
         assert.strictEqual(controller.period, null, 'a range that is no offered month reads as none');
+    });
+
+    test('a figure filters the list, and pressed again shows everything', function (assert) {
+        const controller = this.owner.lookup('controller:billing/invoices/index');
+        assert.strictEqual(controller.tile, null);
+
+        controller.page = 3;
+        controller.selectTile('overdue');
+        assert.strictEqual(controller.status, 'overdue');
+        assert.strictEqual(controller.tile, 'overdue');
+        assert.strictEqual(controller.page, 1);
+
+        controller.selectTile('paid');
+        assert.strictEqual(controller.status, null);
+        assert.strictEqual(controller.paid_at, monthPeriod(0).filter);
+        assert.strictEqual(controller.tile, 'paid');
+
+        controller.selectTile('paid');
+        assert.strictEqual(controller.paid_at, null);
+        assert.strictEqual(controller.tile, null);
     });
 });
