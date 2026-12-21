@@ -46,9 +46,13 @@
                 <div class="field-info-container">
                     <div class="field-name">Order</div>
                     <div class="field-value">
-                        <button type="button" class="ledger-accent hover:underline font-semibold" {{on "click" this.transitionToOrder}}>
-                            {{n-a this.orderLabel}}
-                        </button>
+                        {{#if @resource.order_deleted}}
+                            <span data-test-invoice-order-deleted>{{t "invoice.canvas.order-deleted" order=(or this.orderLabel "—")}}</span>
+                        {{else}}
+                            <button type="button" class="ledger-accent hover:underline font-semibold" {{on "click" this.transitionToOrder}}>
+                                {{n-a this.orderLabel}}
+                            </button>
+                        {{/if}}
                     </div>
                 </div>
             {{/if}}

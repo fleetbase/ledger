@@ -4,6 +4,8 @@ import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
 import { shellState } from '@fleetbase/ember-ui/services/shell';
 
+const STATUSES = ['draft', 'sent', 'viewed', 'partial', 'overdue', 'paid', 'credited', 'partial_refund_pending', 'refund_pending', 'refunded', 'void', 'cancelled'];
+const asWords = (status) => status.charAt(0).toUpperCase() + status.slice(1).replaceAll('_', ' ');
 const pad = (n) => String(n).padStart(2, '0');
 
 /**
@@ -78,6 +80,23 @@ export default class BillingInvoicesIndexController extends Controller {
             { separator: true },
             { label: this.intl.t('invoice.canvas.all-time'), checked: !this.created_at, action: () => this.setPeriod(null) },
         ];
+    }
+
+    get statusLabel() {
+        return this.status ? asWords(this.status) : this.intl.t('invoice.canvas.any-status');
+    }
+
+    get statusItems() {
+        return [
+            { label: this.intl.t('invoice.canvas.any-status'), checked: !this.status, action: () => this.setStatus(null) },
+            { separator: true },
+            ...STATUSES.map((status) => ({ label: asWords(status), checked: this.status === status, action: () => this.setStatus(status) })),
+        ];
+    }
+
+    @action setStatus(status) {
+        this.status = status;
+        this.page = 1;
     }
 
     @action setPeriod(period) {

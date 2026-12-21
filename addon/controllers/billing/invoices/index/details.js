@@ -2,8 +2,9 @@ import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
-import { registeredTabs } from '../../../../utils/extension-registry';
+import { registeredPanelTabs, registeredTabs } from '../../../../utils/extension-registry';
 import { shellState } from '@fleetbase/ember-ui/services/shell';
+import formatCurrency from '@fleetbase/ember-ui/utils/format-currency';
 import { issueCreditNote } from '../../../../utils/credit-notes';
 
 const OPEN_STATUSES = ['sent', 'viewed', 'overdue', 'partial'];
@@ -59,16 +60,20 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         return OPEN_STATUSES.includes(this.model?.status);
     }
 
-    /** The panel's other actions for the toolbar's More menu: Edit, then the dropdown's items. */
-    get canvasMoreItems() {
-        const buttons = this.actionButtons;
-        const items = [];
-        const edit = buttons.find((button) => button.id === 'edit');
-        const more = buttons.find((button) => button.id === 'more');
+    /** The tabs other extensions add to an invoice, drawn in the canvas pane itself. */
+    get canvasTabs() {
+        return registeredPanelTabs(this.menuService, 'ledger:component:invoice:details');
+    }
 
-        if (edit) {
-            items.push({ label: edit.label, action: edit.onClick });
-        }
+    /** Opens the invoice's form; nothing for an invoice that can no longer change. */
+    get editInvoice() {
+        return this.actionButtons.find((button) => button.id === 'edit')?.onClick ?? null;
+    }
+
+    /** The panel's dropdown items for the toolbar's More menu. */
+    get canvasMoreItems() {
+        const items = [];
+        const more = this.actionButtons.find((button) => button.id === 'more');
 
         for (const item of more?.items ?? []) {
             if (item.separator) {
@@ -241,6 +246,29 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
 
     get hasRefunds() {
         return Boolean(this.refundRows.length > 0 || this.model?.meta?.last_taler_refund_uri || this.refundedAmount > 0);
+    }
+
+    /** On the canvas: say who the email goes to before it goes. */
+    @action confirmSend() {
+        const invoice = this.model;
+        const email = invoice.customerEmail;
+
+        if (!email) {
+            this.notifications.warning(this.intl.t('invoice.canvas.no-email', { customer: invoice.customerName ?? this.intl.t('invoice.canvas.the-customer') }));
+            return;
+        }
+
+        this.modalsManager.confirm({
+            title: this.intl.t('invoice.canvas.send-title', { number: invoice.number }),
+            body: this.intl.t('invoice.canvas.send-body', { email, amount: formatCurrency(invoice.balance, invoice.currency) }),
+            acceptButtonText: this.sendLabel,
+            acceptButtonIcon: 'paper-plane',
+            confirm: async (modal) => {
+                modal.startLoading();
+                await this.sendInvoice();
+                modal.done();
+            },
+        });
     }
 
     @action async sendInvoice() {

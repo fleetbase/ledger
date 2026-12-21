@@ -69,19 +69,43 @@ module('Unit | Controller | billing/invoices/index/details | canvas (S4)', funct
         assert.false(controller.canRecordPayment);
     });
 
-    test('More holds Edit and the panel menu, less what the toolbar already has', function (assert) {
+    test('Edit is a button of its own; More holds the panel menu, less what the header already has', function (assert) {
         const controller = this.owner.lookup('controller:billing/invoices/index/details');
 
         controller.model = { id: 'inv_1', number: 'INV-1', status: 'sent', template_uuid: 'tpl' };
         const labels = controller.canvasMoreItems.map((item) => item.label ?? (item.separator ? '—' : null));
-        assert.deepEqual(labels, ['Edit', 'invoice.actions.void', '—', 'invoice.actions.copy-invoice-url']);
+        assert.deepEqual(labels, ['invoice.actions.void', '—', 'invoice.actions.copy-invoice-url']);
+
+        assert.strictEqual(typeof controller.editInvoice, 'function');
 
         controller.model = { id: 'inv_2', number: 'INV-2', status: 'void' };
+        assert.strictEqual(controller.editInvoice, null);
         assert.deepEqual(
             controller.canvasMoreItems.map((item) => item.label),
             ['invoice.actions.copy-invoice-url'],
-            'no Edit, nothing to void'
+            'nothing to void'
         );
+    });
+
+    test('sending says who it goes to first, and does not try without an email', async function (assert) {
+        const controller = this.owner.lookup('controller:billing/invoices/index/details');
+        const asked = [];
+        const warned = [];
+        let sent = 0;
+        Object.defineProperty(controller, 'modalsManager', { value: { confirm: (options) => asked.push(options) } });
+        controller.notifications.warning = (message) => warned.push(message);
+        controller.sendInvoice = () => sent++;
+
+        controller.model = { number: 'INV-1', status: 'draft', customerName: 'Web Test', customerEmail: null };
+        controller.confirmSend();
+        assert.deepEqual(warned, ['invoice.canvas.no-email']);
+        assert.strictEqual(asked.length, 0);
+
+        controller.model = { number: 'INV-1', status: 'draft', customerEmail: 'a@example.test', balance: 863, currency: 'SGD' };
+        controller.confirmSend();
+        assert.strictEqual(sent, 0, 'not before it is confirmed');
+        await asked[0].confirm({ startLoading() {}, done() {} });
+        assert.strictEqual(sent, 1);
     });
 
     test('Download PDF renders the invoice; a failure says why', async function (assert) {

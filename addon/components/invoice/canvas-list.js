@@ -26,6 +26,7 @@ export function statusTone(status) {
  * an invoice beside it. The taskbar pages it.
  *
  * - `@invoices` the page of invoices (with `meta` for the pager), `@onPageChange(page)`.
+ * - `@query`, `@onSearch(event)`, `@statusLabel`, `@statusItems` search the list and filter it by status.
  * - `@period` `{ start, end, month }` or null for all time: the tiles' Paid follows it.
  */
 export default class InvoiceCanvasListComponent extends Component {

@@ -18,6 +18,7 @@ export default class LedgerInvoiceModel extends Model {
     @attr('string') order_uuid;
     @attr('string') order_public_id;
     @attr('string') order_tracking_number;
+    @attr('boolean') order_deleted;
     @attr('string') transaction_uuid;
     @attr('string') template_uuid;
 
@@ -66,8 +67,9 @@ export default class LedgerInvoiceModel extends Model {
         return this.total_amount;
     }
 
-    @computed('order_tracking_number', 'order_public_id', 'order_uuid') get orderTrackingLabel() {
-        return this.order_tracking_number ?? this.order_public_id ?? this.order_uuid;
+    /** What the order is called: its tracking number, else its id. Never its internal uuid. */
+    @computed('order_tracking_number', 'order_public_id') get orderTrackingLabel() {
+        return this.order_tracking_number ?? this.order_public_id ?? null;
     }
 
     @computed('order_public_id', 'order_uuid') get orderRouteIdentifier() {

@@ -20,7 +20,15 @@
     </Layout::Canvas::CenterSlot>
 
     <div class="ledger-invoices-canvas" data-test-invoices-canvas>
-        <Invoice::CanvasList @invoices={{@model}} @period={{this.period}} @onPageChange={{fn (mut this.page)}} />
+        <Invoice::CanvasList
+            @invoices={{@model}}
+            @period={{this.period}}
+            @onPageChange={{fn (mut this.page)}}
+            @query={{this.query}}
+            @onSearch={{perform this.invoiceActions.controllerSearchTask this}}
+            @statusLabel={{this.statusLabel}}
+            @statusItems={{this.statusItems}}
+        />
         <div class="ledger-invoices-canvas-pane">
             {{outlet}}
         </div>

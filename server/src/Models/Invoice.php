@@ -236,11 +236,11 @@ class Invoice extends Model
     }
 
     /**
-     * The order this invoice is for.
+     * The order this invoice is for. One deleted since still names it: the invoice outlives it.
      */
     public function order(): BelongsTo
     {
-        return $this->belongsTo(Order::class, 'order_uuid');
+        return $this->belongsTo(Order::class, 'order_uuid')->withTrashed();
     }
 
     /**

@@ -45,7 +45,8 @@ export default class InvoiceCreditNotesComponent extends Component {
     }
 
     get canIssue() {
-        return this.found?.can_issue === true && this.creditable && !this.creditable.refusal;
+        // A draft is edited, not credited: nobody has been asked for the money yet.
+        return this.args.invoice?.status !== 'draft' && this.found?.can_issue === true && this.creditable && !this.creditable.refusal;
     }
 
     get notes() {

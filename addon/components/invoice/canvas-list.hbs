@@ -13,6 +13,27 @@
             <strong class="ledger-invoice-list-tile-value" data-test-invoice-paid>{{format-currency (or this.summary.paid 0) this.summary.currency}}</strong>
         </div>
     </div>
+    {{#if @onSearch}}
+        <div class="ledger-invoice-list-filters">
+            <input
+                type="search"
+                class="ledger-invoice-list-search"
+                value={{@query}}
+                placeholder={{t "invoice.canvas.search"}}
+                aria-label={{t "invoice.canvas.search"}}
+                {{on "input" @onSearch}}
+                data-test-invoice-search
+            />
+            <Layout::ChromeMenu
+                @label={{@statusLabel}}
+                @ariaLabel={{@statusLabel}}
+                @align="right"
+                @items={{@statusItems}}
+                @triggerClass="ledger-document-pane-button ledger-invoice-list-filter"
+                data-test-invoice-status-filter
+            />
+        </div>
+    {{/if}}
     <div class="ledger-invoice-list-head" aria-hidden="true">
         <span>{{t "invoice.canvas.invoice"}}</span>
         <span>{{t "invoice.canvas.customer"}}</span>

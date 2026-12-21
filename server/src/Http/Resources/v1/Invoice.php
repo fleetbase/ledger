@@ -38,6 +38,7 @@ class Invoice extends FleetbaseResource
             'order_uuid'            => $this->when($this->order_uuid, $this->order_uuid),
             'order_public_id'       => $this->when($this->order_uuid, fn () => data_get($this->order, 'public_id')),
             'order_tracking_number' => $this->when($this->order_uuid, fn () => data_get($this->order, 'trackingNumber.tracking_number')),
+            'order_deleted'         => $this->when($this->order_uuid, fn () => (bool) data_get($this->order, 'deleted_at')),
             'order'                 => $this->whenLoaded('order'),
             'transaction_uuid'      => $this->when($isInternal, $this->transaction_uuid),
             'transaction'           => $this->whenLoaded('transaction'),

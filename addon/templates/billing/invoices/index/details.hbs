@@ -2,9 +2,12 @@
     {{! S4: on the canvas the invoice opens as its document beside the list. }}
     <Invoice::DocumentPane
         @invoice={{@model}}
+        @controller={{this}}
+        @tabs={{this.canvasTabs}}
+        @onEdit={{this.editInvoice}}
         @onDownload={{this.downloadPdf}}
         @sendLabel={{this.sendLabel}}
-        @onSend={{this.sendInvoice}}
+        @onSend={{this.confirmSend}}
         @canRecordPayment={{this.canRecordPayment}}
         @onRecordPayment={{this.recordPayment}}
         @moreItems={{this.canvasMoreItems}}

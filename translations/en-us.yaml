@@ -114,14 +114,31 @@ invoice:
     empty: No invoices in this period.
     pick: Pick an invoice to see it here.
     document: "Invoice {number}"
-    viewed: "Viewed · {at}"
+    viewed: "Viewed {at}"
+    sent: "Sent {at}"
+    due-on: "Due {date}"
+    edit: Edit
+    tabs: Invoice
+    tab-document: Document
+    tab-details: Details
+    tab-transactions: Transactions
+    order-deleted: "{order} (order deleted)"
+    search: Search by invoice number
+    any-status: Any status
+    the-customer: This customer
+    no-email: "{customer} has no email address. Add one to the customer, then send the invoice."
+    send-title: "Email invoice {number}?"
+    send-body: "It goes to {email} with a link to view and pay {amount}."
     download-pdf: Download PDF
     send: Send invoice
     send-reminder: Send reminder
     more: More invoice actions
     invoice-title: INVOICE
     bill-to: Bill to
-    issued-due: Issued · Due
+    issued: Issued
+    total: Total
+    notes: Notes
+    terms: Terms
     order: Order
     description: Description
     qty: Qty
@@ -271,7 +288,7 @@ credit-note:
   too-much: This is more than the invoice has left to credit.
   left-to-credit: "Left to credit: {amount}"
   credited: "{amount} credited"
-  none: No credit notes yet.
+  about: A credit note takes back part or all of an invoice you have already sent, for example for a damaged item or a wrong price. It lowers what the customer owes, or refunds what they paid.
   line: Line
   credit-everything: Credit everything left
   of: "of {count}"

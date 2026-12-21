@@ -1,6 +1,8 @@
 import { module, test } from 'qunit';
 import { setupRenderingTest } from 'dummy/tests/helpers';
-import { render, click, findAll, settled } from '@ember/test-helpers';
+import { render, click, fillIn, findAll, settled, triggerKeyEvent } from '@ember/test-helpers';
+import { setComponentTemplate } from '@ember/component';
+import templateOnly from '@ember/component/template-only';
 import { hbs } from 'ember-cli-htmlbars';
 import Service from '@ember/service';
 import { shellState } from '@fleetbase/ember-ui/services/shell';
@@ -102,6 +104,17 @@ module('Integration | Component | invoice canvas (S4)', function (hooks) {
             assert.dom('[data-test-invoice-tiles]').includesText('Paid');
         });
 
+        test('it searches by number and filters by status', async function (assert) {
+            this.ran = [];
+            this.search = (event) => this.ran.push(event.target.value);
+            this.statuses = [{ label: 'Paid', checked: false, action: () => this.ran.push('paid') }];
+            await render(hbs`<Invoice::CanvasList @onSearch={{this.search}} @statusLabel="Any status" @statusItems={{this.statuses}} />`);
+            await fillIn('[data-test-invoice-search]', '0412');
+            await click('[data-test-invoice-status-filter] .fb-chrome-menu-trigger');
+            await click('.fb-chrome-menu-item');
+            assert.deepEqual(this.ran, ['0412', 'paid']);
+        });
+
         test('no invoices says so; a failed summary reads as zeros', async function (assert) {
             this.fetch.failure = new Error('offline');
             await render(hbs`<Invoice::CanvasList />`);
@@ -117,7 +130,8 @@ module('Integration | Component | invoice canvas (S4)', function (hooks) {
             this.download = () => this.ran.push('download');
             this.send = () => this.ran.push('send');
             this.pay = () => this.ran.push('pay');
-            this.more = [{ label: 'Edit', action: () => this.ran.push('edit') }];
+            this.edit = () => this.ran.push('edit');
+            this.more = [{ label: 'Void', action: () => this.ran.push('void') }];
         });
 
         test('an invoice without a template is drawn on the page, with its toolbar', async function (assert) {
@@ -129,27 +143,63 @@ module('Integration | Component | invoice canvas (S4)', function (hooks) {
                 @onSend={{this.send}}
                 @canRecordPayment={{true}}
                 @onRecordPayment={{this.pay}}
+                @onEdit={{this.edit}}
                 @moreItems={{this.more}}
             />`);
 
-            assert.dom('[data-test-document-status]').hasText('Sent · Nov 20');
+            assert.dom('[data-test-document-number]').hasText('INV-2026-0412');
+            assert.dom('[data-test-document-balance]').includesText('31.61');
+            assert.dom('[data-test-document-status]').hasText('Sent');
+            assert.dom('[data-test-document-sent]').hasText('Sent Nov 20');
             assert.dom('[data-test-document-status]').hasClass('is-info');
-            assert.dom('[data-test-document-viewed]').hasText('Viewed · Nov 21');
+            assert.dom('[data-test-document-viewed]').hasText('Viewed Nov 21');
             assert.dom('[data-test-document-download]').doesNotExist('no template, no PDF');
             assert.dom('[data-test-document-paper]').includesText('INV-2026-0412');
             assert.dom('[data-test-document-paper]').includesText('Alice Tan');
             assert.dom('[data-test-document-paper]').includesText('alice@example.com');
-            assert.dom('[data-test-document-paper]').includesText('Nov 20, 2026 · Dec 15, 2026');
+            assert.dom('[data-test-document-paper]').includesText('Nov 20, 2026');
+            assert.dom('[data-test-document-paper]').includesText('Dec 15, 2026');
+            assert.dom('[data-test-document-paid]').doesNotExist('nothing paid');
             assert.dom('[data-test-document-paper]').includesText('FLE9883231951SG');
             assert.dom('[data-test-document-line]').includesText('Last-mile delivery');
             assert.dom('[data-test-document-total]').includesText('31.61');
             assert.strictEqual(this.fetch.calls.length, 0, 'nothing to preview');
 
+            await click('[data-test-document-edit]');
             await click('[data-test-document-send]');
             await click('[data-test-document-record-payment]');
             await click('[data-test-document-more] .fb-chrome-menu-trigger');
             await click('.fb-chrome-menu-item');
-            assert.deepEqual(this.ran, ['send', 'pay', 'edit']);
+            assert.deepEqual(this.ran, ['edit', 'send', 'pay', 'void']);
+        });
+
+        test('tabs hold the document, its details, its transactions and what extensions add; arrows move along them', async function (assert) {
+            this.invoice = invoice({ notes: 'Leave at reception' });
+            this.owner.register('component:test-invoice-tab', setComponentTemplate(hbs`<p data-test-added>{{@invoice.number}}</p>`, templateOnly()));
+            this.tabs = [{ key: 'claims', label: 'Claims', component: 'test-invoice-tab' }];
+            await render(hbs`<Invoice::DocumentPane @invoice={{this.invoice}} @tabs={{this.tabs}} />`);
+
+            assert.deepEqual(
+                findAll('[role="tab"]').map((tab) => tab.textContent.trim()),
+                ['Document', 'Details', 'Transactions', 'Claims']
+            );
+            assert.dom('[data-test-document-edit]').doesNotExist('nothing to edit');
+
+            await click('[data-test-document-tab="details"]');
+            assert.dom('[data-test-document-paper]').doesNotExist();
+            assert.dom('[role="tabpanel"]').includesText('Leave at reception');
+
+            await triggerKeyEvent('[data-test-document-tab="details"]', 'keydown', 'ArrowRight');
+            assert.dom('[data-test-document-tab="transactions"]').isFocused().hasAttribute('aria-selected', 'true');
+
+            await click('[data-test-document-tab="extension-claims"]');
+            this.set('invoice', invoice({ id: 'inv_2', number: 'INV-2' }));
+            await settled();
+            assert.dom('[data-test-document-tab="extension-claims"]').hasAttribute('aria-selected', 'true', 'the tab stays for the next invoice');
+
+            this.set('tabs', []);
+            await settled();
+            assert.dom('[data-test-document-paper]').exists('its extension gone, back to the document');
         });
 
         test('an invoice with a template shows its rendering and can be downloaded', async function (assert) {
