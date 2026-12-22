@@ -1,0 +1,251 @@
+<div class="ledger-ic {{if this.isPreviewing 'is-previewing'}}" data-test-invoice-compose {{did-insert this.nameCrumb}} ...attributes>
+    <div class="ledger-ic-form">
+        <div class="ledger-ic-scroll">
+            {{#if this.warning}}
+                <div class="ledger-iv-alert is-warn" role="status" data-test-invoice-compose-warning>
+                    <FaIcon @icon="triangle-exclamation" @size="sm" aria-hidden="true" />
+                    <div>
+                        <strong>{{this.warning}}</strong>
+                        <p>{{t "invoice.form.sent-note"}}</p>
+                        {{#if @onCredit}}<button type="button" class="ledger-iv-alert-link" {{on "click" @onCredit}}>{{t "invoice.form.use-credit-note"}}</button>{{/if}}
+                    </div>
+                </div>
+            {{/if}}
+
+            <RegistryYield @registry="ledger:component:invoice:form:start" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+
+            <section>
+                <h3>{{t "invoice.form.bill-to"}}</h3>
+                <div class="ledger-ic-grid">
+                    <div class="ledger-ic-field" data-test-invoice-compose-customer>
+                        <span class="ledger-ic-label">{{t "invoice.canvas.customer"}}</span>
+                        <ModelSelect
+                            @modelName="customer"
+                            @selectedModel={{if @resource.customerName @resource.customer}}
+                            @ariaLabel={{t "invoice.canvas.customer"}}
+                            @placeholder={{t "invoice.form.choose-customer"}}
+                            @triggerClass="form-select form-input"
+                            @infiniteScroll={{false}}
+                            @renderInPlace={{false}}
+                            @allowClear={{true}}
+                            @onChange={{this.setCustomer}}
+                            as |model|
+                        >
+                            <span class="ledger-iv-cut">{{model.name}}</span>
+                        </ModelSelect>
+                        {{#if @resource.customerName}}<small class="ledger-muted">{{or @resource.customerEmail (t "invoice.form.no-email")}}</small>{{/if}}
+                    </div>
+                    <div class="ledger-ic-field" data-test-invoice-compose-order>
+                        <span class="ledger-ic-label">{{t "invoice.canvas.order"}} <em>{{t "invoice.form.optional"}}</em></span>
+                        <ModelSelect
+                            @modelName="order"
+                            @selectedModel={{this.order}}
+                            @ariaLabel={{t "invoice.canvas.order"}}
+                            @placeholder={{t "invoice.form.none"}}
+                            @searchPlaceholder={{t "invoice.form.search-order"}}
+                            @triggerClass="form-select form-input"
+                            @infiniteScroll={{false}}
+                            @renderInPlace={{false}}
+                            @allowClear={{true}}
+                            @onChange={{this.setOrder}}
+                            as |model|
+                        >
+                            <span class="ledger-iv-cut">{{or model.tracking model.public_id}}</span>
+                        </ModelSelect>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h3>{{t "invoice.form.dates"}}</h3>
+                <div class="ledger-ic-grid is-three">
+                    <label class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.canvas.issued"}}</span>
+                        <DatePicker @value={{@resource.date}} @dateFormat="d MMM yyyy" @autoClose={{true}} @onSelect={{this.setIssued}} @placeholder={{t "invoice.form.pick-day"}} data-test-invoice-compose-issued />
+                    </label>
+                    <label class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.form.pay-within"}}</span>
+                        <Select
+                            class="form-input"
+                            @value={{this.term}}
+                            @options={{this.terms}}
+                            @optionLabel="label"
+                            @optionValue="value"
+                            @onChange={{this.setTerm}}
+                            data-test-invoice-compose-term
+                        />
+                    </label>
+                    <label class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.canvas.due"}}</span>
+                        <DatePicker @value={{@resource.due_date}} @dateFormat="d MMM yyyy" @autoClose={{true}} @onSelect={{this.setDue}} @placeholder={{t "invoice.form.pick-day"}} data-test-invoice-compose-due />
+                    </label>
+                </div>
+            </section>
+
+            <RegistryYield @registry="ledger:component:invoice:form" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+
+            <section class="ledger-ic-lines" data-test-invoice-compose-lines>
+                <h3>{{t "invoice.sheet.lines"}}</h3>
+                <div class="ledger-ic-line is-head" aria-hidden="true">
+                    <span>{{t "invoice.canvas.description"}}</span>
+                    <span class="is-end">{{t "invoice.canvas.qty"}}</span>
+                    <span class="is-end">{{t "invoice.sheet.price"}}</span>
+                    <span class="is-end">{{t "invoice.form.tax-percent"}}</span>
+                    <span class="is-end">{{t "invoice.canvas.amount"}}</span>
+                    <span></span>
+                </div>
+                {{#each this.rows key="item" as |row|}}
+                    <div class="ledger-ic-line" data-test-invoice-compose-line>
+                        <input
+                            type="text"
+                            class="form-input {{if row.isBadDescription 'is-bad'}}"
+                            value={{row.item.description}}
+                            placeholder={{t "invoice.form.what-for"}}
+                            aria-label={{t "invoice.canvas.description"}}
+                            aria-invalid={{if row.isBadDescription "true"}}
+                            {{on "input" (fn this.setDescription row.item)}}
+                        />
+                        <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            class="form-input is-end"
+                            value={{row.item.quantity}}
+                            aria-label={{t "invoice.canvas.qty"}}
+                            {{on "change" (fn this.setQuantity row.item)}}
+                        />
+                        <MoneyInput
+                            @value={{readonly row.startPrice}}
+                            @currency={{this.currency}}
+                            @onChange={{fn this.setPrice row.item}}
+                            class="is-end {{if row.isBadPrice 'is-bad'}}"
+                            aria-label={{t "invoice.sheet.price"}}
+                            aria-invalid={{if row.isBadPrice "true"}}
+                        />
+                        <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            class="form-input is-end"
+                            value={{row.item.tax_rate}}
+                            aria-label={{t "invoice.form.tax-percent"}}
+                            {{on "change" (fn this.setTaxRate row.item)}}
+                        />
+                        <span class="is-end ledger-ic-amount">{{format-currency row.item.computedAmount this.currency}}</span>
+                        <button type="button" class="ledger-ic-remove" title={{t "invoice.form.remove-line"}} aria-label={{t "invoice.form.remove-line"}} {{on "click" (fn this.removeLine row.item)}}>
+                            <FaIcon @icon="trash" @size="sm" aria-hidden="true" />
+                        </button>
+                    </div>
+                {{/each}}
+                {{#if this.problem}}<p class="ledger-iv-late" role="alert" data-test-invoice-compose-problem>{{this.problem}}</p>{{/if}}
+                <div class="ledger-ic-adds">
+                    <button type="button" class="ledger-iv-link ledger-ic-add" {{on "click" this.addLine}} data-test-invoice-compose-add>
+                        <FaIcon @icon="plus" @size="xs" aria-hidden="true" />
+                        {{t "invoice.form.add-line"}}
+                    </button>
+                    <button type="button" class="ledger-iv-link ledger-ic-add" {{on "click" this.addFromOrders}} data-test-invoice-compose-from-order>{{t "invoice.form.add-from-order"}}</button>
+                    <button type="button" class="ledger-iv-link ledger-ic-add" {{on "click" this.openSavedCharges}} data-test-invoice-compose-saved>{{t "invoice.form.add-saved"}}</button>
+                </div>
+                <dl class="ledger-iv-totals">
+                    <div><dt>{{t "invoice.canvas.subtotal"}}</dt><dd>{{format-currency this.subtotal this.currency}}</dd></div>
+                    <div><dt>{{this.taxLabel}}</dt><dd>{{format-currency this.tax this.currency}}</dd></div>
+                </dl>
+            </section>
+
+            <section>
+                <h3>{{t "invoice.form.note-and-terms"}}</h3>
+                <div class="ledger-ic-grid">
+                    <label class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.form.note"}} <em>{{t "invoice.form.optional"}}</em></span>
+                        <textarea class="form-input" rows="3" {{on "input" (fn this.setText "notes")}} value={{@resource.notes}} data-test-invoice-compose-note></textarea>
+                    </label>
+                    <label class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.canvas.terms"}} <em>{{t "invoice.form.optional"}}</em></span>
+                        <textarea class="form-input" rows="3" {{on "input" (fn this.setText "terms")}} value={{@resource.terms}}></textarea>
+                    </label>
+                </div>
+            </section>
+
+            <section>
+                <h3>{{t "invoice.form.more"}}</h3>
+                <div class="ledger-ic-grid is-three">
+                    <label class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.form.number"}}</span>
+                        <input
+                            type="text"
+                            class="form-input"
+                            value={{@resource.number}}
+                            placeholder={{t "invoice.form.automatic"}}
+                            disabled={{not @isNew}}
+                            {{on "input" (fn this.setText "number")}}
+                        />
+                    </label>
+                    <div class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.sheet.currency"}}</span>
+                        <CurrencySelect @currency={{this.currency}} @onCurrencyChange={{this.setCurrency}} @triggerClass="w-full form-select form-input" @renderInPlace={{false}} />
+                    </div>
+                    <div class="ledger-ic-field">
+                        <span class="ledger-ic-label">{{t "invoice.sheet.template"}}</span>
+                        <ModelSelect
+                            @modelName="template"
+                            @selectedModel={{if @resource.templateName @resource.template}}
+                            @ariaLabel={{t "invoice.sheet.template"}}
+                            @placeholder={{t "invoice.sheet.built-in"}}
+                            @triggerClass="form-select form-input"
+                            @infiniteScroll={{false}}
+                            @renderInPlace={{false}}
+                            @allowClear={{true}}
+                            @onChange={{this.setTemplate}}
+                            as |model|
+                        >
+                            <span class="ledger-iv-cut">{{model.name}}</span>
+                        </ModelSelect>
+                    </div>
+                    <RegistryYield @registry="ledger:component:invoice:form:details" as |RegistryComponent|>
+                        <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+                    </RegistryYield>
+                </div>
+            </section>
+
+            <RegistryYield @registry="ledger:component:invoice:form:end" as |RegistryComponent|>
+                <RegistryComponent @resource={{@resource}} @controller={{@controller}} @permission={{get-write-permission @resource}} />
+            </RegistryYield>
+        </div>
+
+        <footer class="ledger-ic-foot">
+            <span class="ledger-muted">{{t "invoice.canvas.total"}}</span>
+            <strong class="ledger-ic-foot-total" data-test-invoice-compose-total>{{format-currency this.total this.currency}}</strong>
+            <span class="ledger-iv-space"></span>
+            <button type="button" class="ledger-iv-link ledger-ic-peek" {{on "click" this.togglePreview}}>{{t "invoice.form.preview"}}</button>
+            {{#unless @isNew}}<Button @size="sm" @text={{t "common.cancel"}} @onClick={{@onCancel}} />{{/unless}}
+            <Button @size="sm" @text={{if (eq @resource.status "draft") (t "invoice.form.save-draft") (t "invoice.form.save")}} @disabled={{@isSaving}} @onClick={{@onSave}} data-test-invoice-compose-save />
+            <Button
+                @size="sm"
+                @type="primary"
+                @icon="paper-plane"
+                @text={{if (eq @resource.status "draft") (t "invoice.form.save-and-send") (t "invoice.form.save-and-send-again")}}
+                @disabled={{or @isSaving (not this.canSend)}}
+                @isLoading={{@isSaving}}
+                @helpText={{this.sendHint}}
+                @onClick={{@onSaveAndSend}}
+                data-test-invoice-compose-send
+            />
+        </footer>
+    </div>
+
+    <aside class="ledger-ic-preview" aria-label={{t "invoice.form.customer-gets"}}>
+        <header>
+            <button type="button" class="ledger-iv-link ledger-ic-peek" {{on "click" this.togglePreview}}><FaIcon @icon="chevron-left" @size="xs" aria-hidden="true" /> {{t "invoice.form.back"}}</button>
+            <h3>{{t "invoice.form.customer-gets"}}</h3>
+            {{#if @resource.templateName}}<span class="ledger-muted ledger-iv-cut">{{t "invoice.form.template-note" name=@resource.templateName}}</span>{{/if}}
+        </header>
+        <div class="ledger-document-pane-desk">
+            <Invoice::Paper @invoice={{@resource}} @items={{this.paperItems}} />
+        </div>
+    </aside>
+</div>

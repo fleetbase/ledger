@@ -3,10 +3,11 @@ import extension from '@fleetbase/ledger-engine/extension';
 
 module('Unit | extension', function () {
     test('it registers invoice tabs for FleetOps and Storefront order details', function (assert) {
-        assert.expect(17);
+        assert.expect(21);
 
         const registrations = [];
         const registries = [];
+        const renderables = [];
         const dashboards = [];
         const widgetRegistrations = [];
         const universe = {
@@ -24,6 +25,9 @@ module('Unit | extension', function () {
                     return {
                         createRegistries(names) {
                             registries.push(...names);
+                        },
+                        registerRenderableComponent(registry, component) {
+                            renderables.push([registry, component.name]);
                         },
                     };
                 }
@@ -56,7 +60,31 @@ module('Unit | extension', function () {
         assert.strictEqual(storefrontTab.menuItem.icon, 'file-invoice-dollar');
         assert.strictEqual(storefrontTab.menuItem.component.name, 'order-invoice');
 
+        const customerTab = registrations.find(({ registry }) => registry === 'fleet-ops:component:customer:details');
+        assert.deepEqual([customerTab.menuItem.slug, customerTab.menuItem.component.name, customerTab.menuItem.permission], ['invoices', 'customer/invoices', 'ledger list invoice']);
+        assert.deepEqual(renderables, [
+            ['fleet-ops:component:customer:details:stats', 'customer/invoices-stat'],
+            ['fleet-ops:component:customer:details:overview', 'customer/unpaid-invoices'],
+            ['fleet-ops:component:customer:header:pills', 'customer/invoices-pill'],
+        ]);
+
         assert.deepEqual(dashboards, ['ledger']);
+
+        const homeWidgets = widgetRegistrations.find(({ id }) => id === 'dashboard').widgets.map((widget) => (typeof widget.toObject === 'function' ? widget.toObject() : widget));
+        assert.deepEqual(
+            homeWidgets.filter((widget) => widget.default && widget.id.startsWith('ledger-kpi-')).map((widget) => [widget.id, widget.grid_options.w]),
+            [
+                ['ledger-kpi-revenue', 3],
+                ['ledger-kpi-net-income', 3],
+                ['ledger-kpi-outstanding-ar', 3],
+                ['ledger-kpi-overdue-ar', 3],
+            ],
+            'the KPI tiles on the console dashboard fill one row'
+        );
+        assert.true(
+            homeWidgets.some((widget) => widget.id === 'ledger-kpi-expenses'),
+            'Expenses is still offered there'
+        );
 
         assert.true(registries.includes('engine:ledger'), 'creates the sidebar registry');
         assert.true(registries.includes('@fleetbase/ledger-engine'), 'creates the engine-wide registry');

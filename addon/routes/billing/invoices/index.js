@@ -16,7 +16,9 @@ export default class BillingInvoicesIndexRoute extends Route {
         customer: { refreshModel: true },
         created_at: { refreshModel: true },
         due_date: { refreshModel: true },
+        paid_at: { refreshModel: true },
         amount: { refreshModel: true },
+        view: { refreshModel: false },
     };
 
     /**
@@ -28,7 +30,9 @@ export default class BillingInvoicesIndexRoute extends Route {
         return this.accountingSync.ready();
     }
 
-    model(params) {
+    model({ ...params }) {
+        // Which view is shown is the page's own business.
+        delete params.view;
         return this.store.query('ledger-invoice', params);
     }
 }

@@ -13,6 +13,7 @@ use Fleetbase\Ledger\Accounting\Services\SyncQueue;
 use Fleetbase\Ledger\Console\Commands\BackfillTransactionDirection;
 use Fleetbase\Ledger\Console\Commands\ProvisionLedgerDefaults;
 use Fleetbase\Ledger\Console\Commands\RepairRevenueLifecycle;
+use Fleetbase\Ledger\Console\Commands\SendInvoiceReminders;
 use Fleetbase\Ledger\Console\Commands\TalerSandboxE2E;
 use Fleetbase\Ledger\Console\Commands\UpdateOverdueInvoices;
 use Fleetbase\Ledger\Console\Commands\VerifyTalerRefunds;
@@ -70,6 +71,13 @@ final class LedgerScheduleTaskSpy
     public function everyMinute(): self
     {
         $this->calls[] = ['everyMinute'];
+
+        return $this;
+    }
+
+    public function dailyAt(string $time): self
+    {
+        $this->calls[] = ['dailyAt', $time];
 
         return $this;
     }
@@ -342,6 +350,7 @@ test('Ledger service provider boots package assets events template schema comman
             ProvisionLedgerDefaults::class,
             BackfillTransactionDirection::class,
             UpdateOverdueInvoices::class,
+            SendInvoiceReminders::class,
             RepairRevenueLifecycle::class,
             VerifyTalerSettlements::class,
             VerifyTalerRefunds::class,
@@ -353,6 +362,7 @@ test('Ledger service provider boots package assets events template schema comman
             PruneSyncLogs::class,
         ])
         ->and($provider->schedule->commands)->toBe([
+            'ledger:send-invoice-reminders',
             'ledger:taler:verify-refunds',
             'ledger:accounting:sweep',
             'ledger:accounting:pull-payments',
@@ -361,6 +371,9 @@ test('Ledger service provider boots package assets events template schema comman
             'ledger:accounting:prune-logs',
         ])
         ->and($provider->schedule->task->calls)->toBe([
+            ['dailyAt', '09:00'],
+            ['name', 'ledger-send-invoice-reminders'],
+            ['withoutOverlapping'],
             ['everyFifteenMinutes'],
             ['name', 'ledger-taler-verify-refunds'],
             ['withoutOverlapping'],

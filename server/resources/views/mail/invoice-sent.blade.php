@@ -27,7 +27,11 @@
                                         <div style="font-size:12px; line-height:16px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#64748b;">Invoice</div>
                                         <h1 style="margin:8px 0 8px; font-size:26px; line-height:34px; color:#111827;">{{ $invoiceNumber }}</h1>
                                         <p style="margin:0; font-size:15px; line-height:24px; color:#475569;">
-                                            @if ($orderLabel)
+                                            @if (!empty($personal))
+                                                {!! nl2br(e($personal)) !!}
+                                            @elseif (!empty($isReminder))
+                                                This invoice from {{ $companyName }} is still open{{ $dueDate ? ', due ' . $dueDate : '' }}. If you have paid already, please ignore this.
+                                            @elseif ($orderLabel)
                                                 {{ $companyName }} sent you an invoice for order <strong style="color:#1f2937;">{{ $orderLabel }}</strong>.
                                             @else
                                                 {{ $companyName }} sent you an invoice.

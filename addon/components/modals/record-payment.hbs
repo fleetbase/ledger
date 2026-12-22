@@ -1,50 +1,82 @@
 <Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
-    <div class="modal-body-container">
-        {{#let @options.invoice as |invoice|}}
-            {{! Invoice summary header }}
-            <div class="flex items-center justify-between mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div class="flex flex-col">
-                    <span class="text-sm font-semibold text-gray-900 dark:text-white">{{n-a invoice.number}}</span>
-                    <span class="text-xs text-gray-500">{{n-a invoice.customerName}}</span>
+    <div class="modal-body-container ledger-ie" data-test-record-payment>
+        {{#let @options.invoice this.payment as |invoice payment|}}
+            {{#if payment.error}}
+                <div class="ledger-iv-alert is-critical" role="alert" data-test-payment-error>
+                    <FaIcon @icon="triangle-exclamation" @size="sm" aria-hidden="true" />
+                    <div>
+                        <strong>{{t "invoice.pay.not-recorded"}}</strong>
+                        <p>{{payment.error}}</p>
+                    </div>
                 </div>
-                <div class="flex flex-col items-end">
-                    <span class="text-sm font-bold text-gray-900 dark:text-white">
-                        {{format-currency invoice.total invoice.currency}}
-                    </span>
-                    <span class="text-xs text-gray-500">
-                        Balance:
-                        {{format-currency invoice.balance invoice.currency}}
-                    </span>
+            {{/if}}
+
+            <div class="ledger-ic-grid">
+                <div class="ledger-ie-field">
+                    <span class="ledger-ie-label">{{t "invoice.pay.amount"}}</span>
+                    <MoneyInput
+                        class="w-full"
+                        @value={{readonly @options.startAmount}}
+                        @currency={{invoice.currency}}
+                        @onChange={{@options.setAmount}}
+                        aria-label={{t "invoice.pay.amount"}}
+                        aria-invalid={{if payment.isTooMuch "true" "false"}}
+                    />
+                    {{#if payment.isTooMuch}}
+                        <p class="ledger-ie-problem" role="alert" data-test-payment-too-much><FaIcon @icon="triangle-exclamation" @size="xs" aria-hidden="true" />
+                            {{t "invoice.pay.too-much" amount=(format-currency payment.owed invoice.currency)}}</p>
+                    {{/if}}
                 </div>
+                <div class="ledger-ie-field">
+                    <span class="ledger-ie-label">{{t "invoice.pay.received-on"}}</span>
+                    <DatePicker
+                        @value={{@options.paidAt}}
+                        @dateFormat="d MMM yyyy"
+                        @autoClose={{true}}
+                        @onSelect={{@options.setPaidAt}}
+                        @placeholder={{t "invoice.pay.today"}}
+                        class="w-full"
+                        aria-label={{t "invoice.pay.received-on"}}
+                        data-test-payment-date
+                    />
+                </div>
+                <label class="ledger-ie-field">
+                    <span class="ledger-ie-label">{{t "invoice.pay.how"}}</span>
+                    <Select class="w-full" @value={{@options.paymentMethod}} @options={{@options.paymentMethodOptions}} @optionLabel="label" @optionValue="value" @onChange={{@options.setPaymentMethod}} />
+                </label>
+                <label class="ledger-ie-field">
+                    <span class="ledger-ie-label">{{t "invoice.pay.reference"}}</span>
+                    <input
+                        type="text"
+                        class="w-full form-input"
+                        value={{@options.reference}}
+                        placeholder={{t "invoice.pay.reference-placeholder"}}
+                        data-test-payment-reference
+                        {{on "input" @options.setReference}}
+                    />
+                </label>
             </div>
-
-            {{! Amount }}
-            <InputGroup @name="Amount" @helpText="Amount received. Defaults to the full outstanding balance.">
-                <MoneyInput class="w-full" @value={{@options.amount}} @currency={{invoice.currency}} @onChange={{@options.setAmount}} />
-            </InputGroup>
-
-            {{! Payment method }}
-            <InputGroup @name="Payment Method" @helpText="How the payment was received.">
-                <Select
-                    class="w-full"
-                    @value={{@options.paymentMethod}}
-                    @options={{@options.paymentMethodOptions}}
-                    @optionLabel="label"
-                    @optionValue="value"
-                    @onChange={{@options.setPaymentMethod}}
-                    @placeholder="Select payment method..."
-                />
-            </InputGroup>
-
-            {{! Reference / note }}
-            <InputGroup @name="Reference" @helpText="Optional reference number or note for this payment.">
-                <Input @value={{@options.reference}} @type="text" class="w-full form-input" placeholder="e.g. bank transfer ref, cheque number" {{on "input" @options.setReference}} />
-            </InputGroup>
 
             {{! Fields other extensions add; what they put in @options.extra is sent with the payment }}
             <RegistryYield @registry="ledger:component:record-payment:form" as |RegistryComponent|>
                 <RegistryComponent @resource={{invoice}} @invoice={{invoice}} @options={{@options}} @controller={{this}} />
             </RegistryYield>
+
+            {{#if payment.canEmail}}
+                <div class="ledger-ie-switch" data-test-payment-receipt>
+                    <Toggle @isToggled={{payment.emailsReceipt}} @onToggle={{this.toggleReceipt}} aria-label={{t "invoice.pay.email-receipt" customer=invoice.customerName}} />
+                    <span>{{t "invoice.pay.email-receipt" customer=invoice.customerName}}</span>
+                </div>
+            {{/if}}
+
+            <dl class="ledger-ie-sum" data-test-payment-sum>
+                <div><dt>{{t "invoice.pay.owed-now"}}</dt><dd>{{format-currency payment.owed invoice.currency}}</dd></div>
+                <div><dt>{{t "invoice.pay.this-payment"}}</dt><dd>−{{format-currency (or payment.amount 0) invoice.currency}}</dd></div>
+                <div class="is-total {{if payment.isTooMuch 'is-over'}}"><dt>{{if payment.isTooMuch (t "invoice.pay.over") (t "invoice.pay.left")}}</dt><dd>{{format-currency
+                            (if payment.isTooMuch payment.over payment.left)
+                            invoice.currency
+                        }}</dd></div>
+            </dl>
         {{/let}}
     </div>
 </Modal::Default>

@@ -4,6 +4,7 @@ namespace Fleetbase\Ledger\Listeners;
 
 use Fleetbase\Ledger\Events\RefundProcessed;
 use Fleetbase\Ledger\Models\Account;
+use Fleetbase\Ledger\Models\CreditNote;
 use Fleetbase\Ledger\Models\Invoice;
 use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Ledger\Services\LedgerService;
@@ -59,6 +60,9 @@ class HandleProcessedRefund implements ShouldQueue
 
                 $amount   = (int) $response->amount;
                 $currency = $response->currency ?? $invoice?->currency ?? 'USD';
+                // A refund that pays back a credit note: the note already took the sale out of
+                // revenue, so the money leaving settles what the customer was owed.
+                $creditNote = $this->resolveCreditNote($gatewayTransaction);
 
                 if ($amount > 0) {
                     $refundReference = $gatewayTransaction->public_id ?: $gatewayTransaction->uuid;
@@ -76,7 +80,7 @@ class HandleProcessedRefund implements ShouldQueue
                         'amount'             => $amount,
                         'net_amount'         => $amount,
                         'currency'           => $currency,
-                        'description'        => 'Refund for invoice ' . ($invoice?->number ?? $response->gatewayTransactionId),
+                        'description'        => $creditNote ? "Refund of credit note {$creditNote->number}" : 'Refund for invoice ' . ($invoice?->number ?? $response->gatewayTransactionId),
                         'type'               => 'gateway_refund',
                         'direction'          => 'debit',
                         'status'             => Transaction::STATUS_SUCCESS,
@@ -92,7 +96,9 @@ class HandleProcessedRefund implements ShouldQueue
                         'context_type'       => $invoice ? Invoice::class : null,
                     ]);
 
-                    $refundExpense = $this->systemAccount($gateway->company_uuid, 'REFUNDS-DEFAULT', 'Refunds and Reversals', Account::TYPE_EXPENSE, 'Refunds issued through payment gateways.');
+                    $refundExpense = $creditNote
+                        ? $this->systemAccount($gateway->company_uuid, 'AR-DEFAULT', 'Accounts Receivable', Account::TYPE_ASSET, 'Default accounts receivable account')
+                        : $this->systemAccount($gateway->company_uuid, 'REFUNDS-DEFAULT', 'Refunds and Reversals', Account::TYPE_EXPENSE, 'Refunds issued through payment gateways.');
                     $cashAccount   = $this->systemAccount($gateway->company_uuid, 'CASH-DEFAULT', 'Cash', Account::TYPE_ASSET, 'Default cash account');
 
                     $this->ledgerService->createJournalEntry(
@@ -103,7 +109,7 @@ class HandleProcessedRefund implements ShouldQueue
                         [
                             'company_uuid'     => $gateway->company_uuid,
                             'currency'         => $currency,
-                            'journal_type'     => 'gateway_refund',
+                            'journal_type'     => $creditNote ? 'credit_note_refund' : 'gateway_refund',
                             'transaction_uuid' => $transaction->uuid,
                             'subject_uuid'     => $invoice?->uuid,
                             'subject_type'     => $invoice ? Invoice::class : null,
@@ -113,6 +119,7 @@ class HandleProcessedRefund implements ShouldQueue
                                 'gateway_transaction_uuid' => $gatewayTransaction->uuid,
                                 'refund_reference'         => $refundReference,
                                 'invoice_uuid'             => $invoice?->uuid,
+                                'credit_note_uuid'         => $creditNote?->uuid,
                                 'taler_refund_uri'         => data_get($response->data, 'taler_refund_uri'),
                             ],
                         ]
@@ -142,8 +149,16 @@ class HandleProcessedRefund implements ShouldQueue
                     }
 
                     $invoice->meta   = $meta;
-                    $invoice->status = $this->invoiceRefundStatus($invoice, $refundedAmount, $requiresWallet);
+                    // Part of a paid invoice given back for a credit note leaves it paid.
+                    $invoice->status = $creditNote && !$requiresWallet && $refundedAmount < (int) $invoice->total_amount ? $invoice->status : $this->invoiceRefundStatus($invoice, $refundedAmount, $requiresWallet);
                     $invoice->save();
+                }
+
+                if ($creditNote && $amount > 0) {
+                    $creditNote->refunded_amount = min((int) $creditNote->refund_amount, (int) $creditNote->refunded_amount + $amount);
+                    $creditNote->refund_status   = $creditNote->refundDue() > 0 ? CreditNote::REFUND_PENDING : CreditNote::REFUND_REFUNDED;
+                    $creditNote->refund_method   = in_array($creditNote->refund_method, [null, 'gateway'], true) ? 'gateway' : 'mixed';
+                    $creditNote->save();
                 }
 
                 $gatewayTransaction->refund_status       = data_get($response->data, 'refund_status', $response->status);
@@ -174,6 +189,16 @@ class HandleProcessedRefund implements ShouldQueue
             ?: data_get($response->rawResponse, 'invoice_uuid')
             ?: data_get($gatewayTransaction->raw_response, 'invoice_uuid')
             ?: data_get($gatewayTransaction->raw_response, 'data.invoice_uuid');
+    }
+
+    /**
+     * The credit note a refund pays back, when the refund was made for one.
+     */
+    private function resolveCreditNote($gatewayTransaction): ?CreditNote
+    {
+        $uuid = data_get($gatewayTransaction->raw_response, 'credit_note_uuid');
+
+        return $uuid && CreditNote::ready() ? CreditNote::where('uuid', $uuid)->lockForUpdate()->first() : null;
     }
 
     private function invoiceRefundStatus(Invoice $invoice, int $refundedAmount, bool $requiresWallet): string

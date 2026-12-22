@@ -1,6 +1,7 @@
 import Model, { attr, belongsTo, hasMany } from '@ember-data/model';
 import { computed } from '@ember/object';
 import { format as formatDate, formatDistanceToNow, isValid as isValidDate } from 'date-fns';
+import { isVoid } from '../utils/invoice-state';
 
 export default class LedgerInvoiceModel extends Model {
     // -------------------------------------------------------------------------
@@ -18,6 +19,9 @@ export default class LedgerInvoiceModel extends Model {
     @attr('string') order_uuid;
     @attr('string') order_public_id;
     @attr('string') order_tracking_number;
+    @attr('boolean') order_deleted;
+    /** Every order it bills, `{ id, label }`, when that is more than one. */
+    @attr('raw') orders;
     @attr('string') transaction_uuid;
     @attr('string') template_uuid;
 
@@ -43,6 +47,7 @@ export default class LedgerInvoiceModel extends Model {
     @attr('date') paid_at;
     @attr('date') sent_at;
     @attr('date') viewed_at;
+    @attr('date') reminded_at;
     @attr('date') created_at;
     @attr('date') updated_at;
 
@@ -66,8 +71,12 @@ export default class LedgerInvoiceModel extends Model {
         return this.total_amount;
     }
 
-    @computed('order_tracking_number', 'order_public_id', 'order_uuid') get orderTrackingLabel() {
-        return this.order_tracking_number ?? this.order_public_id ?? this.order_uuid;
+    /** What the order is called: its tracking number, else its id. Never its internal uuid. */
+    @computed('order_public_id', 'order_tracking_number', 'orders.length') get orderTrackingLabel() {
+        if (this.orders?.length > 1) {
+            return `${this.orders[0].label} +${this.orders.length - 1}`;
+        }
+        return this.order_tracking_number ?? this.order_public_id ?? null;
     }
 
     @computed('order_public_id', 'order_uuid') get orderRouteIdentifier() {
@@ -83,6 +92,11 @@ export default class LedgerInvoiceModel extends Model {
     // @computed on 'customer.name' etc. correctly tracks the async proxy.
     @computed('customer.{name,isFulfilled}') get customerName() {
         return this.customer?.get('name') ?? null;
+    }
+
+    /** What is still asked for: nothing once it is void. */
+    @computed('balance', 'status') get owed() {
+        return isVoid(this) ? 0 : Number(this.balance ?? 0);
     }
 
     @computed('customer.{email,isFulfilled}') get customerEmail() {
@@ -261,6 +275,7 @@ export default class LedgerInvoiceModel extends Model {
             partial: 'yellow',
             partial_refund_pending: 'yellow',
             paid: 'green',
+            credited: 'gray',
             refund_pending: 'yellow',
             refunded: 'green',
             overdue: 'red',

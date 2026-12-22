@@ -93,6 +93,7 @@ class LedgerServiceProvider extends CoreServiceProvider
         $this->app->singleton(RevenueLifecycleService::class);
         $this->app->singleton(TalerRefundVerificationService::class);
         $this->app->singleton(DriverCashService::class);
+        $this->app->singleton(\Fleetbase\Ledger\Services\CreditNoteService::class);
 
         // Payment gateway system
         // The PaymentGatewayManager is bound as a singleton and also aliased
@@ -149,6 +150,9 @@ class LedgerServiceProvider extends CoreServiceProvider
             $this->registerDriverCash();
         }
 
+        // Pallet, when it is installed: its sales orders are invoiced, and its returns credited, here.
+        \Fleetbase\Ledger\Support\Pallet\Extension::register();
+
         // Register the ledger-invoice context type with the template builder so
         // the frontend variable picker knows which variables are available when
         // designing invoice templates. The TemplateRenderService also uses this
@@ -161,6 +165,7 @@ class LedgerServiceProvider extends CoreServiceProvider
                 \Fleetbase\Ledger\Console\Commands\ProvisionLedgerDefaults::class,
                 \Fleetbase\Ledger\Console\Commands\BackfillTransactionDirection::class,
                 \Fleetbase\Ledger\Console\Commands\UpdateOverdueInvoices::class,
+                \Fleetbase\Ledger\Console\Commands\SendInvoiceReminders::class,
                 \Fleetbase\Ledger\Console\Commands\RepairRevenueLifecycle::class,
                 \Fleetbase\Ledger\Console\Commands\VerifyTalerSettlements::class,
                 \Fleetbase\Ledger\Console\Commands\VerifyTalerRefunds::class,
@@ -173,6 +178,10 @@ class LedgerServiceProvider extends CoreServiceProvider
             ]);
 
             $this->scheduleCommands(function ($schedule) {
+                $schedule->command('ledger:send-invoice-reminders')
+                    ->dailyAt('09:00')
+                    ->name('ledger-send-invoice-reminders')
+                    ->withoutOverlapping();
                 $schedule->command('ledger:taler:verify-refunds')
                     ->everyFifteenMinutes()
                     ->name('ledger-taler-verify-refunds')

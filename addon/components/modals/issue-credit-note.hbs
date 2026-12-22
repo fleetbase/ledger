@@ -1,0 +1,79 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    <div class="modal-body-container" data-test-issue-credit-note>
+        {{#let @options.invoice this.creditable as |invoice creditable|}}
+            <div class="ledger-action-summary">
+                <div class="flex flex-col">
+                    <span class="text-sm font-semibold ledger-ink">{{n-a invoice.number}}</span>
+                    <span class="text-xs ledger-muted">{{n-a invoice.customerName}}</span>
+                </div>
+                <div class="flex flex-col items-end">
+                    <span class="text-sm font-bold ledger-ink">{{format-currency creditable.total creditable.currency}}</span>
+                    <span class="text-xs ledger-muted">{{t "credit-note.left-to-credit" amount=(format-currency creditable.remaining creditable.currency)}}</span>
+                </div>
+            </div>
+
+            <div class="ledger-credit-lines">
+                <div class="ledger-credit-lines-head">
+                    <span>{{t "credit-note.line"}}</span>
+                    <button type="button" class="ledger-accent hover:underline" {{on "click" this.creditAll}}>{{t "credit-note.credit-everything"}}</button>
+                </div>
+                {{#each this.lines key="uuid" as |line|}}
+                    <label class="ledger-credit-line">
+                        <span class="ledger-credit-line-name" title={{line.description}}>{{line.description}}</span>
+                        <span class="ledger-muted">{{t "credit-note.of" count=line.remaining_quantity}}</span>
+                        <input
+                            type="number"
+                            class="form-input ledger-credit-line-quantity"
+                            min="0"
+                            max={{line.remaining_quantity}}
+                            step="1"
+                            value={{line.chosen}}
+                            placeholder="0"
+                            aria-label={{t "credit-note.units-of" name=line.description}}
+                            {{on "input" (fn this.setQuantity line)}}
+                        />
+                        <span class="ledger-credit-line-amount">{{format-currency line.credit creditable.currency}}</span>
+                    </label>
+                {{else}}
+                    <div class="ledger-credit-line ledger-muted">{{t "credit-note.no-lines-left"}}</div>
+                {{/each}}
+            </div>
+
+            <InputGroup @name={{t "credit-note.other-amount"}} @helpText={{t "credit-note.other-amount-help"}}>
+                <div class="ledger-credit-other">
+                    <MoneyInput class="w-full" @value={{this.other}} @currency={{creditable.currency}} @onChange={{this.setOther}} />
+                    <Input @value={{this.otherDescription}} class="w-full form-input" placeholder={{t "credit-note.other-description"}} {{on "input" this.setOtherDescription}} />
+                </div>
+            </InputGroup>
+
+            <InputGroup @name={{t "credit-note.reason"}} @helpText={{t "credit-note.reason-help"}}>
+                <Textarea @value={{this.reason}} class="w-full form-input" rows="2" placeholder={{t "credit-note.reason-placeholder"}} {{on "input" this.setReason}} />
+            </InputGroup>
+
+            {{#if this.canRefund}}
+                <InputGroup @name={{t "credit-note.refund"}} @helpText={{t "credit-note.refund-help"}}>
+                    <Toggle @isToggled={{this.isRefunding}} @onToggle={{this.setRefunding}} />
+                </InputGroup>
+            {{/if}}
+
+            <div class="ledger-action-figures">
+                <div class="ledger-action-figure">
+                    <div class="text-xs ledger-muted">{{t "credit-note.credit-total"}}</div>
+                    <div class="text-sm font-semibold ledger-ink" data-test-credit-total>{{format-currency this.figures.total creditable.currency}}</div>
+                </div>
+                <div class="ledger-action-figure">
+                    <div class="text-xs ledger-muted">{{t "credit-note.off-the-balance"}}</div>
+                    <div class="text-sm font-semibold ledger-ink">{{format-currency this.figures.applied creditable.currency}}</div>
+                </div>
+                <div class="ledger-action-figure">
+                    <div class="text-xs ledger-muted">{{if this.figures.kept (t "credit-note.kept-as-credit") (t "credit-note.to-refund")}}</div>
+                    <div class="text-sm font-semibold ledger-ink">{{format-currency (if this.figures.kept this.figures.kept this.figures.refund) creditable.currency}}</div>
+                </div>
+            </div>
+
+            {{#if this.figures.over}}
+                <div class="ledger-action-note is-warn" role="alert">{{t "credit-note.too-much"}}</div>
+            {{/if}}
+        {{/let}}
+    </div>
+</Modal::Default>

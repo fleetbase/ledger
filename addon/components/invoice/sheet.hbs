@@ -1,0 +1,224 @@
+<div class="ledger-iv" data-test-invoice-sheet {{did-update this.reload @invoice.balance @invoice.status @invoice.updated_at this.invoiceActions.emailsSent}} ...attributes>
+    <div class="ledger-iv-top">
+        <div class="ledger-iv-actions" data-test-invoice-actions>
+            <Layout::Resource::ActionButtons @buttons={{this.actionButtons}} @horizontalPosition="right" />
+        </div>
+        <ol class="ledger-iv-steps" aria-label={{t "invoice.sheet.progress"}} data-test-invoice-steps>
+            {{#each this.steps key="id" as |step|}}
+                <li class="is-{{step.state}}" data-test-invoice-step={{step.id}}>
+                    <strong>{{step.label}}</strong>
+                    <span class="ledger-iv-step-note">{{step.note}}</span>
+                </li>
+            {{/each}}
+        </ol>
+        <nav class="ledger-iv-launch" aria-label={{t "invoice.sheet.beside"}}>
+            {{#each this.launchers key="id" as |launch|}}
+                <button
+                    type="button"
+                    class="ledger-iv-launcher {{if launch.isOn 'is-on'}}"
+                    aria-expanded={{if launch.isOn "true" "false"}}
+                    data-test-invoice-launch={{launch.id}}
+                    {{on "click" (fn this.open launch.id)}}
+                >
+                    <FaIcon @icon={{launch.icon}} @size="sm" aria-hidden="true" />
+                    <span>{{launch.label}}</span>
+                </button>
+            {{/each}}
+        </nav>
+    </div>
+
+    <div class="ledger-iv-body">
+        <div class="ledger-iv-main">
+            {{#each this.alerts as |alert|}}
+                <div class="ledger-iv-alert is-{{alert.tone}}" role="status" data-test-invoice-alert>
+                    <FaIcon @icon={{alert.icon}} @size="sm" aria-hidden="true" />
+                    <div>
+                        <strong>{{alert.title}}</strong>
+                        {{#if alert.text}}<p>{{alert.text}}</p>{{/if}}
+                        {{#if alert.link}}<button type="button" class="ledger-iv-alert-link" {{on "click" alert.link.run}}>{{alert.link.label}}</button>{{/if}}
+                    </div>
+                </div>
+            {{/each}}
+
+            <RegistryYield @registry="ledger:component:invoice:details:start" as |RegistryComponent|>
+                <RegistryComponent @resource={{@invoice}} @controller={{@controller}} @permission={{get-write-permission @invoice}} />
+            </RegistryYield>
+
+            <section aria-label={{t "invoice.sheet.lines"}}>
+                <table class="ledger-iv-table" data-test-invoice-lines>
+                    <thead>
+                        <tr>
+                            <th scope="col">{{t "invoice.canvas.description"}}</th>
+                            <th scope="col" class="is-end">{{t "invoice.canvas.qty"}}</th>
+                            <th scope="col" class="is-end">{{t "invoice.sheet.price"}}</th>
+                            <th scope="col" class="is-end">{{t "invoice.canvas.tax"}}</th>
+                            <th scope="col" class="is-end">{{t "invoice.canvas.amount"}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each this.items as |item|}}
+                            <tr data-test-invoice-line>
+                                <td class="is-name" title={{item.description}}>{{n-a item.description}}</td>
+                                <td class="is-end">{{item.quantity}}</td>
+                                <td class="is-end">{{format-currency item.unit_price @invoice.currency}}</td>
+                                <td class="is-end">{{#if item.tax_rate}}{{item.tax_rate}}%{{else}}—{{/if}}</td>
+                                <td class="is-end">{{format-currency item.amount @invoice.currency}}</td>
+                            </tr>
+                        {{else}}
+                            <tr><td colspan="5" class="ledger-muted">{{t "invoice.sheet.no-lines"}}</td></tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+                <dl class="ledger-iv-totals" data-test-invoice-totals>
+                    <div><dt>{{t "invoice.canvas.subtotal"}}</dt><dd>{{format-currency @invoice.subtotal @invoice.currency}}</dd></div>
+                    <div><dt>{{this.taxLabel}}</dt><dd>{{format-currency @invoice.tax @invoice.currency}}</dd></div>
+                    <div><dt>{{t "invoice.canvas.total"}}</dt><dd>{{format-currency this.figures.total @invoice.currency}}</dd></div>
+                    {{#if this.figures.credited}}<div><dt>{{t "invoice.sheet.credited"}}</dt><dd>−{{format-currency this.figures.credited @invoice.currency}}</dd></div>{{/if}}
+                    {{#if this.figures.fromCredit}}<div><dt>{{t "invoice.sheet.from-credit"}}</dt><dd>−{{format-currency this.figures.fromCredit @invoice.currency}}</dd></div>{{/if}}
+                    {{#if this.figures.paid}}<div><dt>{{t "invoice.canvas.paid"}}</dt><dd>−{{format-currency this.figures.paid @invoice.currency}}</dd></div>{{/if}}
+                    {{#if this.figures.back}}<div><dt>{{t "invoice.sheet.sent-back"}}</dt><dd>{{format-currency this.figures.back @invoice.currency}}</dd></div>{{/if}}
+                    <div class="is-owed"><dt>{{t "invoice.sheet.still-owed"}}</dt><dd>{{format-currency this.figures.owed @invoice.currency}}</dd></div>
+                </dl>
+            </section>
+
+            <section data-test-invoice-money>
+                <h3>{{t "invoice.sheet.payments-and-credits"}}</h3>
+                {{#if this.moneyEntries.length}}
+                    <table class="ledger-iv-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{t "invoice.sheet.date"}}</th>
+                                <th scope="col">{{t "invoice.sheet.what"}}</th>
+                                <th scope="col">{{t "invoice.sheet.how"}}</th>
+                                <th scope="col" class="is-end">{{t "invoice.canvas.amount"}}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#each this.moneyEntries key="key" as |entry|}}
+                                <tr>
+                                    <td>{{entry.date}}</td>
+                                    <td>{{#if entry.note}}<button type="button" class="ledger-iv-link" {{on "click" (fn this.open "payments")}}>{{entry.what}}</button>{{else}}{{entry.what}}{{/if}}</td>
+                                    <td class="is-name" title={{entry.how}}>{{entry.how}}</td>
+                                    <td class="is-end">{{format-currency entry.amount @invoice.currency}}</td>
+                                </tr>
+                            {{/each}}
+                        </tbody>
+                    </table>
+                {{else}}
+                    <p class="ledger-muted">{{if this.load.isRunning (t "invoice.sheet.loading") (if this.found.hasFailed (t "invoice.sheet.payments-failed") (t "invoice.sheet.no-payments"))}}</p>
+                {{/if}}
+            </section>
+
+            {{#if @invoice.notes}}
+                <section data-test-invoice-notes><h3>{{t "invoice.sheet.note"}}</h3><p class="is-text">{{@invoice.notes}}</p></section>
+            {{/if}}
+            {{#if @invoice.terms}}
+                <section data-test-invoice-terms><h3>{{t "invoice.canvas.terms"}}</h3><p class="is-text">{{@invoice.terms}}</p></section>
+            {{/if}}
+
+            <RegistryYield @registry="ledger:component:invoice:details" as |RegistryComponent|>
+                <RegistryComponent @resource={{@invoice}} @controller={{@controller}} @permission={{get-write-permission @invoice}} />
+            </RegistryYield>
+            <RegistryYield @registry="ledger:component:invoice:details:end" as |RegistryComponent|>
+                <RegistryComponent @resource={{@invoice}} @controller={{@controller}} @permission={{get-write-permission @invoice}} />
+            </RegistryYield>
+        </div>
+
+        <aside class="ledger-iv-side">
+            <section class="ledger-iv-card" data-test-invoice-customer>
+                <h3>{{t "invoice.canvas.customer"}}</h3>
+                {{#if @invoice.customerName}}
+                    <button type="button" class="ledger-iv-name" {{on "click" this.openCustomer}}>{{@invoice.customerName}}</button>
+                    {{#if @invoice.customerEmail}}<a class="ledger-iv-link" href="mailto:{{@invoice.customerEmail}}">{{@invoice.customerEmail}}</a>{{/if}}
+                    {{#if @invoice.customerPhone}}<a class="ledger-muted" href="tel:{{@invoice.customerPhone}}">{{@invoice.customerPhone}}</a>{{/if}}
+                    {{#if this.customerAddress}}<span class="ledger-muted">{{this.customerAddress}}</span>{{/if}}
+                {{else}}
+                    <span class="ledger-muted">{{t "invoice.todo.no-customer"}}</span>
+                {{/if}}
+            </section>
+            <section class="ledger-iv-card" data-test-invoice-order>
+                <h3>{{if (gt this.orders.length 1) (t "invoice.sheet.orders") (t "invoice.canvas.order")}}</h3>
+                {{#if @invoice.order_deleted}}
+                    <span class="ledger-muted" data-test-invoice-order-deleted>{{t "invoice.canvas.order-deleted" order=(or @invoice.orderTrackingLabel "—")}}</span>
+                {{else}}
+                    {{#each this.orders key="id" as |order|}}
+                        <button type="button" class="ledger-iv-link" {{on "click" (fn this.openOrder order)}}>{{order.label}}</button>
+                    {{else}}
+                        <span class="ledger-muted">{{t "invoice.todo.no-order"}}</span>
+                    {{/each}}
+                {{/if}}
+            </section>
+            <section class="ledger-iv-card" data-test-invoice-facts>
+                <dl class="ledger-iv-facts">
+                    {{#each this.facts key="label" as |fact|}}
+                        <div><dt>{{fact.label}}</dt><dd title={{fact.value}}>{{fact.value}}</dd></div>
+                    {{/each}}
+                </dl>
+            </section>
+        </aside>
+    </div>
+</div>
+
+{{#if (eq this.flyout "document")}}
+    <SheetFlyout @title={{t "invoice.sheet.document"}} @width={{440}} @onClose={{this.closeFlyout}} class="ledger-iv-flyout" @bodyClass="is-desk" data-test-invoice-flyout="document">
+        <:body><Invoice::Document @invoice={{@invoice}} /></:body>
+    </SheetFlyout>
+{{else if (eq this.flyout "payments")}}
+    <SheetFlyout @title={{t "invoice.sheet.payments"}} @onClose={{this.closeFlyout}} class="ledger-iv-flyout" data-test-invoice-flyout="payments">
+        <:body>
+            <div class="ledger-iv-fly">
+                <dl class="ledger-iv-totals is-wide">
+                    <div><dt>{{t "invoice.canvas.total"}}</dt><dd>{{format-currency this.figures.total @invoice.currency}}</dd></div>
+                    {{#if this.figures.credited}}<div><dt>{{t "invoice.sheet.credited"}}</dt><dd>−{{format-currency this.figures.credited @invoice.currency}}</dd></div>{{/if}}
+                    {{#if this.figures.fromCredit}}<div><dt>{{t "invoice.sheet.from-credit"}}</dt><dd>−{{format-currency this.figures.fromCredit @invoice.currency}}</dd></div>{{/if}}
+                    <div><dt>{{t "invoice.canvas.paid"}}</dt><dd>{{format-currency this.figures.paid @invoice.currency}}</dd></div>
+                    <div class="is-owed"><dt>{{t "invoice.sheet.still-owed"}}</dt><dd>{{format-currency this.figures.owed @invoice.currency}}</dd></div>
+                </dl>
+                {{#each this.transactionCards key="key" as |card|}}
+                    <section class="ledger-iv-card" data-test-invoice-payment>
+                        <h3>{{card.what}}<span>{{format-currency card.amount @invoice.currency}}</span></h3>
+                        <dl class="ledger-iv-facts">
+                            {{#each card.facts key="label" as |fact|}}<div><dt>{{fact.label}}</dt><dd title={{fact.value}}>{{fact.value}}</dd></div>{{/each}}
+                        </dl>
+                        <button type="button" class="ledger-iv-link" {{on "click" (fn this.openTransaction card.transaction)}}>{{t "invoice.sheet.open-transaction"}}</button>
+                    </section>
+                {{else}}
+                    <p class="ledger-muted">{{t "invoice.sheet.no-payments"}}</p>
+                {{/each}}
+                <Invoice::CreditNotes @invoice={{@invoice}} @onChange={{this.reload}} />
+            </div>
+        </:body>
+        <:footer>
+            {{#if this.canPay}}
+                <span class="ledger-iv-space"></span>
+                <Button @size="sm" @type="primary" @text={{t "invoice.sheet.record-payment"}} @onClick={{this.recordPayment}} @permission="ledger update invoice" />
+            {{else}}
+                <span class="ledger-muted">{{t "invoice.sheet.nothing-to-pay"}}</span>
+            {{/if}}
+        </:footer>
+    </SheetFlyout>
+{{else if (eq this.flyout "activity")}}
+    <SheetFlyout @title={{t "invoice.sheet.activity"}} @onClose={{this.closeFlyout}} class="ledger-iv-flyout" data-test-invoice-flyout="activity">
+        <:body>
+            <ol class="ledger-iv-activity ledger-iv-fly">
+                {{#each this.activity as |entry|}}
+                    <li>
+                        <i aria-hidden="true"><FaIcon @icon={{entry.icon}} @size="xs" /></i>
+                        <div>
+                            <span>{{entry.text}}</span>
+                            <small>{{entry.when}}{{#if entry.note}}. {{entry.note}}{{/if}}</small>
+                        </div>
+                    </li>
+                {{/each}}
+            </ol>
+        </:body>
+    </SheetFlyout>
+{{else if this.openPage}}
+    <SheetFlyout @title={{this.openPage.label}} @width={{440}} @onClose={{this.closeFlyout}} class="ledger-iv-flyout" data-test-invoice-flyout="page">
+        <:body>
+            {{#if this.openPage.component}}
+                {{component (lazy-engine-component this.openPage.component) resource=@invoice invoice=@invoice params=this.openPage.componentParams}}
+            {{/if}}
+        </:body>
+    </SheetFlyout>
+{{/if}}

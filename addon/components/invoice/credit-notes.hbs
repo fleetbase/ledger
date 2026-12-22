@@ -1,0 +1,79 @@
+<div class="ledger-credit-notes-host" {{did-update this.reload @invoice.id @invoice.balance @invoice.status}} ...attributes>
+    {{#if this.isVisible}}
+        <section class="ledger-credit-notes" aria-label={{t "credit-note.title"}} data-test-credit-notes>
+            <header class="ledger-credit-notes-head">
+                <strong>{{t "credit-note.title"}}</strong>
+                {{#if this.creditable.credited}}
+                    <span class="ledger-muted">{{t "credit-note.credited" amount=(format-currency this.creditable.credited this.creditable.currency)}}</span>
+                {{/if}}
+                <span class="ledger-credit-notes-space"></span>
+                {{#if this.canIssue}}
+                    <button type="button" class="ledger-iv-button" {{on "click" this.issue}} data-test-issue-credit-note-button>{{t "credit-note.issue"}}</button>
+                {{/if}}
+            </header>
+            {{#each this.notes key="uuid" as |note|}}
+                <button
+                    type="button"
+                    class="ledger-credit-note-row"
+                    aria-expanded={{if note.isOpen "true" "false"}}
+                    {{on "click" (fn this.toggle note)}}
+                    data-test-credit-note={{note.number}}
+                >
+                    <span class="ledger-credit-note-number">{{note.number}}</span>
+                    <span class="ledger-muted">{{note.date}}</span>
+                    <span class="ledger-iv-pill is-{{note.state.tone}}">{{note.state.text}}</span>
+                    <span class="ledger-credit-notes-space"></span>
+                    <strong>{{format-currency note.total_amount note.currency}}</strong>
+                </button>
+                {{#if note.isOpen}}
+                    <div class="ledger-credit-note-body">
+                        <table class="ledger-credit-note-lines">
+                            <tbody>
+                                {{#each note.items key="uuid" as |item|}}
+                                    <tr>
+                                        <td class="ledger-credit-note-cell is-name" title={{item.description}}>{{item.description}}</td>
+                                        <td class="ledger-credit-note-cell is-end">{{item.quantity}}</td>
+                                        <td class="ledger-credit-note-cell is-end">{{format-currency item.amount note.currency}}</td>
+                                        <td class="ledger-credit-note-cell is-end ledger-muted">{{format-currency item.tax_amount note.currency}}</td>
+                                    </tr>
+                                {{/each}}
+                            </tbody>
+                        </table>
+                        <dl class="ledger-credit-note-facts">
+                            <div><dt class="ledger-credit-note-fact-name">{{t "credit-note.off-the-balance"}}</dt><dd class="ledger-credit-note-fact-value">{{format-currency
+                                        note.applied_amount
+                                        note.currency
+                                    }}</dd></div>
+                            {{#if note.refund_amount}}
+                                <div><dt class="ledger-credit-note-fact-name">{{t "credit-note.to-refund"}}</dt><dd class="ledger-credit-note-fact-value">{{format-currency
+                                            note.refunded_amount
+                                            note.currency
+                                        }}
+                                        /
+                                        {{format-currency note.refund_amount note.currency}}</dd></div>
+                            {{/if}}
+                            {{#if note.unapplied_amount}}
+                                <div><dt class="ledger-credit-note-fact-name">{{t "credit-note.kept-as-credit"}}</dt><dd class="ledger-credit-note-fact-value">{{format-currency
+                                            note.unapplied_amount
+                                            note.currency
+                                        }}</dd></div>
+                            {{/if}}
+                            {{#if note.reason}}<div><dt class="ledger-credit-note-fact-name">{{t "credit-note.reason"}}</dt><dd
+                                        class="ledger-credit-note-fact-value"
+                                    >{{note.reason}}</dd></div>{{/if}}
+                            {{#unless note.is_posted}}<div><dt class="ledger-credit-note-fact-name">{{t "credit-note.journal"}}</dt><dd class="ledger-credit-note-fact-value">{{t
+                                            "credit-note.not-posted"
+                                        }}</dd></div>{{/unless}}
+                        </dl>
+                        <button type="button" class="ledger-iv-button" {{on "click" (fn this.download note)}} data-test-credit-note-download>{{t "invoice.sheet.download"}}</button>
+                        {{#if note.canRetry}}
+                            <button type="button" class="ledger-iv-button" {{on "click" (fn this.retry note)}}>{{t "credit-note.retry-refund"}}</button>
+                        {{/if}}
+                    </div>
+                {{/if}}
+            {{else}}
+                <p class="ledger-credit-notes-empty ledger-muted">{{t "credit-note.about"}}</p>
+            {{/each}}
+        </section>
+    {{/if}}
+</div>

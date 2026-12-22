@@ -4,6 +4,7 @@ import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
 import { task } from 'ember-concurrency';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
 
 export default class ReportsBalanceSheetController extends Controller {
     @service fetch;
@@ -12,6 +13,20 @@ export default class ReportsBalanceSheetController extends Controller {
     @tracked data = null;
     @tracked dateRange = null;
     @tracked as_of = null;
+
+    /** On the canvas: the as-of preset the period button shows selected (`custom` for a typed day). */
+    @tracked asOfPreset = 'today';
+
+    /** On the canvas the report renders in the report window (`Report::Frame`, H6). */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
+
+    @action chooseAsOf(preset, day) {
+        this.asOfPreset = preset;
+        this.as_of = preset === 'today' ? null : day;
+        this.loadReport.perform();
+    }
 
     get companyCurrency() {
         return this.currentUser.getCompany()?.currency ?? 'USD';

@@ -33,3 +33,9 @@ test('invoice resource preserves empty customers and resolves unregistered morph
             'name' => 'Generic Customer',
         ]);
 });
+
+test('an invoice whose lines were not loaded names no orders', function () {
+    $billedOrders = new ReflectionMethod(InvoiceResource::class, 'billedOrders');
+
+    expect($billedOrders->invoke(new InvoiceResource(new Invoice()))->all())->toBe([]);
+});

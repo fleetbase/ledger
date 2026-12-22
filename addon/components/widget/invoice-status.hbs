@@ -1,4 +1,4 @@
-<div class="ledger-dashboard-widget flex h-full flex-col rounded-md border bg-white shadow-sm dark:bg-gray-800" ...attributes>
+<div class="ledger-dashboard-widget flex h-full flex-col rounded-md border ledger-surface shadow-sm" ...attributes>
     <div class="ledger-widget-header">
         <div class="min-w-0">
             <div class="ledger-widget-title">Invoice Pipeline</div>
@@ -17,8 +17,8 @@
                 {{#each this.statusRows as |row|}}
                     <div class="ledger-animated-row ledger-status-row">
                         <div class="flex items-center justify-between gap-3 text-xs">
-                            <span class="font-semibold capitalize text-gray-700 dark:text-gray-200">{{row.status}}</span>
-                            <span class="text-gray-500 dark:text-gray-400">{{row.count}}</span>
+                            <span class="font-semibold capitalize ledger-ink">{{row.status}}</span>
+                            <span class="ledger-muted">{{row.count}}</span>
                         </div>
                         <div class="ledger-progress-track">
                             <div class="ledger-progress-bar ledger-status-{{row.status}}" style={{html-safe (concat "width: " row.pct "%")}}></div>

@@ -156,6 +156,20 @@ test('invoice sent mail provides safe fallbacks for sparse invoice relationships
     expect($mailWithoutOrder->viewData['orderLabel'])->toBeNull();
 });
 
+test('invoice sent mail says what was written, copies who was asked and marks a reminder', function () {
+    $notification = new InvoiceSentProbe(notificationInvoice(), ['cc' => ['boss@example.test'], 'subject' => 'Yours', 'message' => 'Hello']);
+    $notification->useCompany(new Company());
+    $mail = $notification->toMail((object) []);
+
+    expect($mail->subject)->toBe('Yours')
+        ->and($mail->viewData['personal'])->toBe('Hello')
+        ->and($mail->cc)->toBe([['boss@example.test', null]]);
+
+    $reminder = new InvoiceSentProbe(notificationInvoice(), ['is_reminder' => true]);
+    $reminder->useCompany(new Company());
+    expect($reminder->toMail((object) [])->subject)->toBe('Reminder: invoice INV-1001 from Your service provider');
+});
+
 test('refund URI mail renders provider handoff and customer context', function () {
     $company = new Company();
     $company->setRawAttributes(['name' => 'Refund Merchant', 'logo_url' => 'logo.svg'], true);
@@ -275,4 +289,114 @@ test('driver cash limit reached names an unnamed driver by id, or as a driver, i
             'message'     => 'A driver holds ' . Utils::moneyFormat(0, 'USD') . ', over the ' . Utils::moneyFormat(0, 'USD') . ' limit. Ask them to hand in at the depot.',
         ])
         ->and(Utils::moneyFormat(1500, 'USD'))->toBe('$15.00');
+});
+
+/* Laravel's report() is not in the harness: what was reported is kept for the test to read. */
+if (!function_exists('report')) {
+    function report($exception): void
+    {
+        $GLOBALS['ledger_reported'][] = $exception;
+    }
+}
+
+// The views are Laravel's: a test only has to know which one was asked for, and for which invoice.
+if (!function_exists('Fleetbase\Ledger\Support\view')) {
+    eval('namespace Fleetbase\Ledger\Support; function view($name, $data = []) { return new class($name . " " . ($data["number"] ?? "")) { public function __construct(private string $html) {} public function render() { return $this->html; } }; }');
+}
+
+/** Stands in for the PDF writer, or for one that cannot write a file. */
+function notificationPdfWriter(bool $breaks = false): void
+{
+    $writer = new class($breaks) {
+        private string $html = '';
+
+        public function __construct(private bool $breaks)
+        {
+        }
+
+        public function loadHTML(string $html, ?string $encoding = null): static
+        {
+            $this->html = $html;
+
+            return $this;
+        }
+
+        public function setPaper($paper): static
+        {
+            return $this;
+        }
+
+        public function output(): string
+        {
+            if ($this->breaks) {
+                throw new RuntimeException('No fonts.');
+            }
+
+            return "PDF of {$this->html}";
+        }
+    };
+    Container::getInstance()->instance('dompdf.wrapper', $writer);
+    Illuminate\Support\Facades\Facade::clearResolvedInstance('dompdf.wrapper');
+}
+
+test('a receipt says what arrived, how, and what is left, with the invoice attached', function () {
+    notificationPdfWriter();
+    $mail = (new Fleetbase\Ledger\Notifications\PaymentReceipt(notificationInvoice(), 375, ['paid_at' => '2026-07-02 09:30:00', 'method' => 'bank_transfer', 'reference' => 'R-1']))->toMail((object) []);
+
+    expect($mail->subject)->toBe('Receipt for invoice INV-1001 from Database Merchant')
+        ->and($mail->view)->toBe('ledger::mail.notice')
+        ->and($mail->viewData)->toMatchArray(['companyName' => 'Database Merchant', 'kind' => 'Receipt', 'title' => 'USD 3.75 received', 'text' => 'Thank you. Your payment for invoice INV-1001 arrived.'])
+        ->and($mail->viewData['facts'])->toBe(['Invoice' => 'INV-1001', 'Received on' => '2 Jul 2026', 'Paid by' => 'Bank transfer', 'Reference' => 'R-1', 'Left to pay' => 'USD 10.00'])
+        ->and($mail->viewData['button'][1])->toContain('invoice_public_1')
+        ->and($mail->rawAttachments)->toBe([['data' => 'PDF of ledger::pdf.invoice INV-1001', 'name' => 'invoice-INV-1001.pdf', 'options' => ['mime' => 'application/pdf']]]);
+});
+
+test('a receipt for the last of an invoice says it is paid, and goes without a file that cannot be made', function () {
+    notificationPdfWriter(breaks: true);
+    $GLOBALS['ledger_reported'] = [];
+    $receipt                    = new Fleetbase\Ledger\Notifications\PaymentReceipt(notificationInvoice(['number' => null, 'currency' => null, 'balance' => 0, 'company_uuid' => 'nobody']), 1000, ['method' => 'manual']);
+    $mail                       = $receipt->toMail((object) []);
+
+    expect($receipt->via((object) []))->toBe(['mail'])
+        ->and($mail->subject)->toBe('Receipt for invoice invoice_public_1 from Your service provider')
+        ->and($mail->viewData['text'])->toBe('Thank you. Your payment for invoice invoice_public_1 arrived, and it is paid in full.')
+        ->and($mail->viewData['facts'])->toBe(['Invoice' => 'invoice_public_1', 'Left to pay' => 'USD 0.00'])
+        ->and($mail->rawAttachments)->toBe([])
+        ->and($GLOBALS['ledger_reported'])->toHaveCount(1);
+});
+
+test('a statement lists every open invoice with what is left of each, totalled by currency', function () {
+    Illuminate\Support\Carbon::setTestNow('2026-08-15 12:00:00');
+    $late      = notificationInvoice(['number' => 'INV-1', 'balance' => 1000, 'due_date' => '2026-08-01']);
+    $notDue    = notificationInvoice(['number' => null, 'public_id' => 'invoice_public_2', 'balance' => 500, 'due_date' => null, 'date' => null]);
+    $dollars   = notificationInvoice(['number' => 'INV-3', 'currency' => 'sgd', 'balance' => 250]);
+    $statement = new Fleetbase\Ledger\Notifications\CustomerStatement(collect([$late, $notDue, $dollars]), 'Please pay soon.');
+    $mail      = $statement->toMail((object) []);
+
+    expect($statement->via((object) []))->toBe(['mail'])
+        ->and($mail->subject)->toBe('Your statement from Database Merchant')
+        ->and($mail->viewData)->toMatchArray(['kind' => 'Statement, 15 Aug 2026', 'title' => 'USD 15.00 and SGD 2.50 to pay', 'text' => 'Please pay soon.', 'columns' => ['Invoice', 'Issued', 'Due', 'Left to pay'], 'button' => null])
+        ->and(array_column($mail->viewData['rows'], 'is_late'))->toBe([true, false, true])
+        ->and(array_column($mail->viewData['rows'], 'cells'))->toBe([
+            ['INV-1', '1 Jul 2026', '1 Aug 2026', 'USD 10.00'],
+            ['invoice_public_2', '', '', 'USD 5.00'],
+            ['INV-3', '1 Jul 2026', '31 Jul 2026', 'SGD 2.50'],
+        ])
+        ->and($mail->viewData['rows'][0]['url'])->toContain('invoice_public_1');
+
+    $plain = (new Fleetbase\Ledger\Notifications\CustomerStatement(collect([notificationInvoice(['company_uuid' => 'nobody'])])))->toMail((object) []);
+    expect($plain->subject)->toBe('Your statement from Your service provider')
+        ->and($plain->viewData['text'])->toBe('These invoices are still open. If you have paid already, please ignore this.');
+    Illuminate\Support\Carbon::setTestNow();
+});
+
+test('an invoice email carries its PDF when asked, and goes without one that cannot be made', function () {
+    notificationPdfWriter();
+    $mail = (new InvoiceSentProbe(notificationInvoice(), ['attach_pdf' => true]))->toMail((object) []);
+    expect($mail->rawAttachments)->toBe([['data' => 'PDF of ledger::pdf.invoice INV-1001', 'name' => 'invoice-INV-1001.pdf', 'options' => ['mime' => 'application/pdf']]]);
+
+    notificationPdfWriter(breaks: true);
+    $GLOBALS['ledger_reported'] = [];
+    $mail                       = (new InvoiceSentProbe(notificationInvoice(), ['attach_pdf' => true]))->toMail((object) []);
+    expect($mail->rawAttachments)->toBe([])->and($GLOBALS['ledger_reported'])->toHaveCount(1);
 });

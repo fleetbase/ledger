@@ -560,3 +560,33 @@ test('dashboard aggregates metrics wallets activity and percentage changes', fun
             'value' => 0, 'previous' => null, 'delta_percent' => null, 'currency' => 'USD', 'inverse' => false,
         ]);
 });
+
+test('the dashboard summary is kept for a minute per database, company and period', function () {
+    Illuminate\Support\Facades\Cache::flush();
+    $cash    = ledgerAccount('1000', Account::TYPE_ASSET);
+    $revenue = ledgerAccount('4000', Account::TYPE_REVENUE);
+    ledgerJournal($cash, $revenue, 1000, '2026-01-10', ['type' => 'revenue']);
+
+    $service   = new LedgerService();
+    $revenueOf = fn (array $summary) => $summary['metrics']['total_revenue']['value'] ?? null;
+
+    $first = $service->getDashboardSummary('company-ledger', '2026-01-01', '2026-01-31');
+    ledgerJournal($cash, $revenue, 500, '2026-01-12', ['type' => 'revenue']);
+    $cached = $service->getDashboardSummary('company-ledger', '2026-01-01', '2026-01-31');
+    // Another period is its own entry, so it reads the new journal.
+    $otherPeriod = $service->getDashboardSummary('company-ledger', '2026-01-01', '2026-01-30');
+
+    // The sandbox database never reads the live answer.
+    $connection = config('fleetbase.connection.db');
+    config()->set('fleetbase.connection.db', 'sandbox');
+    $key           = fn (string $db) => 'ledger:dashboard-summary:' . $db . ':company-ledger:' . md5(json_encode(['2026-01-01', '2026-01-31']));
+    $sandboxCached = Illuminate\Support\Facades\Cache::has($key('sandbox'));
+    config()->set('fleetbase.connection.db', $connection);
+
+    expect(LedgerService::DASHBOARD_SUMMARY_TTL)->toBe(60)
+        ->and($revenueOf($first))->toBe(1000)
+        ->and($cached)->toBe($first)
+        ->and($revenueOf($otherPeriod))->toBe(1500)
+        ->and(Illuminate\Support\Facades\Cache::has($key($connection ?? config('database.default'))))->toBeTrue()
+        ->and($sandboxCached)->toBeFalse();
+});

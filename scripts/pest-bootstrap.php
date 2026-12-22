@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+// Collision registers its result printer while Composer's autoload files load, and only
+// when this is already set. Pest sets it in bin/pest, but this file is prepended and
+// loads the autoloader first, so without it a run prints nothing at all: no test names,
+// no failures, only an exit code. TeamCity output replaces the printer, as in bin/pest.
+if (!isset($_SERVER['COLLISION_PRINTER']) && !array_filter((array) ($_SERVER['argv'] ?? []), static fn ($arg): bool => is_string($arg) && str_contains($arg, '--teamcity'))) {
+    $_SERVER['COLLISION_PRINTER'] = 'DefaultPrinter';
+}
+
 $autoloadCandidates = [
     getcwd() . '/server_vendor/autoload.php',
     getcwd() . '/vendor/autoload.php',
@@ -110,6 +118,18 @@ if (!function_exists('response')) {
             public function json(mixed $data = [], int $status = 200, array $headers = []): Illuminate\Http\JsonResponse
             {
                 return new Illuminate\Http\JsonResponse($data, $status, $headers);
+            }
+
+            /** Core's `response()->error()` (Fleetbase\Expansions\Response): `{"errors": [...]}`. */
+            public function error(mixed $error, int $statusCode = 400, ?array $data = []): Illuminate\Http\JsonResponse
+            {
+                return $this->json(array_merge(['errors' => is_array($error) ? $error : [$error]], (array) $data), $statusCode);
+            }
+
+            /** Laravel's `response()->download()`: the file as an attachment. */
+            public function download(string $file, ?string $name = null, array $headers = []): Symfony\Component\HttpFoundation\BinaryFileResponse
+            {
+                return (new Symfony\Component\HttpFoundation\BinaryFileResponse($file, 200, $headers))->setContentDisposition('attachment', $name ?? basename($file));
             }
         };
     }

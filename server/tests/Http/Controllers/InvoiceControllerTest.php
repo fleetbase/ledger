@@ -3,6 +3,7 @@
 use Fleetbase\Ledger\DTO\GatewayResponse;
 use Fleetbase\Ledger\Events\InvoiceSaved;
 use Fleetbase\Ledger\Http\Controllers\Internal\v1\InvoiceController;
+use Fleetbase\Ledger\Models\InvoiceActivity;
 use Fleetbase\Ledger\Models\InvoiceItem;
 use Fleetbase\Ledger\Notifications\RefundUriAvailable;
 use Fleetbase\Ledger\Services\InvoiceService;
@@ -564,13 +565,19 @@ test('invoice preview normalizes legacy template contexts without persisting cha
     expect($renderer->calls[1])->toBe(['html', 'invoice', $canonicalInvoice->uuid]);
 });
 
-test('invoice preview and PDF rendering reject missing templates and honor filenames', function () {
+test('invoice previews need a template, a PDF does not, and filenames are honored', function () {
     $invoice    = invoiceControllerInvoice(['number' => 'INV-PDF']);
     $controller = new InvoiceController();
 
     expect($controller->preview($invoice->uuid, invoiceControllerRequest())->getStatusCode())->toBe(422);
-    expect(fn () => $controller->renderPdf($invoice->uuid, invoiceControllerRequest()))
-        ->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class, 'no template');
+
+    config()->set('money.isoCurrenciesPath', dirname((new ReflectionClass(Money\Currencies\ISOCurrencies::class))->getFileName(), 3) . '/resources/currency.php');
+    invoiceControllerCompanyTables();
+    $written = invoiceControllerPdfWriter();
+    $plain   = $controller->renderPdf($invoice->uuid, invoiceControllerRequest());
+    expect($plain->headers->get('Content-Disposition'))->toContain('invoice-INV-PDF.pdf')
+        ->and($written->html)->toBe('ledger::pdf.invoice INV-PDF')
+        ->and($written->paper)->toBe('a4');
 
     $template               = invoiceControllerTemplate();
     $invoice->template_uuid = $template->uuid;
@@ -583,7 +590,8 @@ test('invoice preview and PDF rendering reject missing templates and honor filen
 
     $custom = $controller->renderPdf($invoice->uuid, invoiceControllerRequest(['filename' => 'custom-refund-invoice']));
     expect($custom->headers->get('Content-Disposition'))->toContain('custom-refund-invoice.pdf')
-        ->and($renderer->calls)->toHaveCount(2);
+        ->and($renderer->calls)->toHaveCount(2)
+        ->and($written->html)->toContain('Rendered invoice');
 });
 
 test('order conversion is tenant scoped and delegates invoice construction', function () {
@@ -624,4 +632,176 @@ test('invoice transaction listing builds both direct and contextual relationship
     Container::getInstance()->instance('request', $descendingRequest);
     $descending = $controller->transactions($withDirect->public_id, $descendingRequest);
     expect($descending->resource)->toHaveCount(0);
+});
+
+test('the invoices summary totals outstanding, overdue and paid in the period for the company', function () {
+    Carbon\Carbon::setTestNow('2026-11-20 10:00:00');
+    invoiceControllerInvoice(['status' => 'sent', 'balance' => 3161, 'due_date' => '2026-12-15']);
+    invoiceControllerInvoice(['status' => 'overdue', 'balance' => 8820, 'due_date' => '2026-11-18']);
+    invoiceControllerInvoice(['status' => 'viewed', 'balance' => 4790, 'due_date' => '2026-11-15']);
+    invoiceControllerInvoice(['status' => 'paid', 'balance' => 0, 'amount_paid' => 14250, 'paid_at' => '2026-11-12 09:00:00']);
+    invoiceControllerInvoice(['status' => 'paid', 'balance' => 0, 'amount_paid' => 999, 'paid_at' => '2026-10-30 09:00:00']);
+    invoiceControllerInvoice(['status' => 'partial', 'balance' => 7000, 'due_date' => '2026-11-27']);
+    invoiceControllerInvoice(['status' => 'draft', 'balance' => 5600, 'total_amount' => 5600]);
+    invoiceControllerInvoice(['status' => 'draft', 'balance' => 900, 'total_amount' => 900, 'currency' => 'SGD', 'created_at' => '2026-01-01 00:00:00']);
+    invoiceControllerInvoice(['status' => 'sent', 'balance' => 7000, 'company_uuid' => 'another-company']);
+
+    $controller = new InvoiceController();
+    $month      = $controller->summary(Request::create('/invoices/summary'))->getData(true);
+    $october    = $controller->summary(Request::create('/invoices/summary', 'GET', ['start' => '2026-10-01', 'end' => '2026-10-31']))->getData(true);
+
+    expect($month)->toBe([
+        'currency'          => $month['currency'],
+        'outstanding'       => 23771,
+        'outstanding_count' => 4,
+        'overdue'           => 13610,
+        'overdue_count'     => 2,
+        'due_soon'          => 7000,
+        'due_soon_count'    => 1,
+        'drafts'            => 5600,
+        'drafts_count'      => 2,
+        'paid'              => 14250,
+        'paid_count'        => 1,
+        'other_currencies'  => ['outstanding' => 0, 'overdue' => 0, 'due_soon' => 0, 'drafts' => 1, 'paid' => 0],
+        'period'            => ['start' => '2026-11-01', 'end' => '2026-11-30'],
+    ])
+        ->and($october['paid'])->toBe(999)
+        ->and($october['period'])->toBe(['start' => '2026-10-01', 'end' => '2026-10-31']);
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('an invoice can be changed until a payment arrives', function () {
+    $controller = new InvoiceController();
+    $open       = invoiceControllerInvoice(['status' => 'sent', 'amount_paid' => 0]);
+    $partial    = invoiceControllerInvoice(['status' => 'partial', 'amount_paid' => 500]);
+
+    expect($controller->onBeforeUpdate(new Request(), $open, []))->toBeNull()
+        ->and($controller->onBeforeUpdate(new Request(), $partial, [])->getStatusCode())->toBe(422);
+});
+
+test('the overdue filter also finds open invoices past their due date', function () {
+    Carbon\Carbon::setTestNow('2026-11-20 10:00:00');
+    $marked = invoiceControllerInvoice(['status' => 'overdue', 'due_date' => '2026-11-10']);
+    $late   = invoiceControllerInvoice(['status' => 'viewed', 'due_date' => '2026-11-15']);
+    invoiceControllerInvoice(['status' => 'viewed', 'due_date' => '2026-12-15']);
+    invoiceControllerInvoice(['status' => 'draft', 'due_date' => '2026-11-15']);
+
+    expect(Fleetbase\Ledger\Models\Invoice::overdue()->pluck('uuid')->sort()->values()->all())
+        ->toBe(collect([$marked->uuid, $late->uuid])->sort()->values()->all());
+
+    Carbon\Carbon::setTestNow();
+});
+
+test('the emails of an invoice are kept: to whom, by whom, and whether reminders follow it', function () {
+    invoiceControllerActivityTable();
+    $invoice = invoiceControllerInvoice(['status' => 'sent']);
+    InvoiceActivity::note($invoice, InvoiceActivity::REMINDED, ['to' => 'books@example.test', 'cc' => ['boss@example.test']]);
+
+    $answer = (new InvoiceController())->activity($invoice->public_id)->getData(true);
+    expect($answer['activity'])->toHaveCount(1)
+        ->and($answer['activity'][0])->toMatchArray(['event' => 'reminded', 'to' => 'books@example.test', 'cc' => ['boss@example.test'], 'by' => null])
+        ->and($answer['is_followed'])->toBeFalse();
+});
+
+/* Laravel's report() is not in the harness: what was reported is kept for the test to read. */
+if (!function_exists('report')) {
+    function report($exception): void
+    {
+        $GLOBALS['ledger_reported'][] = $exception;
+    }
+}
+
+/* Nobody is signed in to the harness's guard: the session says who asks. */
+if (!function_exists('auth')) {
+    function auth(): object
+    {
+        return new class {
+            public function user(): mixed
+            {
+                return null;
+            }
+        };
+    }
+}
+
+test('a line can name an order of the invoice\'s company, and an order of another company is left off', function () {
+    Capsule::schema()->table('ledger_invoice_items', fn ($table) => $table->string('order_uuid')->nullable());
+    Capsule::table('orders')->insert([['uuid' => 'order-own', 'company_uuid' => 'company-invoice-controller'], ['uuid' => 'order-other', 'company_uuid' => 'another-company']]);
+    $invoice  = invoiceControllerInvoice();
+    $existing = new InvoiceItem(['invoice_uuid' => $invoice->uuid, 'description' => 'Freight', 'quantity' => 1, 'unit_price' => 100, 'tax_rate' => 0]);
+    $existing->calculateAmount();
+    $existing->save();
+
+    (new InvoiceController())->onAfterUpdate(invoiceControllerRequest(), $invoice, ['items' => [
+        ['uuid' => $existing->uuid, 'description' => 'Freight', 'quantity' => 1, 'unit_price' => 100, 'order_uuid' => 'order-own'],
+        ['description' => 'Waiting', 'quantity' => 1, 'unit_price' => 50, 'order_uuid' => 'order-own'],
+        ['description' => 'Somebody else\'s', 'quantity' => 1, 'unit_price' => 10, 'order_uuid' => 'order-other'],
+    ]]);
+
+    expect($invoice->items()->orderBy('description')->pluck('order_uuid', 'description')->all())->toBe(['Freight' => 'order-own', "Somebody else's" => null, 'Waiting' => 'order-own']);
+});
+
+test('a payment can email its receipt, and the answer says where it went or why it did not', function () {
+    $service = new class extends InvoiceControllerServiceSpy {
+        public array $answers = [];
+
+        public function sendReceipt(Fleetbase\Ledger\Models\Invoice $invoice, ?string $to = null, $payment = null, ?string $userUuid = null): string
+        {
+            $answer = array_shift($this->answers);
+            if ($answer instanceof Throwable) {
+                throw $answer;
+            }
+
+            return $answer;
+        }
+    };
+    $service->answers = ['ada@example.test', new InvalidArgumentException('This customer has no email address to send a receipt to.'), new RuntimeException('Mail is down.')];
+    Container::getInstance()->instance(InvoiceService::class, $service);
+    Container::getInstance()->instance('request', Request::create('/internal'));
+    $invoice    = invoiceControllerInvoice(['status' => 'sent', 'total_amount' => 1000, 'amount_paid' => 0, 'balance' => 1000]);
+    $controller = new InvoiceController();
+    $pay        = fn () => $controller->recordPayment($invoice->uuid, invoiceControllerRequest(['amount' => 100, 'email_receipt' => true]))->additional;
+
+    expect($pay())->toBe(['receipt' => ['sent_to' => 'ada@example.test']])
+        ->and($pay())->toBe(['receipt' => ['error' => 'This customer has no email address to send a receipt to.']])
+        ->and($pay())->toBe(['receipt' => ['error' => 'The mail server did not take it.']])
+        ->and($controller->recordPayment($invoice->uuid, invoiceControllerRequest(['amount' => 100]))->additional)->toBe([])
+        ->and(array_column($service->calls, 0))->toBe(['recordPayment', 'recordPayment', 'recordPayment', 'recordPayment']);
+});
+
+test('a test email goes to whoever asks for it, and a mail server that refuses is reported', function () {
+    if (!Capsule::schema()->hasTable('users')) {
+        Capsule::schema()->create('users', function ($table) {
+            $table->string('uuid')->primary();
+            $table->string('email')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+    }
+    $service = new InvoiceControllerServiceSpy();
+    Container::getInstance()->instance(InvoiceService::class, $service);
+    Container::getInstance()->instance('request', Request::create('/internal'));
+    $invoice    = invoiceControllerInvoice(['status' => 'draft']);
+    $controller = new InvoiceController();
+
+    $asker = new Fleetbase\Models\User();
+    $asker->forceFill(['uuid' => 'user-1', 'email' => 'me@example.test']);
+    $request = invoiceControllerRequest(['to' => 'customer@example.test', 'test' => true, 'attach_pdf' => true]);
+    $request->setUserResolver(fn () => $asker);
+    $controller->send($invoice->uuid, $request);
+    expect($service->calls[0][2])->toMatchArray(['to' => 'me@example.test', 'test' => true, 'attach_pdf' => true]);
+
+    session(['user' => 'nobody']);
+    $nobody = $controller->send($invoice->uuid, invoiceControllerRequest(['test' => true]));
+    expect($nobody->getStatusCode())->toBe(422)
+        ->and($nobody->getData(true)['error'])->toBe('Your account has no email address to send a test to.');
+    session(['user' => null]);
+
+    $GLOBALS['ledger_reported'] = [];
+    $service->sendException     = new RuntimeException('Mail is down.');
+    $refused                    = $controller->send($invoice->uuid, invoiceControllerRequest());
+    expect($refused->getStatusCode())->toBe(502)
+        ->and($refused->getData(true)['error'])->toBe('The email was not sent: the mail server did not take it. The invoice is as it was.')
+        ->and($GLOBALS['ledger_reported'])->toHaveCount(1);
 });

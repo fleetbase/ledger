@@ -33,6 +33,11 @@ export default class SettingsAccountingSyncController extends Controller {
     /** What the callback said, kept so the provider's card can show it after the query params are gone. */
     @tracked notice = null;
     @tracked loadFailed = false;
+    /** The tabs opened so far. A form tab (Mapping, Options) stays drawn once opened, so its edits outlive a switch of tab. */
+    @tracked visitedTabs = ['connection'];
+
+    /** The forms drawn (Mapping, Options), which the settings bar saves and discards through `saveSettings` and `discardSettings`. */
+    forms = new Set();
 
     get tabs() {
         return ['connection', 'mapping', 'options', 'log'].map((id) => ({
@@ -53,6 +58,19 @@ export default class SettingsAccountingSyncController extends Controller {
     /** The connected provider Mapping, Options and Log act on. */
     get selectedProvider() {
         return this.linkedProviders.find((provider) => provider.key === this.selectedKey) ?? this.linkedProviders[0] ?? null;
+    }
+
+    /** The connected providers as the provider choice's options. */
+    get providerChoices() {
+        return this.linkedProviders.map((provider) => ({ label: provider.label, value: provider.key }));
+    }
+
+    get mappingOpened() {
+        return this.visitedTabs.includes('mapping');
+    }
+
+    get optionsOpened() {
+        return this.visitedTabs.includes('options');
     }
 
     get connection() {
@@ -154,11 +172,51 @@ export default class SettingsAccountingSyncController extends Controller {
 
     @action selectTab(tab) {
         this.tab = tab?.id ?? tab;
+
+        if (!this.visitedTabs.includes(this.tab)) {
+            this.visitedTabs = [...this.visitedTabs, this.tab];
+        }
+    }
+
+    /** A form tab says it is drawn (`@controller.registerForm(this)`), so the settings bar can save it. */
+    registerForm(form) {
+        this.forms.add(form);
+    }
+
+    unregisterForm(form) {
+        this.forms.delete(form);
+    }
+
+    get editedForms() {
+        return [...this.forms].filter((form) => form.isDirty);
+    }
+
+    /**
+     * The settings bar's Save (and ⌘S): save every form with edits. A form reports its
+     * own errors through the notifications service, which keeps the changes in the bar.
+     */
+    @task({ drop: true }) *saveSettings() {
+        for (const form of this.editedForms) {
+            yield form.save.perform();
+        }
+    }
+
+    /** The settings bar's Discard: read the edited forms' saved values again. */
+    @task({ drop: true }) *discardSettings() {
+        yield Promise.all(this.editedForms.map((form) => form.load.perform()));
     }
 
     @action selectProvider(provider) {
         this.selectedKey = provider.key;
         this.loadMissing.perform();
+    }
+
+    @action selectProviderKey(key) {
+        const provider = this.linkedProviders.find((candidate) => candidate.key === key);
+
+        if (provider) {
+            this.selectProvider(provider);
+        }
     }
 
     /** Connect or reconnect: ask for the consent address and go there. */

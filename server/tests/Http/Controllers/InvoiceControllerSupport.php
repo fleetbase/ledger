@@ -24,6 +24,11 @@ use Illuminate\Events\Dispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Facade;
 
+// The views are Laravel's: a test only has to know which one was asked for, and for which invoice.
+if (!function_exists('Fleetbase\Ledger\Support\view')) {
+    eval('namespace Fleetbase\Ledger\Support; function view($name, $data = []) { return new class($name . " " . ($data["number"] ?? "")) { public function __construct(private string $html) {} public function render() { return $this->html; } }; }');
+}
+
 /** Reversible stand-in for Laravel's encrypter, so encrypted casts work without an app key. */
 class InvoiceControllerEncrypter
 {
@@ -93,9 +98,9 @@ class InvoiceControllerServiceSpy extends InvoiceService
         return $invoice;
     }
 
-    public function send(Invoice $invoice): Invoice
+    public function send(Invoice $invoice, array $email = []): Invoice
     {
-        $this->calls[] = ['send', $invoice->uuid];
+        $this->calls[] = ['send', $invoice->uuid, $email];
 
         if ($this->sendException) {
             throw $this->sendException;
@@ -415,4 +420,74 @@ function invoiceControllerTemplate(string $contextType = 'ledger-invoice'): Temp
 
         return $template;
     });
+}
+
+/** Stands in for the PDF writer: keeps what it was given to write. */
+function invoiceControllerPdfWriter(): object
+{
+    $writer = new class {
+        public string $html = '';
+        public mixed $paper = null;
+
+        public function loadHTML(string $html, ?string $encoding = null): static
+        {
+            $this->html = $html;
+
+            return $this;
+        }
+
+        public function setPaper($paper): static
+        {
+            $this->paper = $paper;
+
+            return $this;
+        }
+
+        public function download(string $filename): Illuminate\Http\Response
+        {
+            return new Illuminate\Http\Response('PDF', 200, ['Content-Disposition' => 'attachment; filename="' . $filename . '"']);
+        }
+    };
+    Container::getInstance()->instance('dompdf.wrapper', $writer);
+    Facade::clearResolvedInstance('dompdf.wrapper');
+
+    return $writer;
+}
+
+/** The table of what was done with an invoice, as its migration makes it. */
+function invoiceControllerActivityTable(): void
+{
+    Capsule::schema()->create('ledger_invoice_activities', function (Blueprint $table) {
+        $table->increments('id');
+        $table->string('uuid');
+        $table->string('company_uuid')->nullable();
+        $table->string('invoice_uuid');
+        $table->string('user_uuid')->nullable();
+        $table->string('event');
+        $table->text('meta')->nullable();
+        $table->softDeletes();
+        $table->timestamps();
+    });
+    invoiceControllerCompanyTables();
+}
+
+/** The company and its settings, which live on core's connection. */
+function invoiceControllerCompanyTables(): void
+{
+    $schema = Capsule::schema('mysql');
+    if (!$schema->hasTable('companies')) {
+        $schema->create('companies', function (Blueprint $table) {
+            $table->string('uuid')->primary();
+            $table->string('name')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+    }
+    if (!$schema->hasTable('settings')) {
+        $schema->create('settings', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('key');
+            $table->text('value')->nullable();
+        });
+    }
 }

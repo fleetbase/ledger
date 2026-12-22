@@ -1,0 +1,15 @@
+<div class="ledger-document-pane-desk" data-test-invoice-document {{did-update this.reload @invoice.id @invoice.updated_at}} ...attributes>
+    {{#if this.load.isRunning}}
+        <Spinner />
+    {{else if this.html}}
+        <iframe
+            class="ledger-document-pane-paper is-rendered"
+            title={{t "invoice.canvas.document" number=@invoice.number}}
+            sandbox=""
+            srcdoc={{this.html}}
+            data-test-document-rendered
+        ></iframe>
+    {{else}}
+        <Invoice::Paper @invoice={{@invoice}} />
+    {{/if}}
+</div>
