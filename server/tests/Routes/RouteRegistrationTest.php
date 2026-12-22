@@ -21,7 +21,7 @@ test('Ledger registers public API internal resource action settings search and r
         $routes
     );
 
-    expect($routes)->toHaveCount(108)
+    expect($routes)->toHaveCount(124)
         ->and($signatures)->toContain(
             'POST|webhooks/{driver}|WebhookController@handle',
             'GET|accounting/{provider}/callback|Public\AccountingCallbackController@handle',
@@ -49,6 +49,22 @@ test('Ledger registers public API internal resource action settings search and r
             'GET|links|AccountingSyncJobController@links',
             'POST|links/{id}/resolve|AccountingSyncJobController@resolveLink',
             'GET|invoices/{public_id}|PublicInvoiceController@show',
+            'GET|invoices/{public_id}/pdf|PublicInvoiceController@pdf',
+            'GET|invoices/{public_id}/credit-notes/{number}/pdf|PublicInvoiceController@creditNotePdf',
+            'GET|orders-to-bill|InvoiceBillingController@ordersToBill',
+            'POST|bill-orders|InvoiceBillingController@billOrders',
+            'POST|not-billable|InvoiceBillingController@notBillable',
+            'POST|send-several|InvoiceBillingController@sendSeveral',
+            'POST|pdf-several|InvoiceBillingController@pdfSeveral',
+            'POST|send-statement|InvoiceBillingController@sendStatement',
+            'GET|aging|InvoiceBillingController@aging',
+            'GET|saved-charges|InvoiceBillingController@savedCharges',
+            'POST|saved-charges|InvoiceBillingController@saveCharges',
+            'POST|{id}/send-receipt|InvoiceBillingController@sendReceipt',
+            'GET|{id}/kept-credit|InvoiceBillingController@keptCredit',
+            'POST|{id}/use-credit|InvoiceBillingController@useCredit',
+            'GET|{id}/activity|invoicesController@activity',
+            'GET|credit-notes/{id}/pdf|CreditNoteController@pdf',
             'POST|wallet/topup|Api\v1\WalletApiController@topUp',
             'RESOURCE|accounts|',
             'GET|summary|invoicesController@summary',
