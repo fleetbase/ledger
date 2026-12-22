@@ -210,7 +210,7 @@ export default class InvoiceComposeComponent extends InvoiceLineItemsComponent {
         const invoice = this.args.resource;
         this.hasTouched = true;
         this.order = order ?? null;
-        invoice.order_uuid = order ? (order.uuid ?? order.id) : null;
+        invoice.order_uuid = order ? order.uuid ?? order.id : null;
         invoice.order_public_id = order?.public_id ?? null;
         invoice.order_tracking_number = order?.tracking ?? null;
 

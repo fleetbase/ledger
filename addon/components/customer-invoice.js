@@ -106,7 +106,7 @@ export default class CustomerInvoiceComponent extends Component {
             ...invoice,
             customerName: invoice.customer?.name,
             customerEmail: invoice.customer?.email,
-            orderTrackingLabel: invoice.orders?.length > 1 ? invoice.orders.map((order) => order.label).join(', ') : (invoice.order_tracking_number ?? invoice.order_public_id ?? null),
+            orderTrackingLabel: invoice.orders?.length > 1 ? invoice.orders.map((order) => order.label).join(', ') : invoice.order_tracking_number ?? invoice.order_public_id ?? null,
         };
     }
 

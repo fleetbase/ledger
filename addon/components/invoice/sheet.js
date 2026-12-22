@@ -284,11 +284,7 @@ export default class InvoiceSheetComponent extends Component {
                 key: transaction.uuid ?? transaction.id,
                 at: transaction.settled_at ?? transaction.created_at,
                 date: shortDate(transaction.settled_at ?? transaction.created_at),
-                what: isRefund
-                    ? this.intl.t('invoice.sheet.a-refund')
-                    : isPayment
-                      ? this.intl.t('invoice.sheet.a-payment')
-                      : (methodLabel(type) ?? this.intl.t('invoice.sheet.a-transaction')),
+                what: isRefund ? this.intl.t('invoice.sheet.a-refund') : isPayment ? this.intl.t('invoice.sheet.a-payment') : methodLabel(type) ?? this.intl.t('invoice.sheet.a-transaction'),
                 how: [how, isPayment || isRefund ? transaction.reference : transaction.description].filter(Boolean).join(', ') || '—',
                 amount: (isRefund ? -1 : 1) * Math.abs(Number(transaction.amount) || 0),
                 isMoney: isPayment || isRefund,

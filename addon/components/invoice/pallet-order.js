@@ -51,7 +51,7 @@ export default class InvoicePalletOrderComponent extends Component {
         const money = (amount, invoice) => this.f.money(amount, invoice.currency ?? this.currency);
         return (this.ledger?.invoices ?? []).map((invoice) => ({
             ...invoice,
-            tone: invoice.is_void ? 'pk-neu' : (STATUS_TONES[invoice.status] ?? 'pk-neu'),
+            tone: invoice.is_void ? 'pk-neu' : STATUS_TONES[invoice.status] ?? 'pk-neu',
             statusText: this.intl.exists(`ledger-pallet.status.${invoice.status}`) ? this.intl.t(`ledger-pallet.status.${invoice.status}`) : String(invoice.status ?? '').replace(/_/g, ' '),
             totalText: money(invoice.total, invoice),
             sums: this.intl.t('ledger-pallet.paid-and-balance', { paid: money(invoice.paid, invoice), balance: money(invoice.balance, invoice) }),
