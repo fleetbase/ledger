@@ -703,3 +703,105 @@ test('the emails of an invoice are kept: to whom, by whom, and whether reminders
         ->and($answer['activity'][0])->toMatchArray(['event' => 'reminded', 'to' => 'books@example.test', 'cc' => ['boss@example.test'], 'by' => null])
         ->and($answer['is_followed'])->toBeFalse();
 });
+
+/* Laravel's report() is not in the harness: what was reported is kept for the test to read. */
+if (!function_exists('report')) {
+    function report($exception): void
+    {
+        $GLOBALS['ledger_reported'][] = $exception;
+    }
+}
+
+/* Nobody is signed in to the harness's guard: the session says who asks. */
+if (!function_exists('auth')) {
+    function auth(): object
+    {
+        return new class {
+            public function user(): mixed
+            {
+                return null;
+            }
+        };
+    }
+}
+
+test('a line can name an order of the invoice\'s company, and an order of another company is left off', function () {
+    Capsule::schema()->table('ledger_invoice_items', fn ($table) => $table->string('order_uuid')->nullable());
+    Capsule::table('orders')->insert([['uuid' => 'order-own', 'company_uuid' => 'company-invoice-controller'], ['uuid' => 'order-other', 'company_uuid' => 'another-company']]);
+    $invoice  = invoiceControllerInvoice();
+    $existing = new InvoiceItem(['invoice_uuid' => $invoice->uuid, 'description' => 'Freight', 'quantity' => 1, 'unit_price' => 100, 'tax_rate' => 0]);
+    $existing->calculateAmount();
+    $existing->save();
+
+    (new InvoiceController())->onAfterUpdate(invoiceControllerRequest(), $invoice, ['items' => [
+        ['uuid' => $existing->uuid, 'description' => 'Freight', 'quantity' => 1, 'unit_price' => 100, 'order_uuid' => 'order-own'],
+        ['description' => 'Waiting', 'quantity' => 1, 'unit_price' => 50, 'order_uuid' => 'order-own'],
+        ['description' => 'Somebody else\'s', 'quantity' => 1, 'unit_price' => 10, 'order_uuid' => 'order-other'],
+    ]]);
+
+    expect($invoice->items()->orderBy('description')->pluck('order_uuid', 'description')->all())->toBe(['Freight' => 'order-own', "Somebody else's" => null, 'Waiting' => 'order-own']);
+});
+
+test('a payment can email its receipt, and the answer says where it went or why it did not', function () {
+    $service = new class extends InvoiceControllerServiceSpy {
+        public array $answers = [];
+
+        public function sendReceipt(Fleetbase\Ledger\Models\Invoice $invoice, ?string $to = null, $payment = null, ?string $userUuid = null): string
+        {
+            $answer = array_shift($this->answers);
+            if ($answer instanceof Throwable) {
+                throw $answer;
+            }
+
+            return $answer;
+        }
+    };
+    $service->answers = ['ada@example.test', new InvalidArgumentException('This customer has no email address to send a receipt to.'), new RuntimeException('Mail is down.')];
+    Container::getInstance()->instance(InvoiceService::class, $service);
+    Container::getInstance()->instance('request', Request::create('/internal'));
+    $invoice    = invoiceControllerInvoice(['status' => 'sent', 'total_amount' => 1000, 'amount_paid' => 0, 'balance' => 1000]);
+    $controller = new InvoiceController();
+    $pay        = fn () => $controller->recordPayment($invoice->uuid, invoiceControllerRequest(['amount' => 100, 'email_receipt' => true]))->additional;
+
+    expect($pay())->toBe(['receipt' => ['sent_to' => 'ada@example.test']])
+        ->and($pay())->toBe(['receipt' => ['error' => 'This customer has no email address to send a receipt to.']])
+        ->and($pay())->toBe(['receipt' => ['error' => 'The mail server did not take it.']])
+        ->and($controller->recordPayment($invoice->uuid, invoiceControllerRequest(['amount' => 100]))->additional)->toBe([])
+        ->and(array_column($service->calls, 0))->toBe(['recordPayment', 'recordPayment', 'recordPayment', 'recordPayment']);
+});
+
+test('a test email goes to whoever asks for it, and a mail server that refuses is reported', function () {
+    if (!Capsule::schema()->hasTable('users')) {
+        Capsule::schema()->create('users', function ($table) {
+            $table->string('uuid')->primary();
+            $table->string('email')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+    }
+    $service = new InvoiceControllerServiceSpy();
+    Container::getInstance()->instance(InvoiceService::class, $service);
+    Container::getInstance()->instance('request', Request::create('/internal'));
+    $invoice    = invoiceControllerInvoice(['status' => 'draft']);
+    $controller = new InvoiceController();
+
+    $asker = new Fleetbase\Models\User();
+    $asker->forceFill(['uuid' => 'user-1', 'email' => 'me@example.test']);
+    $request = invoiceControllerRequest(['to' => 'customer@example.test', 'test' => true, 'attach_pdf' => true]);
+    $request->setUserResolver(fn () => $asker);
+    $controller->send($invoice->uuid, $request);
+    expect($service->calls[0][2])->toMatchArray(['to' => 'me@example.test', 'test' => true, 'attach_pdf' => true]);
+
+    session(['user' => 'nobody']);
+    $nobody = $controller->send($invoice->uuid, invoiceControllerRequest(['test' => true]));
+    expect($nobody->getStatusCode())->toBe(422)
+        ->and($nobody->getData(true)['error'])->toBe('Your account has no email address to send a test to.');
+    session(['user' => null]);
+
+    $GLOBALS['ledger_reported'] = [];
+    $service->sendException     = new RuntimeException('Mail is down.');
+    $refused                    = $controller->send($invoice->uuid, invoiceControllerRequest());
+    expect($refused->getStatusCode())->toBe(502)
+        ->and($refused->getData(true)['error'])->toBe('The email was not sent: the mail server did not take it. The invoice is as it was.')
+        ->and($GLOBALS['ledger_reported'])->toHaveCount(1);
+});

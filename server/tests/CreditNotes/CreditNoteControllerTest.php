@@ -184,3 +184,52 @@ test('permissions: administrators and the system may; a user needs the permissio
     World::actAs('user', [], ['ledger send-refund-uri credit-note']);
     expect(Permissions::refusal('send-refund-uri', 'credit-note'))->toBe('You do not have permission to send refund uri credit notes in Ledger. An administrator can give it to you in IAM.');
 });
+
+// The views are Laravel's: a test only has to know which one was asked for, and with what.
+if (!function_exists('Fleetbase\Ledger\Support\view')) {
+    eval('namespace Fleetbase\Ledger\Support; function view($name, $data = []) { return new class($name . " " . ($data["number"] ?? "")) { public function __construct(private string $html) {} public function render() { return $this->html; } }; }');
+}
+
+test('a credit note comes as a PDF on its invoice\'s page, for whoever may see invoices', function () {
+    Illuminate\Database\Capsule\Manager::schema('testing')->create('companies', function (Illuminate\Database\Schema\Blueprint $table) {
+        $table->string('uuid')->primary();
+        $table->string('name')->nullable();
+        $table->softDeletes();
+        $table->timestamps();
+    });
+    $writer = new class {
+        public string $html = '';
+
+        public function loadHTML(string $html, ?string $encoding = null): static
+        {
+            $this->html = $html;
+
+            return $this;
+        }
+
+        public function setPaper($paper): static
+        {
+            return $this;
+        }
+
+        public function download(string $filename): Illuminate\Http\Response
+        {
+            return new Illuminate\Http\Response('PDF', 200, ['Content-Disposition' => 'attachment; filename="' . $filename . '"']);
+        }
+    };
+    Illuminate\Container\Container::getInstance()->instance('dompdf.wrapper', $writer);
+    Illuminate\Support\Facades\Facade::clearResolvedInstance('dompdf.wrapper');
+
+    // a currency the money library does not know is still written out
+    $invoice = World::invoice([['Widget', 2, 1000, 9]], ['currency' => 'ZZZ']);
+    $note    = World::notes()->issue($invoice, ['lines' => [['invoice_item_uuid' => $invoice->items[0]->uuid, 'quantity' => 1]], 'reason' => 'Damaged']);
+    $page    = Fleetbase\Ledger\Support\InvoicePdf::page($invoice);
+
+    $response = (new CreditNoteController())->pdf($note->number);
+    expect($response->headers->get('Content-Disposition'))->toContain("credit-note-{$note->number}.pdf")
+        ->and($writer->html)->toBe("ledger::pdf.invoice {$note->number}")
+        ->and($page['subtotal'])->toBe('ZZZ 20.00');
+
+    World::actAs('user', [], ['ledger view invoice']);
+    expect((new CreditNoteController())->pdf($note->number)->getStatusCode())->toBe(403);
+});

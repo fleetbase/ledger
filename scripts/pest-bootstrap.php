@@ -125,6 +125,12 @@ if (!function_exists('response')) {
             {
                 return $this->json(array_merge(['errors' => is_array($error) ? $error : [$error]], (array) $data), $statusCode);
             }
+
+            /** Laravel's `response()->download()`: the file as an attachment. */
+            public function download(string $file, ?string $name = null, array $headers = []): Symfony\Component\HttpFoundation\BinaryFileResponse
+            {
+                return (new Symfony\Component\HttpFoundation\BinaryFileResponse($file, 200, $headers))->setContentDisposition('attachment', $name ?? basename($file));
+            }
         };
     }
 }
