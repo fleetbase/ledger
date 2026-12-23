@@ -8,25 +8,25 @@
 
         <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div class="flex flex-col gap-4 md:col-span-2">
-                <section class="rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                    <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-                        <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100">Recent Gateway Activity</h2>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-300">Latest webhook, payment, refund, and settlement records for this gateway.</p>
+                <section class="rounded-md border ledger-line ledger-surface shadow-sm">
+                    <div class="border-b ledger-line px-4 py-3">
+                        <h2 class="text-sm font-bold ledger-ink">Recent Gateway Activity</h2>
+                        <p class="mt-1 text-xs ledger-muted">Latest webhook, payment, refund, and settlement records for this gateway.</p>
                     </div>
-                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                    <div class="divide-y ledger-divide">
                         {{#each this.recentActivity as |activity|}}
                             <div class="grid grid-cols-1 gap-2 px-4 py-3 text-sm md:grid-cols-[9rem_minmax(0,1fr)_7rem] md:items-center">
-                                <div class="flex items-center gap-2 font-semibold text-gray-900 dark:text-gray-100">
-                                    <FaIcon @icon={{activity.icon}} class="w-4 text-center text-gray-400" />
+                                <div class="flex items-center gap-2 font-semibold ledger-ink">
+                                    <FaIcon @icon={{activity.icon}} class="w-4 text-center ledger-muted" />
                                     {{activity.label}}
                                 </div>
                                 <div class="min-w-0">
-                                    <div class="truncate text-xs text-gray-600 dark:text-gray-300">{{n-a activity.message}}</div>
+                                    <div class="truncate text-xs ledger-muted">{{n-a activity.message}}</div>
                                     {{#if activity.reference}}
-                                        <div class="truncate font-mono text-[11px] text-gray-400">{{activity.reference}}</div>
+                                        <div class="truncate font-mono text-[11px] ledger-muted">{{activity.reference}}</div>
                                     {{/if}}
                                 </div>
-                                <div class="text-xs text-gray-500 dark:text-gray-400 md:text-right">
+                                <div class="text-xs ledger-muted md:text-right">
                                     {{#if activity.date}}
                                         {{format-date-fns activity.date "MMM d, HH:mm"}}
                                     {{else}}
@@ -35,32 +35,32 @@
                                 </div>
                             </div>
                         {{else}}
-                            <div class="px-4 py-5 text-sm text-gray-500 dark:text-gray-300">No gateway activity has been recorded yet.</div>
+                            <div class="px-4 py-5 text-sm ledger-muted">No gateway activity has been recorded yet.</div>
                         {{/each}}
                     </div>
                 </section>
 
-                <section class="rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                    <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-                        <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100">Actions</h2>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-300">Provider operations an operator is likely to need next.</p>
+                <section class="rounded-md border ledger-line ledger-surface shadow-sm">
+                    <div class="border-b ledger-line px-4 py-3">
+                        <h2 class="text-sm font-bold ledger-ink">Actions</h2>
+                        <p class="mt-1 text-xs ledger-muted">Provider operations an operator is likely to need next.</p>
                     </div>
-                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                    <div class="divide-y ledger-divide">
                         {{#each this.overviewActions as |gatewayAction|}}
                             <div class="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-start md:justify-between">
                                 <div class="min-w-0">
-                                    <div class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{gatewayAction.title}}</div>
-                                    <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-300">{{gatewayAction.description}}</p>
+                                    <div class="text-sm font-semibold ledger-ink">{{gatewayAction.title}}</div>
+                                    <p class="mt-1 text-xs leading-5 ledger-muted">{{gatewayAction.description}}</p>
                                     {{#if (eq gatewayAction.key "copy-webhook-url")}}
                                         {{#if @resource.system_webhook_url}}
                                             <ClickToCopy @value={{@resource.system_webhook_url}} class="mt-2 block w-full">
-                                                <span class="flex min-w-0 items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                                                    <FaIcon @icon="copy" class="shrink-0 text-gray-400" />
+                                                <span class="flex min-w-0 items-center gap-2 rounded-md border ledger-line ledger-subtle px-2.5 py-2 text-xs ledger-ink">
+                                                    <FaIcon @icon="copy" class="shrink-0 ledger-muted" />
                                                     <span class="min-w-0 flex-1 truncate whitespace-nowrap font-mono text-[11px]">{{@resource.system_webhook_url}}</span>
                                                 </span>
                                             </ClickToCopy>
                                         {{else}}
-                                            <div class="mt-2 text-xs text-yellow-700 dark:text-yellow-300">Webhook URL unavailable until this gateway has a driver.</div>
+                                            <div class="mt-2 text-xs ledger-warn">Webhook URL unavailable until this gateway has a driver.</div>
                                         {{/if}}
                                     {{/if}}
                                 </div>
@@ -80,34 +80,34 @@
                 </section>
             </div>
 
-            <aside class="self-start rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 md:col-span-1" aria-label="Provider status">
-                <div class="flex items-start justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+            <aside class="self-start rounded-md border ledger-line ledger-surface shadow-sm md:col-span-1" aria-label="Provider status">
+                <div class="flex items-start justify-between border-b ledger-line px-4 py-3">
                     <div>
-                        <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100">Provider Status</h2>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-300">Usability signals at a glance.</p>
+                        <h2 class="text-sm font-bold ledger-ink">Provider Status</h2>
+                        <p class="mt-1 text-xs ledger-muted">Usability signals at a glance.</p>
                     </div>
                     <Badge @status={{if (eq @resource.status "active") "success" "warning"}}>{{titleize @resource.status}}</Badge>
                 </div>
-                <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                <div class="divide-y ledger-divide">
                     {{#each this.providerStatusRows as |row|}}
                         <div class="flex min-w-0 items-center gap-3 px-2.5 py-2">
-                            <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gray-100 text-xs text-gray-500 dark:bg-gray-700 dark:text-gray-300">
+                            <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md ledger-subtle text-xs ledger-muted">
                                 <FaIcon @icon={{row.icon}} />
                             </div>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center justify-between gap-2 text-xs">
-                                    <span class="font-medium text-gray-500 dark:text-gray-400">{{row.label}}</span>
+                                    <span class="font-medium ledger-muted">{{row.label}}</span>
                                     {{#if row.status}}
                                         <Badge @status={{row.status}}>{{titleize row.value}}</Badge>
                                     {{else}}
-                                        <span class="truncate font-semibold text-gray-900 dark:text-gray-100">{{n-a row.value}}</span>
+                                        <span class="truncate font-semibold ledger-ink">{{n-a row.value}}</span>
                                     {{/if}}
                                 </div>
                                 {{#if row.date}}
-                                    <div class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{{format-date-fns row.date "MMM d, HH:mm"}}</div>
+                                    <div class="mt-0.5 text-[11px] ledger-muted">{{format-date-fns row.date "MMM d, HH:mm"}}</div>
                                 {{/if}}
                                 {{#if row.caption}}
-                                    <p class="mt-0.5 truncate text-[11px] text-gray-500 dark:text-gray-400">{{row.caption}}</p>
+                                    <p class="mt-0.5 truncate text-[11px] ledger-muted">{{row.caption}}</p>
                                 {{/if}}
                             </div>
                         </div>
@@ -122,30 +122,30 @@
     {{/if}}
 
     {{#if this.showSetup}}
-        <section class="rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+        <section class="rounded-md border ledger-line ledger-surface shadow-sm">
+            <div class="flex items-center justify-between gap-3 border-b ledger-line px-4 py-3">
                 <div>
-                    <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100">Gateway Setup</h2>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-300">Configuration Ledger uses for routing, provider setup, and checkout availability.</p>
+                    <h2 class="text-sm font-bold ledger-ink">Gateway Setup</h2>
+                    <p class="mt-1 text-xs ledger-muted">Configuration Ledger uses for routing, provider setup, and checkout availability.</p>
                 </div>
                 <Button @size="sm" @icon="pen-to-square" @text="Edit Gateway" @onClick={{this.editGateway}} />
             </div>
 
-            <div class="grid grid-cols-1 divide-y divide-gray-100 dark:divide-gray-700 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+            <div class="grid grid-cols-1 divide-y ledger-divide lg:grid-cols-3 lg:divide-x lg:divide-y-0">
                 <div class="p-4">
-                    <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Identity</h3>
+                    <h3 class="text-xs font-bold uppercase tracking-wide ledger-muted">Identity</h3>
                     <div class="mt-3 space-y-3">
                         {{#each this.setupIdentityRows as |row|}}
                             <div class="grid gap-1 text-xs">
-                                <span class="text-gray-500 dark:text-gray-400">{{row.label}}</span>
-                                <span class="min-w-0 break-words font-medium text-gray-900 dark:text-gray-100 {{if row.mono 'font-mono text-[11px]'}}">
+                                <span class="ledger-muted">{{row.label}}</span>
+                                <span class="min-w-0 break-words font-medium ledger-ink {{if row.mono 'font-mono text-[11px]'}}">
                                     {{#if row.date}}
                                         {{#if row.value}}{{format-date-fns row.value "MMM d, yyyy HH:mm"}}{{else}}N/A{{/if}}
                                     {{else if row.copyable}}
                                         {{#if row.value}}
                                             <ClickToCopy @value={{row.value}} class="block w-full">
-                                                <span class="flex min-w-0 items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                                                    <FaIcon @icon="copy" class="shrink-0 text-gray-400" />
+                                                <span class="flex min-w-0 items-center gap-2 rounded-md border ledger-line ledger-subtle px-2.5 py-2 text-xs ledger-ink">
+                                                    <FaIcon @icon="copy" class="shrink-0 ledger-muted" />
                                                     <span class="min-w-0 flex-1 truncate whitespace-nowrap {{if row.mono 'font-mono text-[11px]'}}">{{or row.displayValue row.value}}</span>
                                                 </span>
                                             </ClickToCopy>
@@ -162,28 +162,28 @@
                 </div>
 
                 <div class="p-4">
-                    <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Routing</h3>
+                    <h3 class="text-xs font-bold uppercase tracking-wide ledger-muted">Routing</h3>
                     <div class="mt-3 space-y-3">
                         {{#each this.setupRoutingRows as |row|}}
                             <div class="grid gap-1 text-xs">
-                                <span class="text-gray-500 dark:text-gray-400">{{row.label}}</span>
+                                <span class="ledger-muted">{{row.label}}</span>
                                 <span class="min-w-0">
                                     {{#if row.copyable}}
                                         {{#if row.value}}
                                             <ClickToCopy @value={{row.value}} class="block w-full">
-                                                <span class="flex min-w-0 items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
-                                                    <FaIcon @icon="copy" class="shrink-0 text-gray-400" />
+                                                <span class="flex min-w-0 items-center gap-2 rounded-md border ledger-line ledger-subtle px-2.5 py-2 text-xs ledger-ink">
+                                                    <FaIcon @icon="copy" class="shrink-0 ledger-muted" />
                                                     <span class="min-w-0 flex-1 truncate whitespace-nowrap {{if row.mono 'font-mono text-[11px]'}}">{{or row.displayValue row.value}}</span>
                                                 </span>
                                             </ClickToCopy>
                                             {{#if row.caption}}
-                                                <p class="mt-1 text-[11px] leading-4 text-gray-500 dark:text-gray-400">{{row.caption}}</p>
+                                                <p class="mt-1 text-[11px] leading-4 ledger-muted">{{row.caption}}</p>
                                             {{/if}}
                                         {{else}}
-                                            <span class="text-gray-400 dark:text-gray-500">N/A</span>
+                                            <span class="ledger-muted">N/A</span>
                                         {{/if}}
                                     {{else}}
-                                        <span class="min-w-0 break-all font-medium text-gray-900 dark:text-gray-100 {{if row.mono 'font-mono text-[11px]'}}">{{n-a row.value}}</span>
+                                        <span class="min-w-0 break-all font-medium ledger-ink {{if row.mono 'font-mono text-[11px]'}}">{{n-a row.value}}</span>
                                     {{/if}}
                                 </span>
                             </div>
@@ -192,12 +192,12 @@
                 </div>
 
                 <div class="p-4">
-                    <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Provider Configuration</h3>
+                    <h3 class="text-xs font-bold uppercase tracking-wide ledger-muted">Provider Configuration</h3>
                     <div class="mt-3 space-y-3">
                         {{#each this.setupConfigRows as |row|}}
                             <div class="grid gap-1 text-xs">
-                                <span class="text-gray-500 dark:text-gray-400">{{row.label}}</span>
-                                <span class="min-w-0 break-words font-medium text-gray-900 dark:text-gray-100 {{if row.mono 'font-mono text-[11px]'}}">{{n-a row.value}}</span>
+                                <span class="ledger-muted">{{row.label}}</span>
+                                <span class="min-w-0 break-words font-medium ledger-ink {{if row.mono 'font-mono text-[11px]'}}">{{n-a row.value}}</span>
                             </div>
                         {{/each}}
                     </div>
@@ -207,28 +207,28 @@
     {{/if}}
 
     {{#if this.showDiagnostics}}
-        <section class="rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+        <section class="rounded-md border ledger-line ledger-surface shadow-sm">
+            <div class="flex items-center justify-between gap-3 border-b ledger-line px-4 py-3">
                 <div>
-                    <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100">Provider Tools</h2>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-300">Run provider-facing checks and provisioning actions with a clear expected result.</p>
+                    <h2 class="text-sm font-bold ledger-ink">Provider Tools</h2>
+                    <p class="mt-1 text-xs ledger-muted">Run provider-facing checks and provisioning actions with a clear expected result.</p>
                 </div>
                 <Button class="whitespace-nowrap" @size="sm" @icon={{if this.loadDiagnostics.isRunning "spinner" "rotate"}} @iconSpin={{this.loadDiagnostics.isRunning}} @text="Refresh" @helpText="Reload diagnostics without changing the provider." @onClick={{fn this.runDiagnosticAction (hash task=this.loadDiagnostics)}} />
             </div>
 
             {{#if this.diagnosticActions.length}}
-                <div class="grid grid-cols-1 divide-y divide-gray-100 dark:divide-gray-700 xl:grid-cols-[minmax(0,1fr)_22rem] xl:divide-x xl:divide-y-0">
-                    <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                <div class="grid grid-cols-1 divide-y ledger-divide xl:grid-cols-[minmax(0,1fr)_22rem] xl:divide-x xl:divide-y-0">
+                    <div class="divide-y ledger-divide">
                         {{#each this.diagnosticActions as |diagnosticAction|}}
                             {{#unless diagnosticAction.secondary}}
                                 <div class="grid gap-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_9rem] md:items-center">
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-2">
-                                            <FaIcon @icon={{diagnosticAction.icon}} @spin={{diagnosticAction.isLoading}} class="w-4 text-center text-gray-400" />
-                                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{diagnosticAction.title}}</h3>
+                                            <FaIcon @icon={{diagnosticAction.icon}} @spin={{diagnosticAction.isLoading}} class="w-4 text-center ledger-muted" />
+                                            <h3 class="text-sm font-semibold ledger-ink">{{diagnosticAction.title}}</h3>
                                         </div>
-                                        <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-300">{{diagnosticAction.description}}</p>
-                                        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">Expected result: {{diagnosticAction.expectedResult}}</p>
+                                        <p class="mt-1 text-xs leading-5 ledger-muted">{{diagnosticAction.description}}</p>
+                                        <p class="mt-1 text-xs ledger-muted">Expected result: {{diagnosticAction.expectedResult}}</p>
                                     </div>
                                     <Button
                                         class="whitespace-nowrap md:flex-shrink-0"
@@ -246,34 +246,34 @@
                     </div>
 
                     <aside class="p-4" aria-label="Provider tool results">
-                        <h3 class="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Last Results</h3>
+                        <h3 class="text-xs font-bold uppercase tracking-wide ledger-muted">Last Results</h3>
                         <div class="mt-3 space-y-3">
                             {{#each this.diagnosticsResults as |result|}}
                                 <div class="grid gap-1 text-xs">
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="font-semibold text-gray-900 dark:text-gray-100">{{result.label}}</span>
+                                        <span class="font-semibold ledger-ink">{{result.label}}</span>
                                         <Badge @status={{result.status}}>{{#if result.date}}{{format-date-fns result.date "MMM d, HH:mm"}}{{else}}Pending{{/if}}</Badge>
                                     </div>
-                                    <p class="leading-5 text-gray-500 dark:text-gray-300">{{result.value}}</p>
+                                    <p class="leading-5 ledger-muted">{{result.value}}</p>
                                 </div>
                             {{/each}}
                         </div>
 
                         {{#if this.lastActionResult}}
-                            <div class="mt-4 rounded-md border border-gray-200 p-3 text-xs dark:border-gray-700">
+                            <div class="mt-4 rounded-md border ledger-line p-3 text-xs">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <Badge @status={{this.lastActionResult.status}}>{{titleize this.lastActionResult.status}}</Badge>
-                                    <span class="text-gray-700 dark:text-gray-200">{{this.lastActionResult.message}}</span>
+                                    <span class="ledger-ink">{{this.lastActionResult.message}}</span>
                                 </div>
                                 {{#if this.lastActionResult.data.taler_pay_uri}}
-                                    <div class="mt-2 break-all font-mono text-[11px] text-gray-500 dark:text-gray-300">{{this.lastActionResult.data.taler_pay_uri}}</div>
+                                    <div class="mt-2 break-all font-mono text-[11px] ledger-muted">{{this.lastActionResult.data.taler_pay_uri}}</div>
                                 {{/if}}
                             </div>
                         {{/if}}
                     </aside>
                 </div>
             {{else}}
-                <div class="px-4 py-5 text-sm text-gray-500 dark:text-gray-300">This gateway driver does not expose provider diagnostics.</div>
+                <div class="px-4 py-5 text-sm ledger-muted">This gateway driver does not expose provider diagnostics.</div>
             {{/if}}
         </section>
     {{/if}}

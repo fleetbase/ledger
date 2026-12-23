@@ -4,6 +4,7 @@ namespace Fleetbase\Ledger\Models;
 
 use Fleetbase\Casts\Json;
 use Fleetbase\Casts\Money;
+use Fleetbase\FleetOps\Models\Order;
 use Fleetbase\Models\Model;
 use Fleetbase\Traits\HasMetaAttributes;
 use Fleetbase\Traits\HasUuid;
@@ -36,6 +37,7 @@ class InvoiceItem extends Model
     protected $fillable = [
         '_key',
         'invoice_uuid',
+        'order_uuid',
         'description',
         'quantity',
         'unit_price',
@@ -79,6 +81,14 @@ class InvoiceItem extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class, 'invoice_uuid');
+    }
+
+    /**
+     * The order this line is for, on an invoice that bills several.
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class, 'order_uuid', 'uuid')->withTrashed()->withoutEagerLoads();
     }
 
     /**

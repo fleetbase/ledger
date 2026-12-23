@@ -21,10 +21,18 @@ export default class AccountingSyncMappingComponent extends Component {
     @tracked taxRates = [];
     @tracked fetchedAt = null;
     @tracked loaded = false;
+    /** Edited since loaded or saved: the settings bar saves it through the page's `saveSettings`. */
+    @tracked isDirty = false;
 
     constructor() {
         super(...arguments);
+        this.args.controller?.registerForm?.(this);
         this.load.perform();
+    }
+
+    willDestroy() {
+        super.willDestroy(...arguments);
+        this.args.controller?.unregisterForm?.(this);
     }
 
     get canManage() {
@@ -82,6 +90,7 @@ export default class AccountingSyncMappingComponent extends Component {
             this.taxRates = taxRates?.reference ?? [];
             this.fetchedAt = accounts?.fetched_at ?? taxRates?.fetched_at ?? null;
             this.loaded = true;
+            this.isDirty = false;
         } catch (error) {
             this.notifications.serverError(error);
         }
@@ -109,6 +118,8 @@ export default class AccountingSyncMappingComponent extends Component {
                 this.rows = mappingRows(response);
             }
 
+            this.isDirty = false;
+
             this.notifications.success(this.intl.t('accounting-sync.mapping-saved'));
         } catch (error) {
             this.notifications.serverError(error);
@@ -126,5 +137,6 @@ export default class AccountingSyncMappingComponent extends Component {
         });
 
         this.rows = { ...this.rows, [row.kind]: rows };
+        this.isDirty = true;
     }
 }

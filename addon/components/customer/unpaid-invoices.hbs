@@ -1,0 +1,20 @@
+{{#if this.summary}}
+    <div class="fleetops-facts-block" data-test-customer-unpaid-invoices>
+        <div class="fleetops-facts-head">
+            <strong>{{t "ledger-customer.unpaid-invoices"}}</strong>
+            {{#if this.summary.total}}
+                <button type="button" class="fleetops-profile-link" {{on "click" this.openAll}}>{{t "ledger-customer.view-all"}}</button>
+            {{/if}}
+        </div>
+        {{#each this.invoices key="id" as |invoice|}}
+            <button type="button" class="fleetops-profile-line is-button" {{on "click" (fn this.openInvoice invoice)}} data-test-customer-unpaid-invoice={{invoice.number}}>
+                <FaIcon @icon="file-invoice-dollar" @fixedWidth={{true}} aria-hidden="true" />
+                <strong>{{invoice.number}}</strong>
+                <span class="fleetops-profile-line-text">{{if invoice.due (t "ledger-customer.due" date=invoice.due) ""}}</span>
+                <strong>{{format-currency invoice.balance invoice.currency}}</strong>
+            </button>
+        {{else}}
+            <p class="fleetops-profile-note">{{if this.summary.total (t "ledger-customer.none-unpaid") (t "ledger-customer.none")}}</p>
+        {{/each}}
+    </div>
+{{/if}}

@@ -139,7 +139,7 @@ test('purchase rate creation voids prior drafts and creates the active invoice r
         ->and($service->calls[0][1]['due_date']->format('Y-m-d H:i:s'))->toBe('2026-08-15 10:30:00')
         ->and($service->calls[0][1])->toMatchArray([
             'transaction_uuid' => 'transaction-uuid',
-            'notes'            => 'Auto-generated from Fleet-Ops order order_public',
+            'notes'            => 'For order order_public',
         ])
         ->and($service->calls[0][2])->toBe($rate);
 });

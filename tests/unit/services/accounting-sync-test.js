@@ -1,6 +1,6 @@
 import { module, test } from 'qunit';
 import Service from '@ember/service';
-import { setupTest } from 'fleetbase-ledger-engine/tests/helpers';
+import { setupTest } from 'dummy/tests/helpers';
 
 const CONNECTED = { id: 'conn_1', provider: 'xero', status: 'connected', external_name: 'Demo Company' };
 

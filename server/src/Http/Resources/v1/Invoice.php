@@ -38,6 +38,9 @@ class Invoice extends FleetbaseResource
             'order_uuid'            => $this->when($this->order_uuid, $this->order_uuid),
             'order_public_id'       => $this->when($this->order_uuid, fn () => data_get($this->order, 'public_id')),
             'order_tracking_number' => $this->when($this->order_uuid, fn () => data_get($this->order, 'trackingNumber.tracking_number')),
+            'order_deleted'         => $this->when($this->order_uuid, fn () => (bool) data_get($this->order, 'deleted_at')),
+            // More than one where its lines are for several orders
+            'orders'                => $this->when($this->billedOrders()->count() > 1, fn () => $this->billedOrders()->values()),
             'order'                 => $this->whenLoaded('order'),
             'transaction_uuid'      => $this->when($isInternal, $this->transaction_uuid),
             'transaction'           => $this->whenLoaded('transaction'),
@@ -66,9 +69,25 @@ class Invoice extends FleetbaseResource
             'sent_at'          => $this->sent_at,
             'viewed_at'        => $this->viewed_at,
             'paid_at'          => $this->paid_at,
+            'reminded_at'      => $this->reminded_at,
             'created_at'       => $this->created_at,
             'updated_at'       => $this->updated_at,
         ];
+    }
+
+    /** The orders its lines name, each once: `id` and what to call it. */
+    private function billedOrders(): \Illuminate\Support\Collection
+    {
+        if (!$this->resource->relationLoaded('items')) {
+            return collect();
+        }
+        $lines = $this->items->filter(fn ($item) => (bool) $item->order_uuid)->unique('order_uuid');
+        if ($lines->count() < 2) {
+            return collect();
+        }
+        \Illuminate\Database\Eloquent\Collection::make($lines->values())->loadMissing('order.trackingNumber');
+
+        return $lines->map(fn ($item) => ['id' => $item->order_uuid, 'label' => data_get($item, 'order.trackingNumber.tracking_number') ?? data_get($item, 'order.public_id')]);
     }
 
     /**

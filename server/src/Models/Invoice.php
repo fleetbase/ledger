@@ -18,6 +18,7 @@ use Fleetbase\Traits\HasUuid;
 use Fleetbase\Traits\Searchable;
 use Fleetbase\Traits\SendsWebhooks;
 use Fleetbase\Traits\TracksApiCredential;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -70,6 +71,11 @@ class Invoice extends Model
     ];
 
     /**
+     * Statuses of an invoice that is out and not yet settled.
+     */
+    public const OPEN_STATUSES = ['sent', 'viewed', 'partial', 'overdue'];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var array
@@ -83,6 +89,8 @@ class Invoice extends Model
         'customer_uuid',
         'customer_type',
         'order_uuid',
+        'subject_type',
+        'subject_uuid',
         'transaction_uuid',
         'template_uuid',
         'number',
@@ -121,6 +129,7 @@ class Invoice extends Model
         'sent_at'       => 'datetime',
         'viewed_at'     => 'datetime',
         'paid_at'       => 'datetime',
+        'reminded_at'   => 'datetime',
     ];
 
     /**
@@ -226,6 +235,18 @@ class Invoice extends Model
     }
 
     /**
+     * Open invoices marked overdue, or past their due date and not marked yet.
+     */
+    public function scopeOverdue(Builder $query): Builder
+    {
+        return $query->where(function ($query) {
+            $query->where('status', 'overdue')->orWhere(function ($query) {
+                $query->whereIn('status', self::OPEN_STATUSES)->whereNotNull('due_date')->where('due_date', '<', Carbon::now()->toDateString());
+            });
+        });
+    }
+
+    /**
      * The customer for this invoice.
      */
     public function customer(): MorphTo
@@ -234,11 +255,11 @@ class Invoice extends Model
     }
 
     /**
-     * The order this invoice is for.
+     * The order this invoice is for. One deleted since still names it: the invoice outlives it.
      */
     public function order(): BelongsTo
     {
-        return $this->belongsTo(Order::class, 'order_uuid');
+        return $this->belongsTo(Order::class, 'order_uuid')->withTrashed();
     }
 
     /**
@@ -275,6 +296,52 @@ class Invoice extends Model
     }
 
     /**
+     * The credit notes issued against this invoice.
+     */
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class, 'invoice_uuid', 'uuid');
+    }
+
+    /**
+     * What credit has taken off what this invoice asks for, in the smallest currency unit: its own
+     * credit notes, and credit the customer kept from other invoices.
+     * Nothing until the credit note tables exist.
+     */
+    public function creditApplied(): int
+    {
+        if (!$this->uuid || !CreditNote::ready()) {
+            return 0;
+        }
+
+        return (int) CreditNote::where('invoice_uuid', $this->uuid)->where('status', CreditNote::STATUS_ISSUED)->sum('applied_amount')
+            + CreditApplication::usedOn('invoice_uuid', $this->uuid);
+    }
+
+    /**
+     * What was done with this invoice, newest first.
+     */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(InvoiceActivity::class, 'invoice_uuid', 'uuid')->latest();
+    }
+
+    /**
+     * Whether its customer is reminded of it automatically: as chosen when it was sent, else as
+     * the company chose. Off unless one of them turned it on.
+     */
+    public function isFollowedByReminders(): bool
+    {
+        if ($this->remind !== null) {
+            return (bool) $this->remind;
+        }
+
+        $settings = Setting::lookupForCompany($this->company_uuid, 'ledger.invoice-settings', []);
+
+        return (bool) data_get(is_array($settings) ? $settings : [], 'auto_remind', false);
+    }
+
+    /**
      * Generate a unique invoice number.
      *
      * Uses a zero-padded random integer so numbers look like INV-004821.
@@ -302,7 +369,7 @@ class Invoice extends Model
         $this->subtotal     = $this->items()->sum('amount');
         $this->tax          = $this->items()->sum('tax_amount');
         $this->total_amount = $this->subtotal + $this->tax;
-        $this->balance      = $this->total_amount - $this->amount_paid;
+        $this->balance      = $this->total_amount - $this->amount_paid - $this->creditApplied();
     }
 
     /**
@@ -345,7 +412,8 @@ class Invoice extends Model
     public function markAsPaid($paidAt = null): void
     {
         $this->status      = 'paid';
-        $this->amount_paid = $this->total_amount;
+        // A credit note takes its part off the invoice, so that part was never paid.
+        $this->amount_paid = $this->total_amount - $this->creditApplied();
         $this->balance     = 0;
         $this->paid_at     = $paidAt ?: now();
         $this->save();

@@ -34,6 +34,11 @@ export default class SettingsPaymentController extends Controller {
         this.getDriverCashSettings.perform();
     }
 
+    /** The page draws its skeleton while either half of the settings loads. */
+    get isLoading() {
+        return this.getSettings.isRunning || this.getDriverCashSettings.isRunning;
+    }
+
     // ── Tasks ─────────────────────────────────────────────────────────────────
 
     @task *loadGateways() {
@@ -80,6 +85,16 @@ export default class SettingsPaymentController extends Controller {
         this.cashLoaded = true;
     }
 
+    /**
+     * The settings bar's Discard: reload both halves of the saved settings. The money
+     * field reads its value once, so it is drawn again with the saved one.
+     */
+    @task *discardSettings() {
+        this.cashLoaded = false;
+        yield Promise.all([this.getSettings.perform(), this.getDriverCashSettings.perform()]);
+    }
+
+    /** The settings bar's Save (and ⌘S). An error keeps the changes in the bar. */
     @task *saveSettings() {
         try {
             yield this.fetch.post(

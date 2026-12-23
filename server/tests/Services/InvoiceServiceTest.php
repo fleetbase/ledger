@@ -557,12 +557,42 @@ test('sending invoices validates terminal states and customer email precedence',
     Notification::assertSentOnDemandTimes(InvoiceSent::class, 3);
 });
 
+test('an invoice is emailed as it was written, a test of it leaves it alone, and what is already out is a reminder', function () {
+    $notificationFake = Notification::fake();
+    Container::getInstance()->instance(Illuminate\Contracts\Notifications\Dispatcher::class, $notificationFake);
+    $service = new InvoiceService(new InvoiceServiceLedgerSpy());
+    $invoice = new InvoiceServiceMailInvoice(['status' => 'draft']);
+    $invoice->setRelation('customer', (object) ['name' => 'No email']);
+
+    $service->send($invoice, ['to' => 'me@example.test', 'cc' => ['boss@example.test'], 'test' => true]);
+    expect($invoice->status)->toBe('draft');
+
+    $service->send($invoice, ['to' => 'books@example.test', 'cc' => ['', 'boss@example.test'], 'subject' => 'Yours', 'message' => 'Hello', 'remind' => true]);
+    expect($invoice->status)->toBe('sent')->and($invoice->remind)->toBeTrue()->and($invoice->quietlySaved)->toBeFalse();
+
+    $service->send($invoice, ['to' => 'books@example.test', 'remind' => false]);
+    expect($invoice->remind)->toBeFalse()->and($invoice->quietlySaved)->toBeTrue();
+
+    $mails = [];
+    Notification::assertSentOnDemand(InvoiceSent::class, function (InvoiceSent $mail, $channels, $to) use (&$mails) {
+        $email   = (fn () => $this->email)->call($mail);
+        $mails[] = [$to->routes['mail'], $email['cc'], $email['subject'], $email['message'], $email['is_reminder']];
+
+        return true;
+    });
+    expect($mails)->toBe([
+        ['me@example.test', [], null, null, false],
+        ['books@example.test', ['boss@example.test'], 'Yours', 'Hello', false],
+        ['books@example.test', [], null, null, true],
+    ]);
+});
+
 test('automatic sending is opt in and restores invoice state after delivery failures', function () {
     $service = new class(new InvoiceServiceLedgerSpy()) extends InvoiceService {
         public bool $throw = false;
         public int $calls  = 0;
 
-        public function send(Invoice $invoice): Invoice
+        public function send(Invoice $invoice, array $email = []): Invoice
         {
             $this->calls++;
             $invoice->status  = 'sent';

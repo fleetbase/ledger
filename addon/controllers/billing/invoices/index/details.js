@@ -2,11 +2,12 @@ import Controller from '@ember/controller';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { tracked } from '@glimmer/tracking';
-import { registeredTabs } from '../../../../utils/extension-registry';
+import { registeredPanelTabs, registeredTabs } from '../../../../utils/extension-registry';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
+import { canCorrect, canEdit, canRecordPayment, canVoid } from '../../../../utils/invoice-state';
 
 export default class BillingInvoicesIndexDetailsController extends Controller {
     @service('universe/menu-service') menuService;
-    @service universe;
     @service notifications;
     @service modalsManager;
     @service fetch;
@@ -35,6 +36,25 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         ];
     }
 
+    /** On the canvas the invoice is a sheet over the list, with what is long beside it. */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
+
+    /** The pages other extensions add to an invoice, each opened beside it. */
+    get extensionPages() {
+        return registeredPanelTabs(this.menuService, 'ledger:component:invoice:details');
+    }
+
+    @action editInvoice() {
+        return this.hostRouter.transitionTo('console.ledger.billing.invoices.index.edit', this.model.id);
+    }
+
+    /** Ask what is wrong with it, with the ways this page has to put it right. */
+    @action correctInvoice() {
+        return this.invoiceActions.correct(this.model, { edit: canEdit(this.model) ? this.editInvoice : null, refund: this.canIssueRefund ? this.issueRefund : null });
+    }
+
     get actionButtons() {
         const invoice = this.model;
         const buttons = [];
@@ -52,14 +72,14 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
 
         // Edit — individual button, available for open invoice statuses.
-        if (!['paid', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled'].includes(invoice?.status)) {
+        if (canEdit(invoice)) {
             buttons.push({
                 id: 'edit',
                 label: 'Edit',
                 icon: 'pencil',
                 type: 'default',
                 helpText: this.intl.t('invoice.actions.edit'),
-                onClick: () => this.hostRouter.transitionTo('console.ledger.billing.invoices.index.edit', invoice.id),
+                onClick: this.editInvoice,
             });
         }
 
@@ -77,7 +97,7 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
 
         // Record Payment — for open / overdue / partially-paid invoices.
-        if (['sent', 'viewed', 'overdue', 'partial'].includes(invoice?.status)) {
+        if (canRecordPayment(invoice)) {
             dropdownItems.push({
                 id: 'record-payment',
                 text: this.intl.t('invoice.actions.record-payment'),
@@ -106,8 +126,18 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
             });
         }
 
+        // Credit note — takes part or all of an issued invoice back; the server says how much is left.
+        if (this.canIssueCreditNote) {
+            dropdownItems.push({
+                id: 'issue-credit-note',
+                text: this.intl.t('credit-note.issue'),
+                icon: 'file-circle-minus',
+                fn: () => this.issueCreditNote(),
+            });
+        }
+
         // Void — for any non-terminal status.
-        if (!['paid', 'refunded', 'refund_pending', 'partial_refund_pending', 'void', 'cancelled'].includes(invoice?.status)) {
+        if (canVoid(invoice)) {
             dropdownItems.push({
                 id: 'void-invoice',
                 text: this.intl.t('invoice.actions.void'),
@@ -157,21 +187,21 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         return ['paid', 'partial', 'partial_refund_pending', 'refund_pending'].includes(status) && this.remainingRefundableAmount > 0;
     }
 
+    /** Anything issued and not void can be credited; a draft is edited instead. */
+    get canIssueCreditNote() {
+        return canCorrect(this.model);
+    }
+
+    @action issueCreditNote() {
+        return this.invoiceActions.issueCreditNote(this.model);
+    }
+
     get hasRefunds() {
         return Boolean(this.refundRows.length > 0 || this.model?.meta?.last_taler_refund_uri || this.refundedAmount > 0);
     }
 
-    @action async sendInvoice() {
-        const invoice = this.model;
-        try {
-            await this.fetch.post(`invoices/${invoice.id}/send`, {}, { namespace: 'ledger/int/v1' });
-            this.notifications.success('Invoice sent successfully.');
-            await this.reloadInvoice(invoice);
-            this.universe.trigger('ledger.invoice.sent', invoice);
-            this.hostRouter.refresh();
-        } catch (error) {
-            this.notifications.serverError(error);
-        }
+    @action sendInvoice() {
+        return this.invoiceActions.confirmSend(this.model);
     }
 
     @action recordPayment() {
@@ -381,38 +411,7 @@ export default class BillingInvoicesIndexDetailsController extends Controller {
         }
     }
 
-    /**
-     * Bring the record up to date before other extensions are told about a
-     * change, so listeners read the new status. The request it follows has
-     * already succeeded, so a failed reload is not an error to show.
-     */
-    async reloadInvoice(invoice) {
-        try {
-            await invoice.reload();
-        } catch {
-            // The route refresh that follows loads the invoice again.
-        }
-    }
-
-    @action async voidInvoice() {
-        const invoice = this.model;
-        this.modalsManager.confirm({
-            title: `Void Invoice ${invoice.number}?`,
-            body: 'This will mark the invoice as void and cannot be undone.',
-            confirm: async (modal) => {
-                modal.startLoading();
-                try {
-                    await this.fetch.post(`invoices/${invoice.id}/void`, {}, { namespace: 'ledger/int/v1' });
-                    this.notifications.success('Invoice voided.');
-                    await this.reloadInvoice(invoice);
-                    this.universe.trigger('ledger.invoice.voided', invoice);
-                    this.hostRouter.refresh();
-                    modal.done();
-                } catch (error) {
-                    this.notifications.serverError(error);
-                    modal.stopLoading();
-                }
-            },
-        });
+    @action voidInvoice() {
+        return this.invoiceActions.voidInvoice(this.model);
     }
 }

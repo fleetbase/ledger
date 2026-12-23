@@ -1,4 +1,4 @@
-<div class="ledger-dashboard-widget flex h-full flex-col rounded-md border bg-white shadow-sm dark:bg-gray-800" ...attributes>
+<div class="ledger-dashboard-widget flex h-full flex-col rounded-md border ledger-surface shadow-sm" ...attributes>
     <div class="ledger-widget-header">
         <div class="min-w-0">
             <div class="ledger-widget-title">Recent Financial Activity</div>
@@ -12,15 +12,15 @@
         {{else if this.loadData.isRunning}}
             <div class="ledger-widget-empty"><Spinner /></div>
         {{else if this.entries.length}}
-            <div class="ledger-animated-list divide-y divide-gray-100 dark:divide-gray-700">
+            <div class="ledger-animated-list divide-y ledger-divide">
                 {{#each this.entries as |entry|}}
                     <div class="ledger-animated-row flex items-start gap-3 px-4 py-3 text-sm">
                         <div class="ledger-activity-icon"><FaIcon @icon="book" /></div>
                         <div class="flex-1 min-w-0">
-                            <p class="font-medium text-gray-800 dark:text-gray-200 truncate">{{n-a entry.description}}</p>
-                            <p class="text-xs text-gray-400">{{format-date-fns entry.created_at "MMM d, yyyy"}} · {{n-a entry.debit}} / {{n-a entry.credit}}</p>
+                            <p class="font-medium ledger-ink truncate">{{n-a entry.description}}</p>
+                            <p class="text-xs ledger-muted">{{format-date-fns entry.created_at "MMM d, yyyy"}} · {{n-a entry.debit}} / {{n-a entry.credit}}</p>
                         </div>
-                        <span class="font-semibold text-xs text-gray-700 dark:text-gray-300 flex-shrink-0">
+                        <span class="font-semibold text-xs ledger-ink flex-shrink-0">
                             {{format-currency entry.amount (or entry.currency this.companyCurrency)}}
                         </span>
                     </div>

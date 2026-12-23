@@ -64,7 +64,7 @@ class CustomerInvoiceController extends Controller
      */
     protected function findInvoice(Order $order): ?Invoice
     {
-        return Invoice::where('order_uuid', $order->uuid)
+        return Invoice::where(fn ($invoices) => $invoices->where('order_uuid', $order->uuid)->orWhereHas('items', fn ($items) => $items->where('order_uuid', $order->uuid)))
             ->where('company_uuid', $order->company_uuid)
             ->whereNotIn('status', ['draft', 'void', 'cancelled', 'canceled'])
             ->latest()

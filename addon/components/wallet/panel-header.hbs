@@ -1,7 +1,7 @@
 <div class="px-4 py-2" ...attributes>
     <div class="flex flex-1 flex-row items-start justify-between">
         <div class="flex flex-col">
-            <h1 class="text-gray-900 dark:text-white font-semibold text-lg">{{n-a @resource.name}}</h1>
+            <h1 class="ledger-ink font-semibold text-lg">{{n-a @resource.name}}</h1>
             <div class="flex flex-row items-center space-x-2 mt-0.5">
                 <Badge @status={{@resource.status}}>{{titleize @resource.status}}</Badge>
                 <Badge @status="info" @hideStatusDot={{true}}>{{n-a @resource.currency}}</Badge>
@@ -22,8 +22,8 @@
                 @onPressCancel={{@onPressCancel}}
             >
                 <div class="flex flex-col items-end mr-2">
-                    <span class="text-lg font-bold text-gray-900 dark:text-white">{{format-currency @resource.balance @resource.currency}}</span>
-                    <span class="text-xs text-gray-500">Balance</span>
+                    <span class="text-lg font-bold ledger-ink">{{format-currency @resource.balance @resource.currency}}</span>
+                    <span class="text-xs ledger-muted">Balance</span>
                 </div>
             </Layout::Resource::Panel::HeaderActions>
         </div>

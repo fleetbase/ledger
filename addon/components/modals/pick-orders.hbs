@@ -1,0 +1,22 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    <div class="modal-body-container ledger-ie" data-test-pick-orders>
+        <input type="search" class="w-full form-input" placeholder={{t "invoice.bill.search"}} aria-label={{t "invoice.bill.search"}} data-test-pick-orders-search {{on "input" this.search}} />
+        <div class="ledger-ie-list" role="group" aria-label={{t "invoice.bill.pick-title"}}>
+            {{#each this.rows key="order.id" as |row|}}
+                <label class="ledger-ie-pick {{if row.isBlocked 'is-off'}} {{if row.isPicked 'is-on'}}" data-test-pick-order={{row.order.label}}>
+                    <input type="checkbox" class="fleetbase-checkbox form-checkbox" checked={{row.isPicked}} disabled={{row.isBlocked}} {{on "change" (fn this.toggle row.order)}} />
+                    <strong class="ledger-iv-cut">{{row.order.label}}</strong>
+                    <span class="ledger-iv-cut" title={{row.order.customer_name}}>{{or row.order.customer_name (t "invoice.todo.no-customer")}}</span>
+                    <span class="ledger-muted">{{row.date}}</span>
+                    <span class="ledger-iv-end">{{#if row.order.amount}}{{format-currency row.order.amount row.order.currency}}{{else}}<span class="ledger-muted">{{t "invoice.bill.no-price"}}</span>{{/if}}</span>
+                </label>
+            {{else}}
+                <p class="ledger-ie-empty ledger-muted">
+                    {{#if this.load.isRunning}}{{t "invoice.sheet.loading"}}{{else if this.hasFailed}}{{t "invoice.bill.failed"}}
+                        <button type="button" class="ledger-ie-add" {{on "click" this.retry}}>{{t "invoice.todo.retry"}}</button>{{else}}{{t "invoice.bill.none"}}{{/if}}
+                </p>
+            {{/each}}
+        </div>
+        <p class="ledger-ie-about">{{t "invoice.bill.pick-note"}}</p>
+    </div>
+</Modal::Default>

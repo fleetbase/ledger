@@ -21,6 +21,7 @@ import numbersOnly from '@fleetbase/ember-core/utils/numbers-only';
 export default class LedgerInvoiceItemModel extends Model {
     @attr('string') uuid;
     @attr('string') invoice_uuid;
+    @attr('string') order_uuid; // the order it is for, on an invoice that bills several
     @attr('string') description;
     @attr('number') quantity;
     @attr('string') unit_price; // integer cents as string, e.g. "20000"

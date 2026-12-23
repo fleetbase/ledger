@@ -123,10 +123,12 @@ test('invoice filters implement optional fields, aliases, amount bounds, order l
     $filter->publicId('invoice_public');
     $filter->createdAt('2026-07-01,2026-07-31');
     $filter->dueDate('2026-08-01');
+    $filter->paidAt('2026-07-01,2026-07-31');
 
     $builder = (new ReflectionProperty(Fleetbase\Http\Filter\Filter::class, 'builder'))->getValue($filter);
     expect($builder->getEagerLoads())->toHaveKeys(['customer', 'items'])
         ->and($builder->toSql())->toContain('"total_amount" between ? and ?')
+        ->toContain('"paid_at" between ? and ?')
         ->toContain('"currency" = ?')
         ->and($builder->getBindings())->toContain('USD');
 
@@ -138,6 +140,7 @@ test('invoice filters implement optional fields, aliases, amount bounds, order l
     $public = filterContract(new InvoiceFilter(new Request()), Invoice::query());
     $public->queryForPublic();
     $public->createdAt('2026-07-10');
+    $public->paidAt('2026-07-12');
     $public->dueDate('2026-08-01,2026-08-31');
 });
 

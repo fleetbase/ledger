@@ -1,13 +1,39 @@
-<Layout::Resource::Panel
-    @resource={{@model}}
-    @controller={{this}}
-    @headerTitle="Edit Invoice {{@model.number}}"
-    @actionButtons={{this.actionButtons}}
-    @saveTask={{this.save}}
-    @onPressCancel={{this.cancel}}
-    @onOverlayReady={{fn (mut this.overlay)}}
-    @width="700px"
->
-    <Invoice::Form @resource={{@model}} @controller={{this}} @registerRef={{this.registerFormRef}} />
-    <Spacer @height="200px" />
-</Layout::Resource::Panel>
+{{#if this.isCanvas}}
+    <Layout::Resource::Panel
+        @resource={{@model}}
+        @controller={{this}}
+        @headerTitle={{t "invoice.form.edit-title" number=@model.number}}
+        @onPressCancel={{this.leave}}
+        @onOverlayReady={{fn (mut this.overlay)}}
+        @sheetWidth="min(1180px, 100%)"
+        @bodyClass="no-scroll"
+        class="ledger-ic-sheet"
+    >
+        {{#each (array @model) key="id" as |invoice|}}
+            <Invoice::Compose
+                @resource={{invoice}}
+                @controller={{this}}
+                @isSaving={{this.save.isRunning}}
+                @registerRef={{this.registerFormRef}}
+                @onSave={{this.saveChanges}}
+                @onSaveAndSend={{this.saveAndSend}}
+                @onCancel={{this.leave}}
+                @onCredit={{this.creditInstead}}
+            />
+        {{/each}}
+    </Layout::Resource::Panel>
+{{else}}
+    <Layout::Resource::Panel
+        @resource={{@model}}
+        @controller={{this}}
+        @headerTitle="Edit Invoice {{@model.number}}"
+        @actionButtons={{this.actionButtons}}
+        @saveTask={{this.save}}
+        @onPressCancel={{this.cancel}}
+        @onOverlayReady={{fn (mut this.overlay)}}
+        @width="700px"
+    >
+        <Invoice::Form @resource={{@model}} @controller={{this}} @registerRef={{this.registerFormRef}} />
+        <Spacer @height="200px" />
+    </Layout::Resource::Panel>
+{{/if}}

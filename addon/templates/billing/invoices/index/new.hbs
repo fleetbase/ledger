@@ -1,4 +1,28 @@
-{{#if this.invoice}}
+{{#if (and this.isCanvas this.invoice)}}
+    <Layout::Resource::Panel
+        @resource={{this.invoice}}
+        @controller={{this}}
+        @headerTitle={{t "invoice.canvas.new-invoice"}}
+        @onPressCancel={{this.cancel}}
+        @onOverlayReady={{fn (mut this.overlay)}}
+        @sheetWidth="min(1180px, 100%)"
+        @bodyClass="no-scroll"
+        class="ledger-ic-sheet"
+    >
+        {{#each (array this.invoice) key="@identity" as |invoice|}}
+            <Invoice::Compose
+                @resource={{invoice}}
+                @controller={{this}}
+                @isNew={{true}}
+                @isSaving={{this.save.isRunning}}
+                @registerRef={{this.registerFormRef}}
+                @onSave={{this.saveDraft}}
+                @onSaveAndSend={{this.saveAndSend}}
+                @onCancel={{this.cancel}}
+            />
+        {{/each}}
+    </Layout::Resource::Panel>
+{{else if this.invoice}}
     <Layout::Resource::Panel
         @resource={{this.invoice}}
         @controller={{this}}

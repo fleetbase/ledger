@@ -24,10 +24,18 @@ export default class AccountingSyncOptionsComponent extends Component {
     @tracked settings = { ...DEFAULTS, ...(this.args.connection?.settings ?? {}) };
     @tracked providerOptions = { ...(this.args.connection?.provider_options ?? {}) };
     @tracked loaded = false;
+    /** Edited since loaded or saved: the settings bar saves it through the page's `saveSettings`. */
+    @tracked isDirty = false;
 
     constructor() {
         super(...arguments);
+        this.args.controller?.registerForm?.(this);
         this.load.perform();
+    }
+
+    willDestroy() {
+        super.willDestroy(...arguments);
+        this.args.controller?.unregisterForm?.(this);
     }
 
     get canManage() {
@@ -50,6 +58,7 @@ export default class AccountingSyncOptionsComponent extends Component {
         try {
             this.accept(yield this.accountingSync.loadSettings(this.args.connection));
             this.loaded = true;
+            this.isDirty = false;
         } catch (error) {
             this.notifications.serverError(error);
         }
@@ -60,6 +69,7 @@ export default class AccountingSyncOptionsComponent extends Component {
             const response = yield this.accountingSync.saveSettings(this.args.connection, { settings: this.settings, providerOptions: this.providerOptions });
 
             this.accept(response);
+            this.isDirty = false;
             this.notifications.success(this.intl.t('accounting-sync.options-saved'));
         } catch (error) {
             this.notifications.serverError(error);
@@ -78,6 +88,7 @@ export default class AccountingSyncOptionsComponent extends Component {
 
     @action set(key, value) {
         this.settings = { ...this.settings, [key]: value };
+        this.isDirty = true;
     }
 
     @action setTrigger(event) {
@@ -86,6 +97,13 @@ export default class AccountingSyncOptionsComponent extends Component {
 
     @action setStartDate(date) {
         this.set('start_date', dateString(date));
+        // A day picked on the calendar fires no event in the page: tell the settings bar.
+        this.startDateField?.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    /** The start date's field, noted when it is focused (before a day can be picked). */
+    @action rememberStartDateField(event) {
+        this.startDateField = event.currentTarget;
     }
 
     @action changeProviderOptions(...args) {
@@ -99,5 +117,7 @@ export default class AccountingSyncOptionsComponent extends Component {
             // The component wrote to the object it was given.
             this.providerOptions = { ...this.providerOptions };
         }
+
+        this.isDirty = true;
     }
 }

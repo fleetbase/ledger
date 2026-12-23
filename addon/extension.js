@@ -1,5 +1,233 @@
 import { MenuItem, Widget, ExtensionComponent } from '@fleetbase/ember-core/contracts';
 
+/*
+ * The console's extensions generator copies this file verbatim into the host app, where the
+ * engine is not loaded yet: it may only import host-available modules (no relative imports).
+ * Anything the engine shares with it is defined here and re-exported from `utils/ledger-pages`.
+ */
+
+/**
+ * Ledger's page tree for the canvas shell's dock flyout and settings rail.
+ *
+ * The classic layout lists the same pages in Ledger's own sidebar (the application
+ * controller's `coreNavigationItems`). In the canvas layout the dock flyout reads them
+ * from the `engine:ledger` menu registry, so they are registered as menu panels by
+ * `registerLedgerPages`. The settings rail lists the pages whose route has a `settings`
+ * segment, under their `group`.
+ *
+ * Each item: [translation key or label, icon, route (relative to console.ledger), permission, group].
+ */
+export const LEDGER_PAGE_SECTIONS = [
+    {
+        slug: 'overview',
+        title: 'common.overview',
+        icon: 'chart-simple',
+        items: [['menu.dashboard', 'chart-simple', 'home']],
+    },
+    {
+        slug: 'billing',
+        title: 'menu.billing',
+        icon: 'file-invoice-dollar',
+        items: [
+            ['menu.invoices', 'file-invoice-dollar', 'billing.invoices'],
+            ['resource.invoice-templates', 'file-code', 'billing.invoice-templates'],
+        ],
+    },
+    {
+        slug: 'payments',
+        title: 'menu.payments',
+        icon: 'money-bill-transfer',
+        items: [
+            ['common.transactions', 'money-bill-transfer', 'payments.transactions'],
+            ['menu.wallets', 'wallet', 'payments.wallets'],
+            ['driver-cash.title', 'money-bill-wave', 'payments.driver-cash'],
+            ['driver-cash.desk-title', 'cash-register', 'payments.cash-desk'],
+            ['menu.gateways', 'credit-card', 'payments.gateways'],
+        ],
+    },
+    {
+        slug: 'accounting',
+        title: 'menu.accounting',
+        icon: 'calculator',
+        items: [
+            ['menu.chart-of-accounts', 'sitemap', 'accounting.accounts'],
+            ['menu.journal-entries', 'book', 'accounting.journal'],
+            ['menu.general-ledger', 'scroll', 'accounting.general-ledger'],
+        ],
+    },
+    {
+        slug: 'reports',
+        title: 'menu.reports',
+        icon: 'chart-line',
+        items: [
+            ['menu.income-statement', 'chart-line', 'reports.income-statement'],
+            ['menu.balance-sheet', 'scale-balanced', 'reports.balance-sheet'],
+            ['menu.trial-balance', 'list-check', 'reports.trial-balance'],
+            ['menu.cash-flow', 'water', 'reports.cash-flow'],
+            ['menu.ar-aging', 'clock', 'reports.ar-aging'],
+            ['menu.wallet-summary', 'wallet', 'reports.wallet-summary'],
+        ],
+    },
+    {
+        slug: 'settings',
+        title: 'menu.settings',
+        icon: 'gear',
+        items: [
+            ['menu.invoices', 'file-invoice', 'settings.invoice', null, 'menu.billing'],
+            ['menu.payments', 'cash-register', 'settings.payment', null, 'menu.billing'],
+            ['menu.accounting', 'calculator', 'settings.accounting', null, 'menu.accounting'],
+            ['accounting-sync.title', 'rotate', 'settings.accounting-sync', 'ledger view accounting-sync', 'menu.accounting'],
+        ],
+    },
+];
+
+/** Registry the dock flyout reads Ledger's pages from (`engine:<header item id>`). */
+export const LEDGER_PAGES_REGISTRY = 'engine:ledger';
+
+/** Marks the panels registered here, so Ledger's classic sidebar does not list them twice. */
+export const CANVAS_PAGES_FLAG = '_ledgerCanvasPages';
+
+const ROUTE_PREFIX = 'console.ledger.';
+
+function translate(t, key) {
+    if (!key.includes('.') || typeof t !== 'function') {
+        return key;
+    }
+
+    try {
+        const text = t(key);
+        return typeof text === 'string' && text && !text.startsWith('Missing translation') ? text : key;
+    } catch {
+        return key;
+    }
+}
+
+/**
+ * The page tree as menu panels: `{ title, slug, icon, priority, items, _isMenuPanel }`.
+ *
+ * @param {Function} [t] Translate function, e.g. `(key) => intl.t(key)`
+ * @returns {Array<Object>}
+ */
+export function buildLedgerPagePanels(t) {
+    return LEDGER_PAGE_SECTIONS.map((section, sectionIndex) => ({
+        title: translate(t, section.title),
+        slug: `ledger-${section.slug}`,
+        icon: section.icon,
+        open: true,
+        priority: sectionIndex,
+        _isMenuPanel: true,
+        [CANVAS_PAGES_FLAG]: true,
+        items: section.items.map(([label, icon, route, permission, group], index) => ({
+            id: `ledger:${route}`,
+            title: translate(t, label),
+            icon,
+            route: `${ROUTE_PREFIX}${route}`,
+            ...(permission ? { permission } : {}),
+            priority: index,
+            section: section.slug,
+            ...(group ? { group: translate(t, group) } : {}),
+            _isPanelItem: true,
+            [CANVAS_PAGES_FLAG]: true,
+        })),
+    }));
+}
+
+/**
+ * Register the page tree in the `engine:ledger` menu registry for the dock flyout.
+ *
+ * @param {Object} registryService ember-core's universe registry service
+ * @param {Function} [t] Translate function
+ * @returns {Array<Object>} The panels registered (empty without a registry service)
+ */
+export function registerLedgerPages(registryService, t) {
+    if (!registryService || typeof registryService.register !== 'function') {
+        return [];
+    }
+
+    const panels = buildLedgerPagePanels(t);
+    for (const panel of panels) {
+        registryService.register(LEDGER_PAGES_REGISTRY, 'menu-panel', panel.slug, panel);
+    }
+
+    return panels;
+}
+
+/**
+ * Ledger in Pallet: a sales order's invoices and credit notes in the `invoice` slot of its document, a badge for where
+ * the money stands, the invoice number as a list column and export, and a way into Ledger from the order's menu. Pallet
+ * knows nothing of Ledger; it draws what is registered here (the keys are described in Pallet's `pallet-extensions`
+ * service), reading what Ledger's server added to each order under `ext.ledger`. Without Pallet nobody reads it.
+ */
+export function registerLedgerInPallet(registryService) {
+    if (!registryService || typeof registryService.register !== 'function') {
+        return;
+    }
+    const key = (name) => `ledger-pallet.${name}`;
+    const ofLedger = (order) => order.ext?.ledger;
+    const tones = { paid: 'pk-ok', credited: 'pk-neu', part: 'pk-warn', open: 'pk-info' };
+    // a list row carries the first invoice's number, the document every invoice
+    const firstInvoice = (order) => ofLedger(order)?.invoices?.find((invoice) => !invoice.is_void);
+
+    registryService.register('pallet:sales-order', 'contribution', 'ledger', {
+        badges: (order, say) => {
+            const state = ofLedger(order)?.state;
+            return tones[state] ? [{ text: say(key(`state.${state}`)), tone: tones[state] }] : [];
+        },
+        menu: (order, say, host) =>
+            firstInvoice(order) && ofLedger(order).can_view
+                ? [
+                      {
+                          label: say(key('open-invoice-in-ledger')),
+                          icon: 'external',
+                          run: () => host.hostRouter.transitionTo('console.ledger.billing.invoices.index.details', firstInvoice(order).id),
+                      },
+                  ]
+                : [],
+        columns: (say) => [
+            {
+                id: 'ledger',
+                label: say(key('invoice')),
+                hidden: true,
+                cell: (order) => {
+                    const from = ofLedger(order);
+                    return from?.number ? { text: from.count > 1 ? `${from.number} +${from.count - 1}` : from.number, mono: true } : { text: '—', muted: true };
+                },
+            },
+        ],
+        exports: (say) => [['ledger_invoices', say(key('invoices'))]],
+        slots: { invoice: new ExtensionComponent('@fleetbase/ledger-engine', 'invoice/pallet-order') },
+    });
+}
+
+/**
+ * Ledger in a customer's details in Fleet-Ops: the Invoices tab with its count, the unpaid
+ * invoices among the figures and in the overview, and a pill beside the name. Fleet-Ops knows
+ * nothing of Ledger; it draws what is registered here. Without Fleet-Ops nobody reads it, and
+ * without Ledger a customer has no invoices to show.
+ */
+export function registerLedgerInCustomers(menuService, registryService, lookup = () => undefined) {
+    const component = (name) => new ExtensionComponent('@fleetbase/ledger-engine', `customer/${name}`);
+
+    menuService.registerMenuItem(
+        'fleet-ops:component:customer:details',
+        new MenuItem({
+            title: 'Invoices',
+            route: 'management.customers.index.details.virtual',
+            component: component('invoices'),
+            icon: 'file-invoice-dollar',
+            slug: 'invoices',
+            permission: 'ledger list invoice',
+            badge: async (customer) => {
+                const summary = await lookup('service:fetch')?.get(`invoices/customer/${customer.id}/summary`, {}, { namespace: 'ledger/int/v1' });
+                return summary?.total ?? null;
+            },
+        })
+    );
+    registryService.registerRenderableComponent('fleet-ops:component:customer:details:stats', component('invoices-stat'));
+    registryService.registerRenderableComponent('fleet-ops:component:customer:details:overview', component('unpaid-invoices'));
+    registryService.registerRenderableComponent('fleet-ops:component:customer:header:pills', component('invoices-pill'));
+}
+
 export default {
     setupExtension(app, universe) {
         const menuService = universe.getService('universe/menu-service');
@@ -118,6 +346,9 @@ export default {
             })
         );
 
+        // A customer's invoices in their Fleet-Ops details.
+        registerLedgerInCustomers(menuService, registryService, (name) => app?.lookup?.(name));
+
         // ── Storefront order details tab: Invoice ────────────────────────────
         // Reuses the same order-invoice component inside the Storefront order
         // details panel so commerce orders expose their generated invoice.
@@ -135,6 +366,13 @@ export default {
         // Create the registries other extensions add sidebar items, pages, tabs,
         // form sections and settings sections to. See EXTENDING.md.
         this.createRegistries(registryService);
+
+        // Ledger's pages, for the canvas shell's dock flyout and settings rail.
+        const intlService = app?.lookup?.('service:intl');
+        registerLedgerPages(registryService, (key) => intlService?.t(key));
+
+        // Pallet, when it is installed, draws Ledger's part of a sales order from this.
+        registerLedgerInPallet(registryService);
 
         // Register dashboard and widgets
         this.registerWidgets(widgetService);
@@ -394,15 +632,17 @@ export default {
         widgetService.registerWidgets('ledger', widgets);
         // Ledger's widgets on the shared default dashboard. `order` places them among every
         // extension's widgets (see fleet-ops' registerWidgets for the whole layout):
-        //   20       Revenue, in the top KPI row beside Radar (10) and Active Orders (30)
-        //   41-44    Expenses, Net Income, Outstanding AR, Overdue AR: the second KPI row
+        //   41-44    Revenue, Net Income, Outstanding AR, Overdue AR: a full row of four under
+        //            Fleet-Ops' KPI strip. Expenses is offered but not placed: a fifth tile
+        //            would start a row of its own and push the Live Fleet Map off the left edge.
         //   150/165  Recent Financial Activity (10 rows) with Cash Flow Summary (9) under it,
         //            beside the console's Blog (160, 13 rows) and GitHub card (170, 6 rows).
         //            Cash Flow comes after the Blog so it lands under Activity, not beside it.
         // Ledger's own dashboard above keeps its full set, unordered.
         widgetService.registerWidgets('dashboard', [
-            getWidgetById('ledger-kpi-revenue', (widget) => widget.setOption('order', 20)),
-            getWidgetById('ledger-kpi-expenses', (widget) => widget.setOption('order', 41)),
+            getWidgetById('ledger-kpi-revenue', (widget) => widget.setOption('order', 41)),
+            // A copy, so Ledger's own dashboard still places it.
+            { ...getWidgetById('ledger-kpi-expenses').toObject(), default: false },
             getWidgetById('ledger-kpi-net-income', (widget) => widget.setOption('order', 42)),
             getWidgetById('ledger-kpi-outstanding-ar', (widget) => widget.setOption('order', 43)),
             getWidgetById('ledger-kpi-overdue-ar', (widget) => widget.setOption('order', 44)),

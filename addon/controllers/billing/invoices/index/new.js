@@ -3,6 +3,8 @@ import { tracked } from '@glimmer/tracking';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { task } from 'ember-concurrency';
+import { itemsOf } from '../../../../utils/invoice-state';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
 
 export default class BillingInvoicesIndexNewController extends Controller {
     @service store;
@@ -13,6 +15,8 @@ export default class BillingInvoicesIndexNewController extends Controller {
     @service events;
     @service universe;
     @service currentUser;
+    @service invoiceActions;
+    @service modalsManager;
 
     @tracked overlay;
     @tracked invoice = null;
@@ -21,6 +25,11 @@ export default class BillingInvoicesIndexNewController extends Controller {
 
     get actionButtons() {
         return [];
+    }
+
+    /** On the canvas the form is written beside the page its customer gets. */
+    get isCanvas() {
+        return shellState.isCanvas;
     }
 
     /**
@@ -65,14 +74,80 @@ export default class BillingInvoicesIndexNewController extends Controller {
             // Settings endpoint not yet reachable — silently use defaults.
         }
 
-        this.invoice = this.store.createRecord('ledger-invoice', defaults);
+        // A copy of another invoice keeps what it says, with dates of its own.
+        const source = this.invoiceActions.copying;
+        this.invoiceActions.copying = null;
+        this.invoice = source ? this.#copyOf(source, defaults) : this.store.createRecord('ledger-invoice', this.isCanvas ? { date: new Date(), ...defaults } : defaults);
     }
 
     @action registerFormRef(ref) {
         this.formRef = ref;
     }
 
-    @task *save(invoice) {
+    #copyOf(source, defaults) {
+        const customer = source.customer?.content ?? source.customer ?? null;
+        const copy = this.store.createRecord('ledger-invoice', {
+            ...defaults,
+            date: new Date(),
+            currency: source.currency,
+            notes: source.notes,
+            terms: source.terms,
+            template_uuid: source.template_uuid,
+            order_uuid: source.order_uuid,
+            order_public_id: source.order_public_id,
+            order_tracking_number: source.order_tracking_number,
+            customer_uuid: source.customer_uuid,
+            customer_type: source.customer_type,
+            customer,
+        });
+        itemsOf(source).forEach(({ description, quantity, unit_price, tax_rate }) => {
+            this.store.createRecord('ledger-invoice-item', { invoice: copy, description, quantity, unit_price: String(unit_price ?? 0), tax_rate });
+        });
+        return copy;
+    }
+
+    @action saveDraft() {
+        return this.save.perform(this.invoice);
+    }
+
+    @action saveAndSend() {
+        return this.save.perform(this.invoice, { isSending: true });
+    }
+
+    /** Leave the form: what was written is thrown away, kept as a draft, or written on. */
+    @action cancel() {
+        const leave = () => this.hostRouter.transitionTo('console.ledger.billing.invoices.index');
+        if (!this.formRef?.isDirty) {
+            return leave();
+        }
+
+        return this.modalsManager.confirm({
+            title: this.intl.t('invoice.form.keep-title'),
+            body: this.intl.t('invoice.form.keep-body'),
+            declineButtonText: this.intl.t('invoice.form.keep-writing'),
+            acceptButtonText: this.intl.t('invoice.form.save-draft'),
+            actionButtons: [
+                {
+                    text: this.intl.t('invoice.form.discard'),
+                    type: 'danger',
+                    onClick: async () => {
+                        await this.modalsManager.done();
+                        const form = this.formRef;
+                        this.formRef = null;
+                        this.invoice = null;
+                        await leave();
+                        form?.rollback();
+                    },
+                },
+            ],
+            confirm: async (modal) => {
+                await modal.done();
+                this.saveDraft();
+            },
+        });
+    }
+
+    @task *save(invoice, { isSending = false } = {}) {
         try {
             if (this.formRef) {
                 this.formRef.syncItemsToInvoice(invoice);
@@ -92,6 +167,9 @@ export default class BillingInvoicesIndexNewController extends Controller {
                     resourceName: invoice.number,
                 })
             );
+            if (isSending && invoice.status === 'draft') {
+                yield this.invoiceActions.send(invoice);
+            }
             this.resetForm();
         } catch (err) {
             this.notifications.serverError(err);

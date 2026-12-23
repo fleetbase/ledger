@@ -127,8 +127,14 @@ test('invoice settings return defaults and resolve a company template', function
             'payment_terms_days'    => 30,
             'due_date_offset_days'  => 30,
             'auto_send_on_creation' => false,
+            'auto_remind'           => false,
             'default_template'      => null,
-        ]);
+            // credit notes are numbered CN-…, and Pallet orders are invoiced when they ship unless switched off
+            'credit_note_prefix'    => 'CN',
+            'pallet_auto_invoice'   => true,
+        ])
+        // the Pallet switch is only offered where Pallet is installed, which it is not in this suite
+        ->and(settingControllerJson($controller->getInvoiceSettings())['hasPallet'])->toBeFalse();
 
     Fleetbase\Ledger\Models\InvoiceTemplate::query()->create([
         'uuid'         => 'template-uuid',
@@ -170,6 +176,8 @@ test('invoice settings save canonical terms, preserve existing keys, and normali
             'invoice_prefix'        => 'BILL',
             'due_date_offset_days'  => '21',
             'default_template_uuid' => 'template_public',
+            'credit_note_prefix'    => 'CR',
+            'pallet_auto_invoice'   => false,
         ],
     ])));
 
@@ -180,8 +188,12 @@ test('invoice settings save canonical terms, preserve existing keys, and normali
             'payment_terms_days'    => 21,
             'due_date_offset_days'  => 21,
             'default_template_uuid' => 'template-uuid',
+            'credit_note_prefix'    => 'CR',
+            'pallet_auto_invoice'   => false,
         ])
-        ->and(Setting::lookupCompany('ledger.invoice-settings')['default_template_uuid'])->toBe('template-uuid');
+        ->and(Setting::lookupCompany('ledger.invoice-settings')['default_template_uuid'])->toBe('template-uuid')
+        // and they are read back as saved, not as the defaults
+        ->and(settingControllerJson($controller->getInvoiceSettings())['invoiceSettings'])->toMatchArray(['credit_note_prefix' => 'CR', 'pallet_auto_invoice' => false]);
 });
 
 test('invoice settings reject foreign templates and safely replace malformed stored values', function () {

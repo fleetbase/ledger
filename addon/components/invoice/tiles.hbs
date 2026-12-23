@@ -1,0 +1,22 @@
+<div
+    class="ledger-iv-tiles"
+    role="group"
+    aria-label={{t "invoice.canvas.figures"}}
+    data-test-invoice-tiles
+    {{did-update this.reload @period @reloadOn}}
+    ...attributes
+>
+    {{#each this.tiles key="id" as |tile|}}
+        <button
+            type="button"
+            class="ledger-iv-tile {{if tile.isOn 'is-on'}} {{if tile.isLate 'is-late'}}"
+            aria-pressed={{if tile.isOn "true" "false"}}
+            data-test-invoice-tile={{tile.id}}
+            {{on "click" (fn @onSelect tile.id)}}
+        >
+            <span class="ledger-iv-tile-label">{{tile.label}}</span>
+            <span class="ledger-iv-tile-count">{{tile.count}}</span>
+            <strong class="ledger-iv-tile-amount" title={{tile.note}}>{{if this.summary (format-currency tile.amount this.summary.currency) "—"}}{{#if tile.note}}<span class="ledger-iv-tile-more" aria-label={{tile.note}}>+</span>{{/if}}</strong>
+        </button>
+    {{/each}}
+</div>

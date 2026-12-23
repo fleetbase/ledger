@@ -3,6 +3,7 @@ import { tracked } from '@glimmer/tracking';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
 import { task } from 'ember-concurrency';
+import { longDate } from '../utils/invoice-state';
 
 /**
  * CustomerInvoiceComponent
@@ -23,7 +24,12 @@ export default class CustomerInvoiceComponent extends Component {
     @service notifications;
     @service fetch;
 
+    @service intl;
+
     @tracked invoice = null;
+    @tracked company = null;
+    @tracked creditNotes = [];
+    @tracked downloading = null;
     @tracked gateways = [];
     @tracked gatewaysLoaded = false;
     @tracked showPaymentForm = false;
@@ -62,12 +68,46 @@ export default class CustomerInvoiceComponent extends Component {
         return ['void', 'cancelled'].includes(this.invoice?.status);
     }
 
+    /** Whether it still asks for money: a credit can settle one nobody paid. */
+    get isOwed() {
+        return Boolean(this.invoice) && !this.isPaid && !this.isVoid && Number(this.invoice.balance ?? 0) > 0;
+    }
+
     get canAcceptPayment() {
-        return this.invoice && !this.isPaid && !this.isVoid && this.gatewaysLoaded && this.hasGateways;
+        return this.isOwed && this.gatewaysLoaded && this.hasGateways;
     }
 
     get cannotAcceptOnlinePayment() {
-        return this.invoice && !this.isPaid && !this.isVoid && this.gatewaysLoaded && !this.hasGateways;
+        return this.isOwed && this.gatewaysLoaded && !this.hasGateways;
+    }
+
+    /** What the top of the page says: what is left to pay, or that nothing is. */
+    get headline() {
+        const t = (key) => this.intl.t(`invoice.customer.${key}`);
+        if (this.isOwed) {
+            return { text: null, isDone: false };
+        }
+        if (this.invoice.status === 'refunded') {
+            return { text: t('refunded'), isDone: false };
+        }
+        return this.isPaid ? { text: t('paid'), isDone: true } : { text: t('nothing'), isDone: false };
+    }
+
+    get dueLabel() {
+        const due = this.isOwed ? longDate(this.invoice.due_date) : null;
+        const { number } = this.invoice;
+        return due ? this.intl.t('invoice.customer.due', { number, date: due }) : number;
+    }
+
+    /** The invoice as the page prints it. */
+    get paper() {
+        const { invoice } = this;
+        return {
+            ...invoice,
+            customerName: invoice.customer?.name,
+            customerEmail: invoice.customer?.email,
+            orderTrackingLabel: invoice.orders?.length > 1 ? invoice.orders.map((order) => order.label).join(', ') : invoice.order_tracking_number ?? invoice.order_public_id ?? null,
+        };
     }
 
     get hasGateways() {
@@ -129,6 +169,8 @@ export default class CustomerInvoiceComponent extends Component {
         try {
             const invoiceData = yield this.fetch.get(`invoices/${id}`, {}, { namespace: 'ledger/public' });
             this.invoice = invoiceData?.invoice ?? invoiceData;
+            this.company = invoiceData?.company ?? null;
+            this.creditNotes = (invoiceData?.credit_notes ?? []).filter((note) => note.amount > 0);
 
             try {
                 const gatewaysData = yield this.fetch.get(`invoices/${id}/gateways`, {}, { namespace: 'ledger/public' });
@@ -228,6 +270,24 @@ export default class CustomerInvoiceComponent extends Component {
         this.paymentQrImage = null;
         this.paymentQrText = null;
         this.error = null;
+    }
+
+    /** The invoice as a file, or one of its credit notes. */
+    @action async download(note) {
+        const isNote = typeof note?.number === 'string';
+        const number = isNote ? note.number : this.invoice.number;
+        this.downloading = number;
+        try {
+            await this.fetch.download(
+                `invoices/${this.invoiceId}/${isNote ? `credit-notes/${encodeURIComponent(number)}/` : ''}pdf`,
+                {},
+                { fileName: `${isNote ? 'credit-note' : 'invoice'}-${number}.pdf`, mimeType: 'application/pdf', namespace: 'ledger/public' }
+            );
+        } catch {
+            this.notifications.error(this.intl.t('invoice.customer.download-failed'));
+        } finally {
+            this.downloading = null;
+        }
     }
 
     @action selectGateway(gatewayId) {

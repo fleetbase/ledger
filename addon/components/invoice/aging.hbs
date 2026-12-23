@@ -1,0 +1,54 @@
+<div class="ledger-ag" data-test-invoice-aging {{did-update this.reload @reloadOn}} ...attributes>
+    <div class="ledger-ag-bar">
+        <input type="search" class="form-input" placeholder={{t "invoice.aging.search"}} aria-label={{t "invoice.aging.search"}} {{on "input" this.search}} />
+        <span class="ledger-iv-space"></span>
+        <Button @size="sm" @icon="download" @text={{t "invoice.aging.export"}} @disabled={{not this.rows.length}} @onClick={{this.export}} />
+    </div>
+    {{#if this.hasLoaded}}
+        {{#if this.rows.length}}
+            <div class="ledger-ag-scroll">
+                <table class="ledger-ag-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="ledger-ag-cell is-head">{{t "invoice.canvas.customer"}}</th>
+                            {{#each this.heads key="id" as |head|}}<th scope="col" class="ledger-ag-cell is-head is-end">{{head.label}}</th>{{/each}}
+                            <th scope="col" class="ledger-ag-cell is-head"><span class="sr-only">{{t "invoice.list.actions"}}</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each this.rows key="key" as |row|}}
+                            <tr data-test-aging-row={{row.customer_name}}>
+                                <td class="ledger-ag-cell is-name" title={{row.customer_name}}><strong>{{or row.customer_name (t "invoice.todo.no-customer")}}</strong></td>
+                                {{#each row.cells key="id" as |cell|}}
+                                    <td class="ledger-ag-cell is-end {{if cell.isLate 'ledger-iv-late'}} {{if cell.isTotal 'is-total'}}">{{#if cell.amount}}{{format-currency cell.amount row.currency}}{{else}}<span class="ledger-muted">{{t "invoice.aging.none"}}</span>{{/if}}</td>
+                                {{/each}}
+                                <td class="ledger-ag-cell is-end">{{#if row.customer_uuid}}<Button @size="sm" @text={{t "invoice.aging.send-statement"}} @onClick={{fn this.invoiceActions.sendStatement row}} @permission="ledger update invoice" data-test-send-statement />{{/if}}</td>
+                            </tr>
+                        {{/each}}
+                    </tbody>
+                    <tfoot>
+                        {{#each this.totals key="currency" as |total|}}
+                            <tr>
+                                <td class="ledger-ag-cell is-total">{{t "invoice.canvas.total"}}{{#if this.hasSeveralCurrencies}} {{total.currency}}{{/if}}</td>
+                                {{#each total.cells key="id" as |cell|}}<td class="ledger-ag-cell is-end is-total">{{format-currency cell.amount total.currency}}</td>{{/each}}
+                                <td class="ledger-ag-cell"></td>
+                            </tr>
+                        {{/each}}
+                    </tfoot>
+                </table>
+            </div>
+        {{else}}
+            <div class="ledger-iv-blank" data-test-aging-empty>
+                <FaIcon @icon={{if this.query "magnifying-glass" "circle-check"}} @size="2x" aria-hidden="true" />
+                <strong>{{if this.query (t "invoice.aging.no-match" query=this.query) (t "invoice.aging.nothing")}}</strong>
+            </div>
+        {{/if}}
+    {{else if this.hasFailed}}
+        <div class="ledger-iv-blank">
+            <strong>{{t "invoice.aging.failed"}}</strong>
+            <Button @size="sm" @text={{t "invoice.todo.retry"}} @onClick={{this.reload}} />
+        </div>
+    {{else}}
+        <div class="ledger-iv-blank"><Spinner /></div>
+    {{/if}}
+</div>
