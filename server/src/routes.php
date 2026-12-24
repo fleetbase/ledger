@@ -41,6 +41,13 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
         $router->get('accounting/{provider}/callback', 'Public\AccountingCallbackController@handle');
 
         /*
+        | Accounting provider webhooks (public: the provider verifies each delivery's signature)
+        | Route: POST /ledger/accounting/{provider}/webhook
+        | A verified delivery queues a payment pull for the companies it names.
+        */
+        $router->post('accounting/{provider}/webhook', 'Public\AccountingWebhookController@handle');
+
+        /*
         |--------------------------------------------------------------------------
         | Public Customer Invoice Routes (No Auth Required)
         |--------------------------------------------------------------------------
