@@ -1,12 +1,15 @@
-<EmberWormhole @to="sidebar-menu-items">
-    <Layout::Sidebar::Navigator @items={{this.navigationItems}} @searchPlaceholder="Search Ledger..." @searchProvider={{this.searchNavigation}}>
-        <:footer as |state|>
-            {{#each (get this.footerRegistryComponents (or state.currentParent.id "root")) as |menuItem|}}
-                {{component (lazy-engine-component menuItem.component) params=menuItem.componentParams}}
-            {{/each}}
-        </:footer>
-    </Layout::Sidebar::Navigator>
-</EmberWormhole>
+{{! Canvas shell: Ledger's pages are in the dock flyout (registered in extension.js), not a yielded sidebar. }}
+{{#unless this.isCanvas}}
+    <EmberWormhole @to="sidebar-menu-items">
+        <Layout::Sidebar::Navigator @items={{this.navigationItems}} @searchPlaceholder="Search Ledger..." @searchProvider={{this.searchNavigation}}>
+            <:footer as |state|>
+                {{#each (get this.footerRegistryComponents (or state.currentParent.id "root")) as |menuItem|}}
+                    {{component (lazy-engine-component menuItem.component) params=menuItem.componentParams}}
+                {{/each}}
+            </:footer>
+        </Layout::Sidebar::Navigator>
+    </EmberWormhole>
+{{/unless}}
 <Layout::Section::Container>
     {{outlet}}
 </Layout::Section::Container>

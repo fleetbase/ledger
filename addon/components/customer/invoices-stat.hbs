@@ -1,0 +1,11 @@
+{{#if this.canList}}
+    <div class="fleetops-stat" data-test-customer-stat="invoices">
+        <span class="fleetops-stat-label">{{t "ledger-customer.unpaid-invoices"}}</span>
+        <strong class="fleetops-stat-value">{{if this.summary this.summary.unpaid "–"}}</strong>
+        <span class="fleetops-stat-help">{{if
+                this.firstDue
+                (t "ledger-customer.first-due" date=this.firstDue)
+                (if this.summary (t "ledger-customer.in-total" count=this.summary.total) "–")
+            }}</span>
+    </div>
+{{/if}}

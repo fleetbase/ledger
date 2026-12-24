@@ -5,7 +5,6 @@ import { task } from 'ember-concurrency';
 import formatCurrency from '@fleetbase/ember-ui/utils/format-currency';
 
 export default class WidgetLedgerKpiTileComponent extends Component {
-    @service fetch;
     @service ledgerDashboard;
 
     @tracked data = null;
@@ -85,7 +84,7 @@ export default class WidgetLedgerKpiTileComponent extends Component {
 
     @task *load() {
         try {
-            const response = yield this.fetch.get('reports/dashboard/summary', this.ledgerDashboard.periodParams, { namespace: 'ledger/int/v1' });
+            const response = yield this.ledgerDashboard.loadSummary();
             this.data = response?.data ?? response;
             this.error = null;
         } catch (error) {

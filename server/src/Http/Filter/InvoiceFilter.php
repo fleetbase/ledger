@@ -2,6 +2,8 @@
 
 namespace Fleetbase\Ledger\Http\Filter;
 
+use Fleetbase\FleetOps\Models\Contact;
+use Fleetbase\FleetOps\Models\Vendor;
 use Fleetbase\Http\Filter\Filter;
 use Fleetbase\Support\Utils;
 
@@ -23,8 +25,17 @@ class InvoiceFilter extends Filter
     {
         $this->builder->where(function ($q) use ($searchQuery) {
             $q->searchWhere('number', $searchQuery)
-              ->orWhere('notes', 'like', "%{$searchQuery}%");
+              ->orWhere('notes', 'like', "%{$searchQuery}%")
+              ->orWhereHas('order.trackingNumber', fn ($order) => $order->where('tracking_number', 'like', "%{$searchQuery}%"))
+              // By id, not by type: a customer's type is stored in more than one spelling.
+              ->orWhereIn('customer_uuid', $this->customersNamed(Contact::class, $searchQuery))
+              ->orWhereIn('customer_uuid', $this->customersNamed(Vendor::class, $searchQuery));
         });
+    }
+
+    private function customersNamed(string $model, ?string $name)
+    {
+        return $model::query()->select('uuid')->where('company_uuid', $this->session->get('company'))->where('name', 'like', "%{$name}%");
     }
 
     public function status(?string $status): void
@@ -33,7 +44,16 @@ class InvoiceFilter extends Filter
             return;
         }
 
-        $this->builder->where('status', $status);
+        // One status, or several separated by commas (`sent,viewed,overdue`).
+        $statuses = array_map('trim', explode(',', $status));
+        $this->builder->where(function ($query) use ($statuses) {
+            $query->whereIn('status', $statuses);
+
+            // An open invoice past its due date is overdue before the nightly job says so.
+            if (in_array('overdue', $statuses)) {
+                $query->orWhere(fn ($late) => $late->overdue());
+            }
+        });
     }
 
     public function currency(?string $currency): void
@@ -67,6 +87,7 @@ class InvoiceFilter extends Filter
 
         $this->builder->where(function ($query) use ($order) {
             $query->where('order_uuid', $order)
+                ->orWhereHas('items', fn ($items) => $items->where('order_uuid', $order))
                 ->orWhereHas('order', function ($orderQuery) use ($order) {
                     $orderQuery->where('uuid', $order)
                         ->orWhere('public_id', $order)
@@ -119,6 +140,16 @@ class InvoiceFilter extends Filter
             $this->builder->whereBetween('created_at', $createdAt);
         } else {
             $this->builder->whereDate('created_at', $createdAt);
+        }
+    }
+
+    public function paidAt($paidAt): void
+    {
+        $paidAt = Utils::dateRange($paidAt);
+        if (is_array($paidAt)) {
+            $this->builder->whereBetween('paid_at', $paidAt);
+        } else {
+            $this->builder->whereDate('paid_at', $paidAt);
         }
     }
 

@@ -2,8 +2,9 @@ import Controller from '@ember/controller';
 import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
-import { MENU_REGISTRY, MENU_SECTIONS, UNSECTIONED, panelSlug } from '../utils/extension-registry';
+import { MENU_REGISTRY, MENU_SECTIONS, UNSECTIONED, panelSlug, registeredMenuPanels } from '../utils/extension-registry';
 import { VIEW_PERMISSION } from '../utils/accounting-sync';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
 
 export default class ApplicationController extends Controller {
     @service fetch;
@@ -13,6 +14,14 @@ export default class ApplicationController extends Controller {
     @service intl;
 
     routePrefix = 'console.ledger.';
+
+    /**
+     * In the canvas layout the dock flyout lists Ledger's pages from the `engine:ledger`
+     * registry (`registerLedgerPages` in extension.js), so the sidebar is not yielded.
+     */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
 
     /**
      * The sidebar: Ledger's own sections, each with the items other extensions
@@ -223,9 +232,7 @@ export default class ApplicationController extends Controller {
     }
 
     get registeredMenuPanels() {
-        const menuPanels = this.menuService.getMenuPanels(MENU_REGISTRY);
-
-        return isArray(menuPanels) ? [...menuPanels] : [];
+        return registeredMenuPanels(this.menuService);
     }
 
     /** Registered items with no section, or with one Ledger does not have. */

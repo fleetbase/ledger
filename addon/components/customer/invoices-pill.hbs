@@ -1,0 +1,6 @@
+{{#if this.summary.unpaid}}
+    <span class="fleetops-sheet-pill is-warn" data-test-customer-unpaid-pill {{did-update (perform this.loadSummary) @resource.id}}>{{t
+            "ledger-customer.unpaid-pill"
+            count=this.summary.unpaid
+        }}</span>
+{{/if}}

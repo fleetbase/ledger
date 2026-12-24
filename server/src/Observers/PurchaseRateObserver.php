@@ -75,7 +75,7 @@ class PurchaseRateObserver
                 'currency'         => $currency,
                 'due_date'         => $dueDate,
                 'transaction_uuid' => $purchaseRate->transaction_uuid,
-                'notes'            => "Auto-generated from Fleet-Ops order {$order->public_id}",
+                'notes'            => 'For order ' . (data_get($order, 'trackingNumber.tracking_number') ?? $order->public_id),
             ], $purchaseRate);
 
             Log::channel('ledger')->info('[Ledger] PurchaseRateObserver: invoice created for order.', [

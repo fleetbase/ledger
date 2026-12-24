@@ -4,7 +4,7 @@
             <Spinner />
         </div>
     {{else if (eq this.transactions.length 0)}}
-        <div class="flex flex-col items-center justify-center py-12 text-gray-400 dark:text-gray-500">
+        <div class="flex flex-col items-center justify-center py-12 ledger-muted">
             <FaIcon @icon="receipt" @size="2x" class="mb-3 opacity-40" />
             <p class="text-sm">{{t "invoice.no-transactions"}}</p>
         </div>

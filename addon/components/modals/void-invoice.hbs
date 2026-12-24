@@ -1,0 +1,8 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    <div class="modal-body-container" data-test-void-invoice>
+        <p>{{t "invoice.void.about"}}</p>
+        <InputGroup @name={{t "invoice.void.why"}} @wrapperClass="mt-4">
+            <input type="text" class="w-full form-input" maxlength="255" placeholder={{t "invoice.void.why-placeholder"}} {{on "input" this.setReason}} />
+        </InputGroup>
+    </div>
+</Modal::Default>

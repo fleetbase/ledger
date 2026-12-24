@@ -4,6 +4,7 @@ import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
 import { task } from 'ember-concurrency';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
 
 export default class ReportsIncomeStatementController extends Controller {
     @service fetch;
@@ -13,6 +14,11 @@ export default class ReportsIncomeStatementController extends Controller {
     @tracked dateRange = null;
     @tracked start_date = null;
     @tracked end_date = null;
+
+    /** On the canvas the statement renders as `Report::Statement` (H6). */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
 
     get companyCurrency() {
         return this.currentUser.getCompany()?.currency ?? 'USD';

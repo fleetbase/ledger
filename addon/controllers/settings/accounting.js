@@ -194,4 +194,23 @@ export default class SettingsAccountingController extends Controller {
     get selectedApAccount() {
         return this._matchAccount(this.apAccounts, this.default_ap_account_uuid);
     }
+
+    /** The Default accounts section's rows: what each lists, which is chosen, and how to choose. */
+    get defaultAccountRows() {
+        const row = (key, options, selected, onChange) => ({
+            label: `ledger-settings.accounting.${key}`,
+            help: `ledger-settings.accounting.${key}-help`,
+            placeholder: `ledger-settings.accounting.${key}-placeholder`,
+            options,
+            selected,
+            onChange,
+        });
+
+        return [
+            row('revenue-account', this.revenueAccounts, this.selectedRevenueAccount, this.onSelectRevenueAccount),
+            row('expense-account', this.expenseAccounts, this.selectedExpenseAccount, this.onSelectExpenseAccount),
+            row('ar-account', this.arAccounts, this.selectedArAccount, this.onSelectArAccount),
+            row('ap-account', this.apAccounts, this.selectedApAccount, this.onSelectApAccount),
+        ];
+    }
 }

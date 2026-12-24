@@ -1,0 +1,56 @@
+<div class="fleetops-profile" data-test-customer-invoices {{did-update this.reload this.customer.id}} ...attributes>
+    <div class="fleetops-profile-bar">
+        <div class="fleetops-profile-segment" role="group" aria-label={{t "ledger-customer.invoices"}}>
+            {{#each this.filters key="id" as |item|}}
+                <button type="button" aria-pressed={{if item.isActive "true" "false"}} {{on "click" (fn this.show item.id)}} data-test-invoice-filter={{item.id}}>{{t
+                        (concat "ledger-customer.filters." item.id)
+                    }}</button>
+            {{/each}}
+        </div>
+    </div>
+
+    {{#if this.rows.length}}
+        <div class="fleetops-profile-table-wrap">
+            <table class="fleetops-profile-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{t "resource.invoice"}}</th>
+                        <th scope="col">{{t "ledger-customer.status"}}</th>
+                        <th scope="col">{{t "ledger-customer.issued"}}</th>
+                        <th scope="col">{{t "ledger-customer.due-date"}}</th>
+                        <th scope="col" class="is-end">{{t "ledger-customer.total"}}</th>
+                        <th scope="col" class="is-end">{{t "ledger-customer.balance"}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#each this.rows key="invoice.id" as |row|}}
+                        <tr data-test-customer-invoice={{row.invoice.number}}>
+                            <td><button type="button" class="fleetops-profile-row-link" {{on "click" (fn this.openInvoice row.invoice)}}>{{row.invoice.number}}</button></td>
+                            <td><Badge @status={{row.invoice.status}} /></td>
+                            <td>{{n-a row.issued "—"}}</td>
+                            <td>{{n-a row.due "—"}}</td>
+                            <td class="is-end">{{format-currency row.invoice.total_amount row.invoice.currency}}</td>
+                            <td class="is-end">{{format-currency row.invoice.balance row.invoice.currency}}</td>
+                        </tr>
+                    {{/each}}
+                </tbody>
+            </table>
+        </div>
+        {{#if this.hasMore}}
+            <div class="fleetops-profile-more">
+                <Button @size="sm" @text={{t "ledger-customer.more"}} @isLoading={{this.loadInvoices.isRunning}} @onClick={{this.loadMore}} />
+            </div>
+        {{/if}}
+    {{else if this.loadInvoices.isRunning}}
+        <div class="fleetops-profile-empty"><Spinner /></div>
+    {{else if this.loadInvoices.last.isError}}
+        <div class="fleetops-profile-empty">
+            <strong>{{t "ledger-customer.error"}}</strong>
+            <Button @size="sm" @text={{t "ledger-customer.retry"}} @onClick={{this.reload}} />
+        </div>
+    {{else}}
+        <div class="fleetops-profile-empty" data-test-customer-invoices-empty>
+            <strong>{{if (eq this.filter "all") (t "ledger-customer.none") (t "ledger-customer.none-filtered")}}</strong>
+        </div>
+    {{/if}}
+</div>

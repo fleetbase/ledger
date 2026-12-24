@@ -9,17 +9,22 @@ use Fleetbase\Ledger\Http\Resources\v1\Invoice as InvoiceResource;
 use Fleetbase\Ledger\Http\Resources\v1\Transaction as TransactionResource;
 use Fleetbase\Ledger\Models\GatewayTransaction;
 use Fleetbase\Ledger\Models\Invoice;
+use Fleetbase\Ledger\Models\InvoiceActivity;
 use Fleetbase\Ledger\Models\InvoiceItem;
 use Fleetbase\Ledger\Models\Transaction;
 use Fleetbase\Ledger\Notifications\RefundUriAvailable;
 use Fleetbase\Ledger\Services\InvoiceService;
 use Fleetbase\Ledger\Services\PaymentService;
 use Fleetbase\Ledger\Services\TalerRefundVerificationService;
+use Fleetbase\Ledger\Support\InvoicePdf;
+use Fleetbase\Ledger\Support\InvoiceRefunds;
 use Fleetbase\Services\TemplateRenderService;
+use Fleetbase\Support\Auth;
 use Fleetbase\Support\Utils;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
@@ -31,6 +36,11 @@ class InvoiceController extends LedgerResourceController
      * @var string
      */
     public $resource = 'invoice';
+
+    /**
+     * Statuses of an invoice that is out and not yet settled.
+     */
+    private const OPEN_STATUSES = Invoice::OPEN_STATUSES;
 
     // -------------------------------------------------------------------------
     // Lifecycle hooks — called automatically by HasApiControllerBehavior
@@ -53,6 +63,19 @@ class InvoiceController extends LedgerResourceController
         event(new InvoiceSaved($record, true));
         $record = app(InvoiceService::class)->autoSendOnCreation($record);
         $record->load(['customer', 'items', 'template']);
+    }
+
+    /**
+     * Until a payment arrives an invoice can be changed. After that, or with a credit note against
+     * it, its amounts are part of the books: it is corrected with a credit note or a refund.
+     */
+    public function onBeforeUpdate(Request $request, Invoice $record, array $input): ?JsonResponse
+    {
+        if ($record->amount_paid > 0 || $record->creditApplied() > 0) {
+            return response()->error("Invoice {$record->number} has a payment or a credit note against it, so it can no longer be changed. Issue a credit note or a refund instead.", 422);
+        }
+
+        return null;
     }
 
     /**
@@ -106,6 +129,7 @@ class InvoiceController extends LedgerResourceController
             'payment_method' => 'nullable|string',
             'reference'      => 'nullable|string',
             'paid_at'        => 'nullable|date',
+            'email_receipt'  => 'nullable|boolean',
         ]);
 
         $invoice = Invoice::where('company_uuid', session('company'))
@@ -119,7 +143,54 @@ class InvoiceController extends LedgerResourceController
             'origin'         => 'manual',
         ]);
 
-        return new InvoiceResource($invoice->load(['customer', 'items', 'template']));
+        // The payment is recorded whether or not the email goes; the answer says which.
+        $receipt = [];
+        if ($request->boolean('email_receipt')) {
+            try {
+                $receipt = ['receipt' => ['sent_to' => app(InvoiceService::class)->sendReceipt($invoice, null, null, session('user'))]];
+            } catch (\Throwable $e) {
+                $receipt = ['receipt' => ['error' => $e instanceof \InvalidArgumentException ? $e->getMessage() : 'The mail server did not take it.']];
+            }
+        }
+
+        return (new InvoiceResource($invoice->load(['customer', 'items', 'template'])))->additional($receipt);
+    }
+
+    /**
+     * The invoices page's summary tiles (S4): what is outstanding, what of it is
+     * overdue, and what was paid in the period (`start`/`end`, this month by default).
+     * Amounts are integer cents in the currency of the company's latest invoice.
+     *
+     * GET /invoices/summary
+     */
+    public function summary(Request $request): JsonResponse
+    {
+        $start    = $request->filled('start') ? Carbon::parse($request->input('start'))->startOfDay() : Carbon::now()->startOfMonth();
+        $end      = $request->filled('end') ? Carbon::parse($request->input('end'))->endOfDay() : Carbon::now()->endOfMonth();
+        $invoices = Invoice::where('company_uuid', session('company'));
+        $open     = (clone $invoices)->whereIn('status', self::OPEN_STATUSES);
+        $overdue  = (clone $open)->overdue();
+        $dueSoon  = (clone $open)->whereBetween('due_date', [Carbon::now()->startOfDay(), Carbon::now()->addDays(7)->endOfDay()]);
+        $drafts   = (clone $invoices)->where('status', 'draft');
+        $paid     = (clone $invoices)->whereNotNull('paid_at')->whereBetween('paid_at', [$start, $end]);
+
+        // Amounts in different currencies are not added up: each figure is in one, and says how many it leaves out.
+        $currency = (clone $invoices)->latest()->value('currency');
+        $figures  = ['outstanding' => [$open, 'balance'], 'overdue' => [$overdue, 'balance'], 'due_soon' => [$dueSoon, 'balance'], 'drafts' => [$drafts, 'total_amount'], 'paid' => [$paid, 'amount_paid']];
+        $summary  = ['currency' => $currency];
+        $others   = [];
+        foreach ($figures as $name => [$query, $column]) {
+            $counts                      = (clone $query)->selectRaw("currency, count(*) as invoices, sum({$column}) as amount")->groupBy('currency')->toBase()->get();
+            $same                        = $counts->firstWhere('currency', $currency);
+            $summary[$name]              = (int) data_get($same, 'amount', 0);
+            $summary[$name . '_count']   = (int) $counts->sum('invoices');
+            $others[$name]               = (int) $counts->sum('invoices') - (int) data_get($same, 'invoices', 0);
+        }
+
+        return response()->json(array_merge($summary, [
+            'other_currencies' => $others,
+            'period'           => ['start' => $start->toDateString(), 'end' => $end->toDateString()],
+        ]));
     }
 
     /**
@@ -271,8 +342,36 @@ class InvoiceController extends LedgerResourceController
             ->firstOrFail();
 
         $invoice->markAsSent();
+        InvoiceActivity::note($invoice, InvoiceActivity::MARKED_SENT, [], session('user'));
 
         return new InvoiceResource($invoice);
+    }
+
+    /**
+     * What was emailed and by whom, newest first.
+     *
+     * GET /invoices/{id}/activity
+     */
+    public function activity(string $id): JsonResponse
+    {
+        $invoice = Invoice::where('company_uuid', session('company'))
+            ->where(fn ($q) => $q->where('uuid', $id)->orWhere('public_id', $id))
+            ->firstOrFail();
+
+        return response()->json([
+            'activity' => $invoice->activities()->with('user')->limit(100)->get()->map(fn (InvoiceActivity $activity) => [
+                'id'         => $activity->uuid,
+                'event'      => $activity->event,
+                'to'         => data_get($activity->meta, 'to'),
+                'amount'     => data_get($activity->meta, 'amount'),
+                'number'     => data_get($activity->meta, 'number'),
+                'cc'         => (array) data_get($activity->meta, 'cc', []),
+                'by'         => $activity->user?->name,
+                'created_at' => $activity->created_at?->toISOString(),
+            ])->values(),
+            // Whether reminders follow this invoice, and whether they would if nobody chose
+            'is_followed' => $invoice->isFollowedByReminders(),
+        ]);
     }
 
     /**
@@ -285,10 +384,40 @@ class InvoiceController extends LedgerResourceController
             ->with('customer')
             ->firstOrFail();
 
+        $request->validate([
+            'to'         => 'nullable|email',
+            'cc'         => 'nullable|array|max:10',
+            'cc.*'       => 'email',
+            'subject'    => 'nullable|string|max:200',
+            'message'    => 'nullable|string|max:5000',
+            'attach_pdf' => 'nullable|boolean',
+            'remind'     => 'nullable|boolean',
+            'test'       => 'nullable|boolean',
+            'save_email' => 'nullable|boolean',
+        ]);
+        $email              = array_filter($request->only(['to', 'cc', 'subject', 'message']));
+        $email['user_uuid'] = session('user');
+        foreach (['attach_pdf', 'remind', 'test', 'save_email'] as $choice) {
+            if ($request->has($choice)) {
+                $email[$choice] = $request->boolean($choice);
+            }
+        }
+        // A test goes to whoever asks for it, never to an address in the request.
+        if ($request->boolean('test')) {
+            $email['to'] = Auth::getUserFromSession($request)?->email;
+            if (!$email['to']) {
+                return response()->json(['error' => 'Your account has no email address to send a test to.'], 422);
+            }
+        }
+
         try {
-            $invoice = app(InvoiceService::class)->send($invoice);
+            $invoice = app(InvoiceService::class)->send($invoice, $email);
         } catch (\InvalidArgumentException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['error' => 'The email was not sent: the mail server did not take it. The invoice is as it was.'], 502);
         }
 
         return new InvoiceResource($invoice->load(['customer', 'items', 'template']));
@@ -363,7 +492,7 @@ class InvoiceController extends LedgerResourceController
         // may have context_type = 'ledger-invoice' stored in the database, which
         // would cause TemplateRenderService::buildContext() to key the context
         // array as 'ledger-invoice' instead of 'invoice', breaking substitution.
-        $template = $this->normaliseTemplateContextType($template);
+        $template = InvoicePdf::normaliseTemplate($template);
 
         $html = app(TemplateRenderService::class)->renderToHtml($template, $invoice);
 
@@ -378,48 +507,14 @@ class InvoiceController extends LedgerResourceController
     public function renderPdf(string $id, Request $request): Response
     {
         $invoice  = $this->resolveInvoice($id);
-        $template = $invoice->template;
+        $filename = $request->input('filename');
 
-        if (!$template) {
-            abort(422, 'Invoice has no template assigned.');
-        }
-
-        $template = $this->normaliseTemplateContextType($template);
-
-        $filename = $request->input('filename', 'invoice-' . ($invoice->number ?? $invoice->id));
-        $pdf      = app(TemplateRenderService::class)->renderToPdf($template, $invoice);
-
-        return $pdf->download($filename . '.pdf');
+        return InvoicePdf::make($invoice)->download($filename ? $filename . '.pdf' : InvoicePdf::filename($invoice));
     }
 
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
-
-    /**
-     * Return a template instance whose context_type is normalised to 'invoice'.
-     *
-     * TemplateRenderService::buildContext() uses $template->context_type as the
-     * top-level key in the variable context array.  Variable paths registered
-     * by the Ledger package all use the 'invoice' namespace (e.g. {invoice.number}).
-     * Templates stored in the DB before this normalisation may have
-     * context_type = 'ledger-invoice', which would prevent substitution.
-     *
-     * We clone the model in-memory (without persisting) so the DB record is
-     * not affected.
-     */
-    private function normaliseTemplateContextType(\Fleetbase\Models\Template $template): \Fleetbase\Models\Template
-    {
-        if ($template->context_type === 'invoice') {
-            return $template;
-        }
-
-        // Clone without touching the DB
-        $clone               = clone $template;
-        $clone->context_type = 'invoice';
-
-        return $clone;
-    }
 
     /**
      * Resolve an invoice by UUID or public_id, eager-loading all relations.
@@ -445,7 +540,7 @@ class InvoiceController extends LedgerResourceController
     private function refundGatewayTransactions(Invoice $invoice): array
     {
         $lastRefundUuid       = data_get($invoice->meta, 'last_refund_gateway_transaction_uuid');
-        $paymentReferences    = $this->invoicePaymentReferences($invoice);
+        $paymentReferences    = InvoiceRefunds::paymentReferences($invoice);
         $coreRefundReferences = Transaction::where('company_uuid', $invoice->company_uuid)
             ->where('context_uuid', $invoice->uuid)
             ->where('type', 'gateway_refund')
@@ -588,92 +683,7 @@ class InvoiceController extends LedgerResourceController
 
     private function refundableGatewayTransactions(Invoice $invoice): array
     {
-        if (in_array($invoice->status, ['draft', 'void', 'cancelled', 'refunded'], true)) {
-            return [];
-        }
-
-        $remainingInvoiceAmount = $this->invoiceRemainingRefundableAmount($invoice);
-
-        if ($remainingInvoiceAmount <= 0) {
-            return [];
-        }
-
-        $paymentReferences = $this->invoicePaymentReferences($invoice);
-
-        $gatewayTransactions = GatewayTransaction::query()
-            ->with('gateway')
-            ->where('company_uuid', $invoice->company_uuid)
-            ->whereIn('type', ['purchase', 'webhook_event'])
-            ->whereIn('status', ['succeeded', 'refunded'])
-            ->where(function ($query) use ($invoice, $paymentReferences) {
-                $query->where('raw_response->invoice_uuid', $invoice->uuid)
-                    ->orWhere('raw_response->data->invoice_uuid', $invoice->uuid)
-                    ->orWhere('raw_response->metadata->invoice_uuid', $invoice->uuid);
-
-                if ($paymentReferences->isNotEmpty()) {
-                    $query->orWhereIn('gateway_reference_id', $paymentReferences->all());
-                }
-            })
-            ->orderByDesc('created_at')
-            ->get()
-            ->unique(fn (GatewayTransaction $transaction) => $transaction->gateway_uuid . ':' . $transaction->gateway_reference_id)
-            ->values();
-
-        return $gatewayTransactions
-            ->map(function (GatewayTransaction $transaction) use ($invoice, $remainingInvoiceAmount) {
-                $paidAmount     = (int) ($transaction->amount ?: $invoice->amount_paid);
-                $refundedAmount = (int) GatewayTransaction::where('company_uuid', $invoice->company_uuid)
-                    ->where('gateway_uuid', $transaction->gateway_uuid)
-                    ->where('type', 'refund')
-                    ->whereNotIn('status', ['failed'])
-                    ->where(function ($query) use ($transaction) {
-                        $query->where('gateway_reference_id', $transaction->gateway_reference_id)
-                            ->orWhere('raw_response->original_gateway_reference_id', $transaction->gateway_reference_id)
-                            ->orWhere('raw_response->order_id', $transaction->gateway_reference_id)
-                            ->orWhere('raw_response->data->order_id', $transaction->gateway_reference_id);
-                    })
-                    ->sum('amount');
-                $remainingPaymentAmount = max(0, $paidAmount - $refundedAmount);
-                $refundableAmount       = min($remainingInvoiceAmount, $remainingPaymentAmount);
-
-                if (!$transaction->gateway || $refundableAmount <= 0) {
-                    return null;
-                }
-
-                return [
-                    'id'                       => $transaction->public_id,
-                    'uuid'                     => $transaction->uuid,
-                    'gateway_transaction_id'   => $transaction->gateway_reference_id,
-                    'amount'                   => $paidAmount,
-                    'currency'                 => $transaction->currency ?? $invoice->currency,
-                    'refunded_amount'          => $refundedAmount,
-                    'refundable_amount'        => $refundableAmount,
-                    'status'                   => $transaction->status,
-                    'created_at'               => optional($transaction->created_at)->toISOString(),
-                    'requires_customer_action' => $transaction->gateway->driver === 'taler',
-                    'gateway'                  => [
-                        'id'        => $transaction->gateway->public_id ?? $transaction->gateway->uuid,
-                        'uuid'      => $transaction->gateway->uuid,
-                        'public_id' => $transaction->gateway->public_id,
-                        'name'      => $transaction->gateway->name,
-                        'driver'    => $transaction->gateway->driver,
-                    ],
-                ];
-            })
-            ->filter()
-            ->values()
-            ->all();
-    }
-
-    private function invoicePaymentReferences(Invoice $invoice)
-    {
-        return Transaction::where('company_uuid', $invoice->company_uuid)
-            ->where('context_uuid', $invoice->uuid)
-            ->where('type', 'invoice_payment')
-            ->whereNotNull('reference')
-            ->pluck('reference')
-            ->filter()
-            ->values();
+        return InvoiceRefunds::refundable($invoice);
     }
 
     // -------------------------------------------------------------------------
@@ -726,6 +736,9 @@ class InvoiceController extends LedgerResourceController
                         'unit_price'  => data_get($itemData, 'unit_price', 0),
                         'tax_rate'    => data_get($itemData, 'tax_rate', 0),
                     ]);
+                    if ($order = $this->ownOrder($invoice, data_get($itemData, 'order_uuid'))) {
+                        $existing->order_uuid = $order;
+                    }
                     $existing->calculateAmount();
                     $existing->save();
 
@@ -739,6 +752,9 @@ class InvoiceController extends LedgerResourceController
                     'unit_price'   => data_get($itemData, 'unit_price', 0),
                     'tax_rate'     => data_get($itemData, 'tax_rate', 0),
                 ]);
+                if ($order = $this->ownOrder($invoice, data_get($itemData, 'order_uuid'))) {
+                    $item->order_uuid = $order;
+                }
                 $item->calculateAmount();
                 $item->save();
 
@@ -750,5 +766,11 @@ class InvoiceController extends LedgerResourceController
         $invoice->items()
             ->whereNotIn('uuid', $incomingUuids)
             ->delete();
+    }
+
+    /** The order a line says it is for, when it is one of the same company's. */
+    protected function ownOrder(Invoice $invoice, ?string $uuid): ?string
+    {
+        return $uuid ? \Fleetbase\FleetOps\Models\Order::where('company_uuid', $invoice->company_uuid)->where('uuid', $uuid)->value('uuid') : null;
     }
 }

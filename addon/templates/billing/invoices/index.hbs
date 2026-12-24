@@ -1,16 +1,67 @@
-<Layout::Resource::Tabular
-    @registry="ledger:invoice:table"
-    @resource="ledger-invoice"
-    @title={{t "resource.invoices"}}
-    @searchQuery={{this.query}}
-    @onSearch={{perform this.invoiceActions.controllerSearchTask this}}
-    @data={{@model}}
-    @columns={{this.columns}}
-    @page={{this.page}}
-    @onPageChange={{fn (mut this.page)}}
-    @setupTable={{fn (mut this.table)}}
-    @actionButtons={{this.actionButtons}}
-    @bulkActions={{this.bulkActions}}
-    @controller={{this}}
-/>
-{{outlet}}
+{{#if this.isCanvas}}
+    {{! On the canvas: what is owed over the invoices, or the ones that need something. The pill
+        switches between them and Aging, picks the month and starts an invoice. }}
+    <Layout::Canvas::CenterSlot>
+        <Layout::ViewSwitch @label={{t "invoice.canvas.view"}} @views={{this.canvasViews}} @selected={{this.view}} @onChange={{this.switchView}} data-test-invoices-view-switch>
+            <:actions>
+                {{#if (eq this.view "list")}}<Layout::ChromeMenu
+                    class="ledger-invoices-period"
+                    @label={{this.periodLabel}}
+                    @ariaLabel={{t "invoice.canvas.created-in"}}
+                    @items={{this.periodItems}}
+                    @triggerClass="fb-view-switch-option"
+                    data-test-invoices-period
+                />{{/if}}
+                {{#if (can "ledger create invoice")}}
+                    <button type="button" class="fb-view-switch-primary" {{on "click" this.createInvoice}} data-test-new-invoice>{{t "invoice.canvas.new-invoice"}}</button>
+                {{/if}}
+            </:actions>
+        </Layout::ViewSwitch>
+    </Layout::Canvas::CenterSlot>
+
+    {{#if (eq this.view "todo")}}
+        <Invoice::Todo @reloadOn={{@model}} />
+    {{else if (eq this.view "aging")}}
+        <Invoice::Aging @reloadOn={{@model}} {{window-claim}} />
+    {{else}}
+        <Invoice::Tiles @period={{this.period}} @selected={{this.tile}} @onSelect={{this.selectTile}} @reloadOn={{@model}} />
+        <Layout::Resource::Tabular
+            @registry="ledger:invoice:table"
+            @persistKey="ledger:invoice:canvas"
+            @resource="ledger-invoice"
+            @title={{t "resource.invoices"}}
+            @searchQuery={{this.query}}
+            @onSearch={{perform this.invoiceActions.controllerSearchTask this}}
+            @data={{@model}}
+            @columns={{this.canvasColumns}}
+            @page={{this.page}}
+            @onPageChange={{fn (mut this.page)}}
+            @setupTable={{fn (mut this.table)}}
+            @actionButtons={{this.canvasButtons}}
+            @bulkActions={{this.bulkActions}}
+            @emptyStateTitle={{t "invoice.canvas.none-yet"}}
+            @emptyStateDescription={{t "invoice.canvas.none-yet-note"}}
+            @emptyStateIcon="file-lines"
+            @emptyStateAction={{hash label=(t "invoice.bill.an-order") onClick=this.invoiceActions.billOrder}}
+            @controller={{this}}
+        />
+    {{/if}}
+    {{outlet}}
+{{else}}
+    <Layout::Resource::Tabular
+        @registry="ledger:invoice:table"
+        @resource="ledger-invoice"
+        @title={{t "resource.invoices"}}
+        @searchQuery={{this.query}}
+        @onSearch={{perform this.invoiceActions.controllerSearchTask this}}
+        @data={{@model}}
+        @columns={{this.columns}}
+        @page={{this.page}}
+        @onPageChange={{fn (mut this.page)}}
+        @setupTable={{fn (mut this.table)}}
+        @actionButtons={{this.actionButtons}}
+        @bulkActions={{this.bulkActions}}
+        @controller={{this}}
+    />
+    {{outlet}}
+{{/if}}

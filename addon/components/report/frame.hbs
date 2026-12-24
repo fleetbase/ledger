@@ -1,0 +1,25 @@
+<div class="ledger-statement" data-test-ledger-statement {{window-claim}} ...attributes>
+    <div class="ledger-statement-header">
+        <nav class="ledger-statement-tabs" aria-label="Reports">
+            {{#each this.tabs as |tab|}}
+                <LinkTo @route={{tab.route}} class="ledger-statement-tab" @activeClass="is-active">{{tab.label}}</LinkTo>
+            {{/each}}
+        </nav>
+        <span class="ledger-statement-spacer"></span>
+        {{yield to="controls"}}
+        {{#if @currency}}
+            <span class="ledger-statement-button is-static" title="Amounts in {{@currency}}">{{@currency}}</span>
+        {{/if}}
+    </div>
+
+    <div class="ledger-statement-body">
+        {{#if @isLoading}}
+            <div class="ledger-statement-state"><Spinner /></div>
+        {{else if @error}}
+            <div class="ledger-statement-state" data-test-statement-error>The report couldn’t load.
+                {{#if @onRetry}}<button type="button" class="ledger-statement-link" {{on "click" @onRetry}}>Try again</button>{{/if}}</div>
+        {{else}}
+            {{yield}}
+        {{/if}}
+    </div>
+</div>

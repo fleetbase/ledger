@@ -4,6 +4,7 @@ import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
 import { task } from 'ember-concurrency';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
 
 const ACCOUNT_TYPES = [
     { label: 'All Types', value: null },
@@ -28,6 +29,26 @@ export default class AccountingGeneralLedgerController extends Controller {
      * Tracked so HBS re-renders when it changes.
      */
     @tracked expandedMap = {};
+
+    /** On the canvas: the period preset the period button shows selected (`custom` for typed dates). */
+    @tracked preset = null;
+
+    /** On the canvas the report renders in the report window (`Report::Frame`, H6). */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
+
+    get range() {
+        return this.date_from && this.date_to ? { start: this.date_from, end: this.date_to } : null;
+    }
+
+    /** Sets the period, `{ start, end }`, and loads the report for it. */
+    @action choosePeriod(preset, range) {
+        this.preset = preset;
+        this.date_from = range?.start ?? null;
+        this.date_to = range?.end ?? null;
+        this.loadGeneralLedger.perform();
+    }
 
     get accountTypes() {
         return ACCOUNT_TYPES;
@@ -57,6 +78,11 @@ export default class AccountingGeneralLedgerController extends Controller {
 
     @action reload() {
         this.loadGeneralLedger.perform();
+    }
+
+    /** The account type `<select>` of the report window (canvas). */
+    @action chooseType(event) {
+        this.setType(ACCOUNT_TYPES.find((t) => (t.value ?? '') === event.target.value));
     }
 
     @action setType(option) {

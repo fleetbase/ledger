@@ -2,21 +2,169 @@
     align-items: start !important;
 }
 
-/* ── Ledger wallet status badge colours ──────────────────────────────────── */
-.status-badge.frozen-status-badge > span {
-    @apply bg-blue-800 border-blue-700 text-blue-100;
+/* ── Token colours ─────────────────────────────────────────────────────────
+   Ledger's pages, sheets and widgets colour text, surfaces and lines with the
+   console's --fb-* tokens, so light and dark follow body[data-theme]. */
+.ledger-ink {
+    color: var(--fb-text);
 }
 
-.status-badge.frozen-status-badge > span svg {
-    @apply text-blue-300;
+.ledger-muted {
+    color: var(--fb-muted);
+}
+
+.ledger-surface {
+    background-color: var(--fb-surface);
+}
+
+.ledger-subtle {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-line {
+    border-color: var(--fb-border);
+}
+
+.ledger-hover:hover {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-hover-ink:hover {
+    color: var(--fb-text);
+}
+
+.ledger-divide > * + * {
+    border-color: var(--fb-border);
+}
+
+.ledger-accent {
+    color: var(--fb-accent);
+}
+
+.ledger-accent-fill {
+    background-color: var(--fb-accent);
+    color: var(--fb-accent-fg);
+}
+
+.ledger-accent-subtle {
+    background-color: var(--fb-info-subtle);
+}
+
+.ledger-accent-line {
+    border-color: var(--fb-accent);
+}
+
+.ledger-ok {
+    color: var(--fb-ok);
+}
+
+.ledger-critical {
+    color: var(--fb-critical);
+}
+
+.ledger-warn {
+    color: var(--fb-warn);
+}
+
+.ledger-ok-subtle {
+    background-color: var(--fb-ok-subtle);
+}
+
+.ledger-critical-subtle {
+    background-color: var(--fb-critical-subtle);
+}
+
+.ledger-warn-subtle {
+    background-color: var(--fb-warn-subtle);
+}
+
+.ledger-ok-line {
+    border-color: color-mix(in srgb, var(--fb-ok) 35%, transparent);
+}
+
+.ledger-critical-line {
+    border-color: color-mix(in srgb, var(--fb-critical) 35%, transparent);
+}
+
+.ledger-warn-line {
+    border-color: color-mix(in srgb, var(--fb-warn) 35%, transparent);
+}
+
+/* ── Action modals (top-up, transfer, record payment, refund) ────────────
+   The record the action is on, as one compact row above the fields. */
+.ledger-action-summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    background-color: var(--fb-subtle);
+    color: var(--fb-text);
+}
+
+.ledger-action-figures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.ledger-action-figure,
+.ledger-action-note {
+    padding: 8px 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    color: var(--fb-text);
+}
+
+.ledger-action-note {
+    margin-bottom: 12px;
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+.ledger-action-note.is-info {
+    border-color: transparent;
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-info);
+    font-size: 13px;
+}
+
+/* ── Window pages: an extension's page (virtual) in its own window ───── */
+.ledger-window-page {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    color: var(--fb-text);
+}
+
+.ledger-virtual-page {
+    max-width: 768px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+}
+
+.ledger-virtual-page-title {
+    margin: 0 0 16px;
+    color: var(--fb-text);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+/* ── Ledger wallet status badge colours ──────────────────────────────────── */
+.status-badge.frozen-status-badge > span {
+    --badge-fg: var(--fb-info);
+    --badge-bg: var(--fb-info-subtle);
+    --badge-dot: var(--fb-info-dot);
 }
 
 .status-badge.closed-status-badge > span {
-    @apply bg-gray-700 border-gray-600 text-gray-200;
-}
-
-.status-badge.closed-status-badge > span svg {
-    @apply text-gray-400;
+    --badge-fg: var(--fb-neutral);
+    --badge-bg: var(--fb-neutral-subtle);
+    --badge-dot: var(--fb-neutral-dot);
 }
 
 .general-ledger-filters .ember-basic-dropdown > .ember-power-select-trigger {
@@ -47,10 +195,15 @@
     display: none;
 }
 
+/* On the canvas the builder's cards float over the dot grid (F3): the outlet is the grid. */
+.fb-canvas .ledger-template-builder-outlet {
+    background-color: var(--fb-canvas-bg);
+}
+
 .ledger-dashboard-widget {
     animation: ledger-widget-fade-up 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
-    border-color: #e5e7eb;
-    background-color: #fff;
+    border-color: var(--fb-border);
+    background-color: var(--fb-surface);
     transition:
         border-color 180ms ease,
         box-shadow 180ms ease,
@@ -58,7 +211,7 @@
 }
 
 .ledger-dashboard-widget:hover {
-    border-color: #cbd5e1;
+    border-color: color-mix(in srgb, var(--fb-muted) 35%, var(--fb-border));
     box-shadow: 0 10px 28px -22px rgb(15 23 42 / 45%);
 }
 
@@ -80,27 +233,21 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    border-bottom: 1px solid #e5e7eb;
-    background-color: #fff;
+    border-bottom: 1px solid var(--fb-border);
+    background-color: var(--fb-surface);
     padding: 1rem;
     box-shadow: 0 1px 2px rgb(15 23 42 / 6%);
 }
 
 body[data-theme='dark'] .ledger-dashboard-page {
-    border-bottom-color: #1f2937;
-    background-color: #111827;
     box-shadow: 0 1px 2px rgb(2 6 23 / 30%);
 }
 
 .ledger-dashboard-title h1 {
-    color: #111827;
+    color: var(--fb-text);
     font-size: 1.05rem;
     font-weight: 800;
     line-height: 1.2;
-}
-
-body[data-theme='dark'] .ledger-dashboard-title h1 {
-    color: #f9fafb;
 }
 
 .ledger-dashboard-actions {
@@ -123,28 +270,19 @@ body[data-theme='dark'] .ledger-dashboard-title h1 {
     padding: 1rem;
 }
 
-body[data-theme='dark'] .ledger-dashboard-widget {
-    border-color: #374151;
-    background-color: #1f2937;
-}
-
 .ledger-widget-header {
     display: flex;
     min-height: 3.25rem;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--fb-border);
     padding: 0.75rem;
-}
-
-body[data-theme='dark'] .ledger-widget-header {
-    border-bottom-color: #374151;
 }
 
 .ledger-widget-title {
     overflow: hidden;
-    color: #111827;
+    color: var(--fb-text);
     font-size: 0.82rem;
     font-weight: 800;
     line-height: 1.2;
@@ -152,22 +290,14 @@ body[data-theme='dark'] .ledger-widget-header {
     white-space: nowrap;
 }
 
-body[data-theme='dark'] .ledger-widget-title {
-    color: #f9fafb;
-}
-
 .ledger-widget-subtitle {
     margin-top: 0.15rem;
     overflow: hidden;
-    color: #6b7280;
+    color: var(--fb-muted);
     font-size: 0.69rem;
     line-height: 1.25;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-body[data-theme='dark'] .ledger-widget-subtitle {
-    color: #9ca3af;
 }
 
 .ledger-widget-body {
@@ -185,7 +315,7 @@ body[data-theme='dark'] .ledger-widget-subtitle {
     justify-content: center;
     padding: 1rem;
     text-align: center;
-    color: #9ca3af;
+    color: var(--fb-muted);
     font-size: 0.8rem;
 }
 
@@ -196,17 +326,12 @@ body[data-theme='dark'] .ledger-widget-subtitle {
     align-items: center;
     justify-content: center;
     border-radius: 0.375rem;
-    color: #64748b;
+    color: var(--fb-muted);
 }
 
 .ledger-icon-button:hover {
-    background-color: #f1f5f9;
-    color: #334155;
-}
-
-body[data-theme='dark'] .ledger-icon-button:hover {
-    background-color: #374151;
-    color: #e5e7eb;
+    background-color: var(--fb-subtle);
+    color: var(--fb-text);
 }
 
 /* stylelint-disable no-descending-specificity */
@@ -236,6 +361,50 @@ body[data-theme='dark'] .ledger-icon-button:hover {
 
 .ledger-gateway-connections-actions button span {
     white-space: nowrap;
+}
+
+/* Invoices: the tables in the sheet, and the list's money columns. */
+td:has(> .ledger-iv-money),
+td:has(> div > .ledger-iv-money) {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.ledger-iv-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+}
+
+.ledger-iv-table th,
+.ledger-iv-table td {
+    padding: 8px 0 8px 14px;
+    border-bottom: 1px solid var(--fb-border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.ledger-iv-table th {
+    padding-top: 2px;
+    color: var(--fb-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ledger-iv-table th:first-child,
+.ledger-iv-table td:first-child {
+    padding-left: 0;
+}
+
+.ledger-iv-table .is-end {
+    text-align: right;
+}
+
+.ledger-iv-table .is-name {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .ledger-gateway-connections-panel .table-wrapper table tbody tr td,
@@ -291,8 +460,8 @@ body[data-theme='dark'] .ledger-gateway-connections-panel .next-table-wrapper ta
 }
 
 .ledger-gateway-kpi-tile .ledger-gateway-kpi-icon {
-    color: #64748b;
-    background-color: rgb(100 116 139 / 12%);
+    color: var(--fb-muted);
+    background-color: var(--fb-subtle);
 }
 
 .ledger-gateway-kpi-accent-blue {
@@ -381,36 +550,32 @@ body[data-theme='dark'] .ledger-gateway-kpi-accent-rose .ledger-gateway-kpi-icon
 }
 
 .ledger-kpi-value {
-    color: #111827;
+    color: var(--fb-text);
     font-size: 1.55rem;
     font-weight: 800;
     line-height: 1.05;
 }
 
-body[data-theme='dark'] .ledger-kpi-value {
-    color: #f9fafb;
-}
-
 .ledger-kpi-icon {
     width: 2rem;
     height: 2rem;
-    color: #64748b;
-    background-color: rgb(100 116 139 / 12%);
+    color: var(--fb-muted);
+    background-color: var(--fb-subtle);
 }
 
 .ledger-kpi-delta {
-    color: #475569;
-    background-color: rgb(100 116 139 / 12%);
+    color: var(--fb-muted);
+    background-color: var(--fb-subtle);
 }
 
 .ledger-kpi-trend-good .ledger-kpi-delta {
-    color: #047857;
-    background-color: rgb(16 185 129 / 12%);
+    color: var(--fb-ok);
+    background-color: var(--fb-ok-subtle);
 }
 
 .ledger-kpi-trend-bad .ledger-kpi-delta {
-    color: #be123c;
-    background-color: rgb(244 63 94 / 12%);
+    color: var(--fb-critical);
+    background-color: var(--fb-critical-subtle);
 }
 
 .ledger-kpi-accent-green {
@@ -490,36 +655,28 @@ body[data-theme='dark'] .ledger-kpi-value {
     display: inline-flex;
     gap: 0.15rem;
     border-radius: 0.45rem;
-    background-color: #f1f5f9;
+    background-color: var(--fb-subtle);
     padding: 0.15rem;
-}
-
-body[data-theme='dark'] .ledger-period-switcher {
-    background-color: #111827;
 }
 
 .ledger-period-switcher button {
     border-radius: 0.35rem;
     padding: 0.2rem 0.45rem;
-    color: #64748b;
+    color: var(--fb-muted);
     font-size: 0.62rem;
     font-weight: 800;
 }
 
 .ledger-period-switcher button.active {
-    background-color: #2563eb;
-    color: #fff;
+    background-color: var(--fb-accent);
+    color: var(--fb-accent-fg);
 }
 
 .ledger-progress-track {
     height: 0.45rem;
     overflow: hidden;
     border-radius: 999px;
-    background-color: #eef2f7;
-}
-
-body[data-theme='dark'] .ledger-progress-track {
-    background-color: #111827;
+    background-color: var(--fb-subtle);
 }
 
 .ledger-progress-bar {
@@ -527,7 +684,7 @@ body[data-theme='dark'] .ledger-progress-track {
     height: 100%;
     min-width: 0.35rem;
     border-radius: inherit;
-    background-color: #2563eb;
+    background-color: var(--fb-accent);
     transform-origin: left center;
 }
 
@@ -573,7 +730,7 @@ body[data-theme='dark'] .ledger-progress-track {
     justify-content: space-between;
     gap: 0.75rem;
     border-radius: 0.5rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--fb-border);
     padding: 0.65rem;
     transition:
         border-color 160ms ease,
@@ -582,18 +739,9 @@ body[data-theme='dark'] .ledger-progress-track {
 }
 
 .ledger-balance-row:hover {
-    border-color: #bfdbfe;
-    background-color: #f8fafc;
+    border-color: color-mix(in srgb, var(--fb-accent) 40%, var(--fb-border));
+    background-color: var(--fb-subtle);
     transform: translateX(2px);
-}
-
-body[data-theme='dark'] .ledger-balance-row {
-    border-color: #374151;
-}
-
-body[data-theme='dark'] .ledger-balance-row:hover {
-    border-color: #1d4ed8;
-    background-color: rgb(17 24 39 / 58%);
 }
 
 .ledger-activity-icon {
@@ -604,8 +752,8 @@ body[data-theme='dark'] .ledger-balance-row:hover {
     align-items: center;
     justify-content: center;
     border-radius: 0.45rem;
-    color: #2563eb;
-    background-color: rgb(37 99 235 / 10%);
+    color: var(--fb-accent);
+    background-color: var(--fb-info-subtle);
 }
 
 .ledger-report-grid {
@@ -624,9 +772,9 @@ body[data-theme='dark'] .ledger-balance-row:hover {
     align-items: center;
     gap: 0.65rem;
     border-radius: 0.5rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--fb-border);
     padding: 0.7rem;
-    color: #374151;
+    color: var(--fb-text);
     font-size: 0.8rem;
     font-weight: 700;
     transition:
@@ -644,21 +792,10 @@ body[data-theme='dark'] .ledger-balance-row:hover {
 }
 
 .ledger-report-link:hover {
-    border-color: #93c5fd;
-    background-color: #eff6ff;
-    color: #1d4ed8;
+    border-color: color-mix(in srgb, var(--fb-accent) 45%, var(--fb-border));
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-accent);
     transform: translateX(2px);
-}
-
-body[data-theme='dark'] .ledger-report-link {
-    border-color: #374151;
-    color: #d1d5db;
-}
-
-body[data-theme='dark'] .ledger-report-link:hover {
-    border-color: #2563eb;
-    background-color: rgb(37 99 235 / 12%);
-    color: #bfdbfe;
 }
 
 .ledger-animated-row {
@@ -763,4 +900,2399 @@ body[data-theme='dark'] .ledger-report-link:hover {
 /* Cash desk: a count that differs from what the app says (board s237, state 1). */
 .driver-cash-count-differs .form-input {
     border-color: #f87171;
+}
+
+/* ── Dialogs of invoices: a payment, orders to bill, saved charges ─────────── */
+.ledger-ie-about {
+    margin: 0;
+    color: var(--fb-muted);
+    font-size: 12.5px;
+}
+
+.ledger-ie-sum {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background-color: var(--fb-subtle);
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-ie-sum > div {
+    display: flex;
+    justify-content: space-between;
+    color: var(--fb-muted);
+}
+
+.ledger-ie-sum dt,
+.ledger-ie-sum dd {
+    margin: 0;
+    font-weight: inherit;
+}
+
+.ledger-ie-sum .is-total {
+    padding-top: 7px;
+    border-top: 1px solid var(--fb-border);
+    color: var(--fb-text);
+    font-weight: 700;
+}
+
+.ledger-ie-sum .is-over {
+    color: var(--fb-critical);
+}
+
+.ledger-ie-list {
+    max-height: 320px;
+    border: 1px solid var(--fb-border);
+    border-radius: 10px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.ledger-ie-pick,
+.ledger-ie-charge {
+    display: grid;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-ie-pick {
+    grid-template-columns: 16px minmax(0, 1.2fr) minmax(0, 1fr) 54px auto;
+    cursor: pointer;
+}
+
+.ledger-ie-charge {
+    grid-template-columns: minmax(0, 1fr) auto auto 28px;
+}
+
+.ledger-ie-pick + .ledger-ie-pick,
+.ledger-ie-charge + .ledger-ie-charge {
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-ie-pick.is-on {
+    background-color: var(--fb-info-subtle);
+}
+
+.ledger-ie-pick.is-off {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.ledger-ie-empty {
+    margin: 0;
+    padding: 24px 12px;
+    text-align: center;
+}
+
+/* The page a customer gets: paper, in light and dark. */
+.ledger-document-pane-desk {
+    container-type: inline-size;
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 0;
+    min-width: 0;
+    padding: 16px;
+    background-color: var(--fb-subtle);
+    overflow: auto;
+}
+
+.ledger-document-pane-paper {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 22px;
+    width: 720px;
+    max-width: 100%;
+    height: fit-content;
+    padding: clamp(20px, 6cqw, 44px);
+    border-radius: 4px;
+    background-color: #fff;
+    box-shadow: 0 4px 18px rgb(15 23 42 / 12%);
+    color: #0f172a;
+}
+
+.ledger-document-pane-paper.is-rendered {
+    height: 100%;
+    min-height: 600px;
+    padding: 0;
+    border: 0;
+}
+
+.ledger-paper-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+}
+
+.ledger-paper-company {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ledger-paper-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background-color: #dbeafe;
+    color: #1d4ed8;
+    font-weight: 700;
+}
+
+.ledger-paper-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: right;
+}
+
+.ledger-paper-heading {
+    font-size: 20px;
+    letter-spacing: 0.02em;
+}
+
+.ledger-paper-label,
+.ledger-paper-totals > div {
+    color: #526077;
+}
+
+.ledger-paper-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 14px;
+    font-size: 12px;
+}
+
+.ledger-paper-facts > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ledger-paper-value {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.ledger-paper-text {
+    font-size: 12px;
+}
+
+.ledger-paper-text p {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.ledger-paper-value.is-plain {
+    font-size: 12px;
+    font-weight: 400;
+    color: #0f172a;
+}
+
+.ledger-paper-lines {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+}
+
+.ledger-paper-th {
+    padding: 8px 0;
+    border-bottom: 1px solid #e3e8ef;
+    color: #526077;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.ledger-paper-cell {
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.ledger-paper-th:not(:first-child),
+.ledger-paper-cell:not(:first-child) {
+    padding-left: 10px;
+}
+
+.ledger-paper-lines .is-end {
+    text-align: right;
+}
+
+.ledger-paper-totals {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-end;
+    gap: 6px;
+    width: 240px;
+    margin: 0;
+    font-size: 12.5px;
+}
+
+.ledger-paper-totals > div {
+    display: flex;
+    justify-content: space-between;
+}
+
+.ledger-paper-totals dd {
+    margin: 0;
+    color: #0f172a;
+}
+
+.ledger-paper-totals .is-total {
+    padding-top: 8px;
+    border-top: 1px solid #e3e8ef;
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.ledger-paper-foot {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px;
+}
+
+.ledger-paper-stamp {
+    align-self: flex-end;
+    margin-top: 4px;
+    padding: 1px 8px;
+    border: 1px solid currentcolor;
+    border-radius: 5px;
+    color: #526077;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+/* ── Invoices on the canvas ──────────────────────────────────────────────
+   Five figures over the table (or the To do groups); the invoice is a sheet
+   over it, and its form a sheet with the customer's page beside it. */
+.ledger-iv-tiles {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-bottom: 1px solid var(--fb-border);
+    background-color: var(--fb-surface);
+    font-variant-numeric: tabular-nums;
+}
+
+body .ledger-iv-tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    padding: 10px 16px 11px;
+    border: 0;
+    border-right: 1px solid var(--fb-border);
+    background: none;
+    color: var(--fb-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+body .ledger-iv-tile:last-child {
+    border-right: 0;
+}
+
+body .ledger-iv-tile:hover {
+    background-color: var(--fb-subtle);
+}
+
+body .ledger-iv-tile.is-on {
+    background-color: var(--fb-info-subtle);
+}
+
+.ledger-iv-tile-label,
+.ledger-iv-tile-count {
+    overflow: hidden;
+    color: var(--fb-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-tile-amount {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-tile-more {
+    margin-left: 3px;
+    color: var(--fb-muted);
+    font-weight: 500;
+}
+
+.ledger-iv-tile.is-late .ledger-iv-tile-amount,
+.ledger-iv-late {
+    color: var(--fb-critical);
+}
+
+.ledger-iv-late {
+    font-weight: 600;
+}
+
+.ledger-iv-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ledger-iv-pill.is-info {
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-info);
+}
+
+.ledger-iv-pill.is-ok {
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+}
+
+.ledger-iv-pill.is-warn {
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+.ledger-iv-pill.is-critical {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.next-table-wrapper th.ledger-iv-money .th-inner-wrapper {
+    justify-content: flex-end;
+}
+
+/* A long number gives way to the columns after it. */
+.ledger-iv-cell {
+    display: block;
+    max-width: 119px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A tracking number fits whole. */
+.ledger-iv-cell.is-order {
+    max-width: 132px;
+}
+
+.ledger-iv-money.is-owed {
+    font-weight: 600;
+}
+
+.ledger-iv-space {
+    flex: 1 1 auto;
+}
+
+.ledger-iv-cut {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body .ledger-iv-link,
+body[data-theme] a.ledger-iv-link,
+body .ledger-iv-name {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--fb-accent);
+    font-size: inherit;
+    font-weight: 500;
+    line-height: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+body .ledger-iv-name {
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+body .ledger-iv-link:hover,
+body .ledger-iv-name:hover {
+    text-decoration: underline;
+}
+
+body .ledger-iv-button {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 8px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.next-dd-item.ledger-iv-danger,
+.ledger-iv-danger {
+    color: var(--fb-critical);
+}
+
+/* To do */
+.ledger-iv-todo {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    background-color: var(--fb-surface);
+    overflow-y: auto;
+    color: var(--fb-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    scrollbar-width: thin;
+}
+
+.ledger-iv-todo-group {
+    flex: none;
+    border-bottom: 1px solid var(--fb-border);
+}
+
+.ledger-iv-todo-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 0 16px;
+    background-color: var(--fb-subtle);
+}
+
+.ledger-iv-todo-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.ledger-iv-count {
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background-color: var(--fb-surface);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.ledger-iv-todo-row {
+    display: grid;
+    grid-template-columns: 140px minmax(90px, 1.1fr) minmax(90px, 1fr) minmax(196px, 1.4fr) 100px 210px;
+    gap: 14px;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-iv-end {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ledger-iv-todo-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.ledger-iv-todo-left {
+    margin: 0;
+    padding: 12px 16px;
+}
+
+.ledger-iv-blank {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 240px;
+    color: var(--fb-muted);
+}
+
+.ledger-iv-blank strong {
+    color: var(--fb-text);
+}
+
+/* The invoice's sheet */
+.fb-sheet.ledger-iv-sheet .fb-sheet-header {
+    min-height: 0;
+    padding: 12px 10px 4px 16px;
+    border-bottom: 0;
+}
+
+.fb-sheet.ledger-iv-sheet .fb-sheet-body,
+.fb-sheet.ledger-ic-sheet .fb-sheet-body,
+.fb-sheet.ledger-iv-sheet .resource-panel-sheet-body,
+.fb-sheet.ledger-ic-sheet .resource-panel-sheet-body {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.ledger-iv-head {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-iv-head-number {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-head-owed {
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ledger-iv,
+.ledger-iv-flyout,
+.ledger-ic {
+    color: var(--fb-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+}
+
+.ledger-iv {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ledger-iv-top {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 11px;
+    padding: 6px 16px 12px;
+    border-bottom: 1px solid var(--fb-border);
+}
+
+.ledger-iv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+}
+
+body[data-theme] .ledger-iv-actions .btn,
+body[data-theme] .ledger-iv-todo-actions .btn,
+body[data-theme] .ledger-ic-foot .btn {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ledger-iv-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ledger-iv-steps li {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-top: 6px;
+    border-top: 2px solid var(--fb-border);
+    font-size: 12.5px;
+}
+
+.ledger-iv-steps li > .ledger-iv-step-note {
+    min-height: 1.4em;
+    overflow: hidden;
+    color: var(--fb-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-steps .is-next strong {
+    color: var(--fb-muted);
+}
+
+.ledger-iv-steps .is-done {
+    border-top-color: var(--fb-ok-dot, var(--fb-ok));
+}
+
+.ledger-iv-steps .is-now {
+    border-top-color: var(--fb-accent);
+}
+
+.ledger-iv-steps .is-late {
+    border-top-color: var(--fb-critical-dot, var(--fb-critical));
+}
+
+.ledger-iv-steps .is-late strong {
+    color: var(--fb-critical);
+}
+
+.ledger-iv-launch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+body .ledger-iv-launcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 8px;
+    background: none;
+    color: var(--fb-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+body .ledger-iv-launcher:hover {
+    background-color: var(--fb-subtle);
+}
+
+body .ledger-iv-launcher.is-on {
+    border-color: var(--fb-accent);
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-accent);
+}
+
+.ledger-iv-body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) 236px;
+    gap: 20px;
+    align-content: start;
+    align-items: start;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.ledger-iv-main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.ledger-iv-side,
+.ledger-iv-fly {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ledger-iv-fly {
+    padding: 14px;
+}
+
+.ledger-iv-main h3,
+.ledger-iv-card h3,
+.ledger-ic h3 {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
+    color: var(--fb-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ledger-iv-main p {
+    margin: 0;
+}
+
+.ledger-iv-main .is-text {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.ledger-iv-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: 10px;
+}
+
+.ledger-iv-card > .ledger-muted {
+    overflow-wrap: anywhere;
+}
+
+body .ledger-iv-card > .ledger-iv-link {
+    margin-top: 2px;
+}
+
+.ledger-iv-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+}
+
+.ledger-iv-facts > div,
+.ledger-iv-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ledger-iv-facts dt,
+.ledger-iv-totals dt {
+    flex: none;
+    color: var(--fb-muted);
+    font-weight: 400;
+}
+
+.ledger-iv-facts dd,
+.ledger-iv-totals dd {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-iv-totals {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 250px;
+    max-width: 100%;
+    margin: 10px 0 0 auto;
+}
+
+.ledger-iv-totals.is-wide {
+    width: 100%;
+    margin: 0 0 4px;
+}
+
+.ledger-iv-totals .is-owed dt {
+    color: var(--fb-text);
+    font-weight: 700;
+}
+
+.ledger-iv-totals .is-owed {
+    margin-top: 3px;
+    padding-top: 8px;
+    border-top: 1px solid var(--fb-border);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.ledger-iv-alert {
+    display: flex;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: 10px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-text);
+}
+
+.ledger-iv-alert > svg {
+    flex: none;
+    margin-top: 3px;
+}
+
+.ledger-iv-alert p {
+    margin: 1px 0 0;
+}
+
+.ledger-iv-alert.is-warn {
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+.ledger-iv-alert.is-critical {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+body .ledger-iv-alert-link {
+    margin-top: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.ledger-iv-activity {
+    gap: 14px;
+    margin: 0;
+    list-style: none;
+}
+
+.ledger-iv-activity li {
+    display: flex;
+    gap: 10px;
+}
+
+.ledger-iv-activity i {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 99px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
+}
+
+.ledger-iv-activity div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ledger-iv-activity small {
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+body[data-theme] .ledger-iv-flyout .fb-flyout-body.is-desk {
+    display: flex;
+    background-color: var(--fb-subtle);
+}
+
+/* Correct this invoice */
+.ledger-iv-correct {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ledger-iv-correct > p {
+    margin: 0 0 6px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+body .ledger-iv-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--fb-border);
+    border-radius: 10px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+body .ledger-iv-choice:hover {
+    border-color: var(--fb-accent);
+    background-color: var(--fb-info-subtle);
+}
+
+.ledger-iv-choice > svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--fb-muted);
+}
+
+.ledger-iv-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ledger-iv-choice small {
+    color: var(--fb-muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+/* The email an invoice goes out with */
+.ledger-ie {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+}
+
+.ledger-ie-field {
+    display: block;
+}
+
+.ledger-ie-label {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+body .ledger-ie textarea.form-input {
+    height: auto;
+    min-height: 168px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+body[data-theme] .ledger-ie input.form-input.is-invalid,
+body[data-theme]:has(.fb-canvas) .ledger-ie input.form-input.is-invalid:not([type='checkbox'], [type='radio']) {
+    border-color: var(--fb-critical);
+}
+
+.ledger-ie-problem {
+    margin: -7px 0 0;
+    color: var(--fb-critical);
+    font-size: 12px;
+}
+
+body .ledger-ie-add {
+    align-self: flex-start;
+    margin-top: -4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fb-accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+body .ledger-ie-add:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: 2px;
+}
+
+.ledger-ie-check,
+.ledger-ie-switch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--fb-text);
+}
+
+.ledger-ie-switch small {
+    display: block;
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+/* The test stands apart from what sends it for real. */
+.ledger-ie-modal .modal-footer-actions {
+    width: 100%;
+    justify-content: flex-end;
+}
+
+.ledger-ie-modal .modal-footer-actions > .ledger-ie-test {
+    order: -1;
+    margin-right: auto;
+    margin-left: 0;
+}
+
+/* Writing an invoice */
+.ledger-ic-adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+}
+
+.ledger-ic {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ledger-ic-form {
+    display: flex;
+    flex: 1 1 58%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.ledger-ic-scroll {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.ledger-ic-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ledger-ic-grid.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ledger-ic-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.ledger-ic-field > small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-ic-label {
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.ledger-ic-label em {
+    margin-left: 4px;
+    color: var(--fb-muted);
+    font-style: normal;
+    font-weight: 400;
+}
+
+.ledger-ic-field textarea {
+    min-height: 68px;
+    resize: vertical;
+}
+
+.ledger-ic-line {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) 58px 104px 64px 96px 28px;
+    gap: 7px;
+    align-items: center;
+    margin-bottom: 7px;
+}
+
+.ledger-ic-line.is-head {
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ledger-ic-line .is-end {
+    text-align: right;
+}
+
+.ledger-ic-line input {
+    min-width: 0;
+}
+
+.ledger-ic-field .date-picker-container,
+.ledger-ic-field .date-picker-container input {
+    width: 100%;
+    max-width: none;
+}
+
+/* The invoice has one currency, named under More: its lines leave the flag out. */
+body[data-theme]:has(.fb-canvas) .ledger-ic-line .ui-money-input > div > .ui-money-input-prefix {
+    display: none;
+}
+
+body[data-theme]:has(.fb-canvas) .ledger-ic-line .ui-money-input > div > input.form-input {
+    width: 100%;
+    border-radius: 8px;
+}
+
+.ledger-ic-line input[type='number'] {
+    appearance: textfield;
+}
+
+body[data-theme] .ledger-ic-line .is-bad {
+    border-color: var(--fb-critical);
+}
+
+.ledger-ic-amount {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body .ledger-ic-remove {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--fb-muted);
+    cursor: pointer;
+}
+
+body .ledger-ic-remove:hover {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.ledger-ic-lines .ledger-iv-late {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+body .ledger-ic-foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-surface);
+}
+
+.ledger-ic-foot .ledger-ic-foot-total {
+    font-size: 16px;
+}
+
+.ledger-ic-preview {
+    display: flex;
+    flex: 1 1 42%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--fb-border);
+    background-color: var(--fb-subtle);
+}
+
+.ledger-ic-preview > header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 42px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--fb-border);
+    background-color: var(--fb-surface);
+}
+
+.ledger-ic-preview h3 {
+    margin: 0;
+    white-space: nowrap;
+}
+
+body .ledger-ic-peek {
+    display: none;
+}
+
+body .ledger-iv-tile:focus-visible,
+body .ledger-iv-launcher:focus-visible,
+body .ledger-iv-choice:focus-visible,
+body .ledger-iv-link:focus-visible,
+body .ledger-iv-name:focus-visible,
+body .ledger-iv-alert-link:focus-visible,
+body .ledger-ic-remove:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: -2px;
+}
+
+/* Too narrow for both: the page is a press away. */
+@media (width <= 1023px) {
+    .ledger-ic-preview,
+    .ledger-ic.is-previewing .ledger-ic-form {
+        display: none;
+    }
+
+    .ledger-ic.is-previewing .ledger-ic-preview {
+        display: flex;
+        border-left: 0;
+    }
+
+    body .ledger-ic-peek {
+        display: block;
+    }
+
+    .ledger-iv-todo-row {
+        grid-template-columns: 130px minmax(0, 1fr) 100px;
+        padding: 9px 16px;
+    }
+
+    .ledger-iv-todo-row > :nth-child(3) {
+        display: none;
+    }
+
+    .ledger-iv-todo-row > :nth-child(5) {
+        grid-row: 1;
+        grid-column: 3;
+    }
+
+    .ledger-iv-todo-row > :nth-child(4) {
+        grid-column: 1 / 3;
+    }
+
+    .ledger-iv-todo-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (width <= 767px) {
+    /* The number keeps its line; what is owed goes under it. */
+    .ledger-iv-head {
+        flex-wrap: wrap;
+        gap: 2px 8px;
+    }
+
+    .ledger-iv-head > .ledger-iv-space {
+        flex-basis: 100%;
+    }
+
+    .ledger-iv-tiles {
+        display: flex;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    body .ledger-iv-tile {
+        flex: 0 0 150px;
+    }
+
+    .ledger-iv-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ledger-ic-grid,
+    .ledger-ic-grid.is-three {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ledger-ic-line {
+        grid-template-columns: 62px minmax(0, 1fr) 70px 28px;
+    }
+
+    .ledger-ic-line.is-head {
+        display: none;
+    }
+
+    .ledger-ic-line > :first-child {
+        grid-column: 1 / -1;
+    }
+
+    .ledger-ic-line .ledger-ic-amount {
+        display: none;
+    }
+
+    .ledger-ic-foot {
+        flex-wrap: wrap;
+    }
+}
+
+/* H6: the statements on the canvas, one card: tabs, period and currency in a
+   56px header, then the statement as a table of the period, the comparison
+   period and the change. */
+.ledger-statement {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--fb-border);
+    border-radius: 16px;
+    background-color: var(--fb-surface);
+    box-shadow: var(--fb-shadow-pane);
+    color: var(--fb-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-statement-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    height: 56px;
+    padding: 0 16px 0 18px;
+    border-bottom: 1px solid var(--fb-border);
+}
+
+.ledger-statement-tabs {
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--fb-border);
+    border-radius: 10px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    /* A narrow window scrolls the tabs: a soft shadow at an edge says more are there. */
+    background:
+        linear-gradient(to right, var(--fb-subtle) 40%, transparent) left center / 28px 100% no-repeat local,
+        linear-gradient(to left, var(--fb-subtle) 40%, transparent) right center / 28px 100% no-repeat local,
+        linear-gradient(to right, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) left center / 12px 100% no-repeat scroll,
+        linear-gradient(to left, color-mix(in srgb, var(--fb-muted) 30%, transparent), transparent) right center / 12px 100% no-repeat scroll,
+        var(--fb-subtle);
+}
+
+.ledger-statement-tab {
+    flex: none;
+    padding: 6px 10px;
+    border-radius: 7px;
+    color: var(--fb-muted);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.ledger-statement-tab:hover {
+    color: var(--fb-text);
+}
+
+.ledger-statement-tab.is-active {
+    background-color: var(--fb-surface);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 12%);
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+.ledger-statement-spacer {
+    flex: 1;
+}
+
+.ledger-statement-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: 9px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ledger-statement-button.is-period {
+    font-weight: 600;
+}
+
+.ledger-statement-button.is-static {
+    cursor: default;
+}
+
+.ledger-statement-muted {
+    color: var(--fb-muted);
+    font-weight: 400;
+}
+
+body.fleetbase-console .ember-basic-dropdown-content.ledger-statement-popover {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 340px;
+    margin-top: 6px;
+    padding: 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 16px;
+    background-color: var(--fb-surface);
+    box-shadow: var(--fb-shadow-sheet);
+    color: var(--fb-text);
+    font-size: 13px;
+}
+
+.ledger-statement-presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+}
+
+.ledger-statement-preset {
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fb-text);
+    text-align: left;
+}
+
+.ledger-statement-preset:hover {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-statement-preset.is-selected {
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+    font-weight: 600;
+}
+
+.ledger-statement-compare {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 4px 2px;
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-statement-heading {
+    color: var(--fb-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ledger-statement-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ledger-statement-chip {
+    padding: 5px 10px;
+    border: 1px solid var(--fb-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--fb-text);
+}
+
+.ledger-statement-chip.is-selected {
+    border-color: transparent;
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+    font-weight: 600;
+}
+
+.ledger-statement-body {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 0;
+    overflow-y: auto;
+}
+
+.ledger-statement-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 80px 0;
+    color: var(--fb-muted);
+}
+
+.ledger-statement-link {
+    border: 0;
+    background: transparent;
+    color: var(--fb-accent);
+    font-weight: 600;
+}
+
+.ledger-statement-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 170px;
+    gap: 12px;
+    align-items: center;
+    height: 36px;
+    padding: 0 24px;
+}
+
+.ledger-statement-table.has-comparison .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 170px 170px 110px;
+}
+
+.ledger-statement-row.is-head,
+.ledger-statement-row.is-section {
+    color: var(--fb-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ledger-statement-row.is-section {
+    height: 34px;
+}
+
+.ledger-statement-account {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-statement-row.is-line .ledger-statement-account {
+    padding-left: 22px;
+}
+
+.ledger-statement-row.is-subtotal {
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-subtle);
+    font-weight: 700;
+}
+
+.ledger-statement-row.is-total {
+    height: 48px;
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-ok-subtle);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* A balance sheet or trial balance that does not balance: the total band
+   carries the critical tint (with its figures) instead of the green one. */
+.ledger-statement-row.is-total.is-bad {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.ledger-statement-code {
+    margin-left: 6px;
+    color: var(--fb-muted);
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.ledger-statement-row .is-amount {
+    text-align: right;
+}
+
+.ledger-statement-row .is-change.is-good {
+    color: var(--fb-ok);
+}
+
+.ledger-statement-row .is-change.is-bad {
+    color: var(--fb-critical);
+}
+
+.ledger-statement-row .is-change.is-neutral {
+    color: var(--fb-muted);
+}
+
+/* The report window (Report::Frame): in a window the frame is the card, so
+   the statement drops its own border, corners and shadow. */
+.fb-window-body .ledger-statement {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.ledger-statement-button.is-icon {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+    color: var(--fb-muted);
+}
+
+.ledger-statement-button.is-icon:hover {
+    color: var(--fb-text);
+}
+
+.ledger-statement-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ledger-statement-pill.is-ok {
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+}
+
+.ledger-statement-pill.is-warn {
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+.ledger-statement-pill.is-bad {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.ledger-statement-custom {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ledger-statement-date {
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 8px);
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 12px;
+    color-scheme: light dark;
+}
+
+.ledger-statement-custom .ledger-statement-date {
+    flex: 1;
+}
+
+.ledger-statement-date:focus {
+    border-color: var(--fb-focus);
+    outline: none;
+}
+
+.ledger-statement-chip.is-apply:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.ledger-statement-select {
+    flex: none;
+    padding-right: 28px;
+    background-image: none;
+    appearance: auto;
+    font-size: 13px;
+}
+
+/* Further tables in the same report sit a gap apart. */
+.ledger-statement-table + .ledger-statement-table {
+    margin-top: 16px;
+}
+
+.ledger-statement-table.is-cols-3 .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 110px 170px;
+}
+
+.ledger-statement-table.is-cols-4 .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 130px 150px 150px;
+}
+
+.ledger-statement-table.is-cols-5 .ledger-statement-row {
+    grid-template-columns: 130px minmax(0, 1fr) 110px 130px 150px;
+}
+
+.ledger-statement-table.is-cols-5n .ledger-statement-row {
+    grid-template-columns: minmax(0, 1fr) 150px 80px 150px 80px;
+}
+
+.ledger-statement-table.is-entries .ledger-statement-row {
+    grid-template-columns: 100px 120px minmax(0, 1fr) 120px 120px 130px;
+}
+
+.ledger-statement-row.is-line.is-flat .ledger-statement-account {
+    padding-left: 0;
+}
+
+.ledger-statement-row.is-empty {
+    grid-template-columns: minmax(0, 1fr);
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+.ledger-statement-row.is-empty > span {
+    padding-left: 22px;
+}
+
+.ledger-statement-row .is-amount.is-good {
+    color: var(--fb-ok);
+}
+
+.ledger-statement-row .is-amount.is-bad,
+.ledger-statement-figure.is-bad {
+    color: var(--fb-critical);
+}
+
+.ledger-statement-mono {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+}
+
+.ledger-statement .is-capitalized {
+    text-transform: capitalize;
+}
+
+/* AR aging: the outstanding total and each bucket, above the invoices. */
+.ledger-statement-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    padding: 8px 24px 16px;
+}
+
+.ledger-statement-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-card, 12px);
+}
+
+.ledger-statement-tile.is-total {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-statement-figure {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+/* General ledger: an account per row, its entries below it when open. */
+.ledger-statement-book + .ledger-statement-book {
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-statement-row.is-account {
+    width: 100%;
+    height: 44px;
+    grid-template-columns: minmax(0, 1fr) 110px 170px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ledger-statement-row.is-account:hover {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-statement-row.is-account .ledger-statement-muted {
+    font-weight: 400;
+}
+
+.ledger-statement-chevron {
+    width: 14px;
+    margin-right: 6px;
+    color: var(--fb-muted);
+}
+
+.ledger-statement-book.is-open {
+    padding-bottom: 8px;
+}
+
+.ledger-statement-book .ledger-statement-table.is-entries {
+    font-size: 12px;
+}
+
+.ledger-statement-book .ledger-statement-table.is-entries .ledger-statement-row {
+    height: 32px;
+    padding-left: 44px;
+}
+
+/* ── KPI tiles on the canvas dashboard (C2_Dashboard) ────────────────────
+   As the home dashboard's other tiles: a card washed blue in the corner,
+   green or rose when the period's trend is good or bad, a 10px label with a
+   small grey icon (no chip) and a 24px figure. */
+.fb-dashboard-canvas .ledger-dashboard-widget.ledger-kpi-tile,
+.fb-dashboard-canvas .ledger-dashboard-widget.ledger-kpi-tile:hover {
+    border: 1px solid var(--fb-border);
+    border-radius: inherit;
+    background-color: var(--fb-surface);
+    background-image: linear-gradient(135deg, rgb(52 133 226 / 5%) 0%, rgb(52 133 226 / 0%) 65%);
+    box-shadow: none;
+    transform: none;
+}
+
+body[data-theme='dark'] .fb-dashboard-canvas .ledger-dashboard-widget.ledger-kpi-tile,
+body[data-theme='dark'] .fb-dashboard-canvas .ledger-dashboard-widget.ledger-kpi-tile:hover {
+    background-image: linear-gradient(135deg, rgb(52 133 226 / 10%) 0%, rgb(52 133 226 / 0%) 65%);
+}
+
+body[data-theme='dark'] .fb-dashboard-canvas .ledger-dashboard-widget.ledger-kpi-tile.ledger-kpi-trend-good {
+    border-color: rgb(16 185 129 / 40%);
+    background-image: linear-gradient(135deg, rgb(16 185 129 / 12%) 0%, rgb(16 185 129 / 0%) 60%);
+}
+
+body[data-theme='dark'] .fb-dashboard-canvas .ledger-dashboard-widget.ledger-kpi-tile.ledger-kpi-trend-bad {
+    border-color: rgb(244 63 94 / 40%);
+    background-image: linear-gradient(135deg, rgb(244 63 94 / 12%) 0%, rgb(244 63 94 / 0%) 60%);
+}
+
+.fb-dashboard-canvas .ledger-kpi-tile > .flex {
+    padding: 8px 10px 10px;
+}
+
+.fb-dashboard-canvas .ledger-kpi-tile .ledger-kpi-icon {
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    color: var(--fb-muted);
+    background: none;
+    font-size: 11px;
+}
+
+.fb-dashboard-canvas .ledger-kpi-value,
+body[data-theme='dark'] .fb-dashboard-canvas .ledger-kpi-value {
+    margin-top: 4px;
+    color: var(--fb-text);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.fb-dashboard-canvas .grid-stack-item-content:has(.ledger-kpi-tile) {
+    transition: transform 180ms ease-out;
+}
+
+.fb-dashboard-canvas .grid-stack-item-content:has(.ledger-kpi-tile:hover) {
+    transform: translateY(-1px);
+}
+
+/* ── Credit notes ─────────────────────────────────────────────────────────
+   The list on an invoice (in its panel and under its document on the canvas),
+   one note opened to its lines, and the form that issues one. */
+.ledger-credit-notes {
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 13px;
+    overflow: hidden;
+}
+
+.ledger-credit-notes-in-panel .ledger-credit-notes {
+    margin: 12px;
+}
+
+.ledger-credit-notes-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 12px;
+}
+
+.ledger-credit-notes-space {
+    flex: 1 1 auto;
+}
+
+.ledger-credit-notes-empty {
+    margin: 0;
+    padding: 10px 12px;
+    border-top: 1px solid var(--fb-border);
+    font-size: 12px;
+}
+
+.ledger-credit-note-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 12px;
+    border: 0;
+    border-top: 1px solid var(--fb-border);
+    background-color: transparent;
+    color: inherit;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ledger-credit-note-row:hover,
+.ledger-credit-note-row[aria-expanded='true'] {
+    background-color: var(--fb-subtle);
+}
+
+.ledger-credit-note-number {
+    font-family: var(--fb-font-mono, ui-monospace, monospace);
+    font-weight: 600;
+}
+
+.ledger-credit-note-body {
+    padding: 8px 12px 12px;
+    border-top: 1px solid var(--fb-border);
+    background-color: var(--fb-subtle);
+}
+
+.ledger-credit-note-lines {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.ledger-credit-note-cell {
+    padding: 4px 6px 4px 0;
+    white-space: nowrap;
+}
+
+.ledger-credit-note-cell.is-name {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ledger-credit-note-cell.is-end {
+    padding-left: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-credit-note-facts {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0;
+    font-size: 12px;
+}
+
+.ledger-credit-note-facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ledger-credit-note-fact-name {
+    color: var(--fb-muted);
+}
+
+.ledger-credit-note-fact-value {
+    margin: 0;
+    text-align: right;
+}
+
+.ledger-credit-lines {
+    margin-bottom: 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: var(--fb-radius-control, 10px);
+    color: var(--fb-text);
+    font-size: 13px;
+}
+
+.ledger-credit-lines-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    color: var(--fb-muted);
+    font-size: 12px;
+}
+
+.ledger-credit-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 84px minmax(90px, auto);
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--fb-border);
+    white-space: nowrap;
+}
+
+.ledger-credit-line-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+body .ledger-credit-line-quantity {
+    width: 84px;
+    text-align: right;
+}
+
+.ledger-credit-line-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-credit-other {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 8px;
+}
+
+.ledger-action-note.is-warn {
+    border-color: transparent;
+    background-color: var(--fb-warn-subtle);
+    color: var(--fb-warn);
+}
+
+/* ── Ledger on a Pallet sales order ───────────────────────────────────────
+   Invoices and credit notes in the card Pallet draws in the order's invoice
+   slot. The card, its head and its badges are Pallet's own (pk-*). */
+.ledger-pk-row {
+    display: grid;
+    gap: 2px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--fb-border);
+}
+
+.ledger-pk-row.is-void {
+    opacity: 0.6;
+}
+
+.ledger-pk-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.ledger-pk-sub {
+    padding: 8px 14px 6px;
+    border-top: 1px solid var(--fb-border);
+    color: var(--fb-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.ledger-iv-alert.is-info {
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-info);
+}
+
+/* ── What each customer owes, by age ───────────────────────────────────────── */
+.ledger-ag {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ledger-ag-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--fb-border);
+}
+
+body .ledger-ag-bar .form-input {
+    width: 260px;
+    max-width: 60%;
+}
+
+.ledger-ag-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.ledger-ag-table {
+    width: 100%;
+    min-width: 860px;
+    border-collapse: collapse;
+}
+
+.ledger-ag-cell {
+    height: 44px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--fb-border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.ledger-ag-cell.is-head {
+    position: sticky;
+    top: 0;
+    height: 34px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ledger-ag-cell:first-child {
+    padding-left: 16px;
+}
+
+.ledger-ag-cell.is-end {
+    text-align: right;
+}
+
+.ledger-ag-cell.is-name {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ledger-ag-cell.is-total {
+    font-weight: 700;
+}
+
+/* ── The page a customer opens ─────────────────────────────────────────────── */
+.ledger-cp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-height: 100vh;
+    padding: 32px 16px 48px;
+    background-color: var(--fb-subtle);
+    color: var(--fb-text);
+    font-size: 13.5px;
+}
+
+.ledger-cp > * {
+    width: 100%;
+    max-width: 720px;
+}
+
+.ledger-cp-card {
+    padding: 16px 20px;
+    border: 1px solid var(--fb-border);
+    border-radius: 14px;
+    background-color: var(--fb-surface);
+}
+
+.ledger-cp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ledger-cp-head h1 {
+    margin: 2px 0 0;
+    color: var(--fb-text);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.ledger-cp-head h1.is-done {
+    color: var(--fb-ok);
+}
+
+.ledger-cp-muted {
+    color: var(--fb-muted);
+    font-size: 12.5px;
+}
+
+.ledger-cp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+body .ledger-cp-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--fb-border);
+    border-radius: 9px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+body .ledger-cp-button.is-primary {
+    border-color: var(--fb-accent);
+    background-color: var(--fb-accent);
+    color: var(--fb-accent-fg);
+}
+
+body .ledger-cp-button:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: 2px;
+}
+
+body .ledger-cp-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+body .ledger-cp-button:hover:not(:disabled) {
+    background-color: var(--fb-subtle);
+}
+
+body .ledger-cp-button.is-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.ledger-cp-note {
+    display: flex;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background-color: var(--fb-info-subtle);
+    color: var(--fb-info);
+}
+
+.ledger-cp-note p {
+    margin: 0;
+}
+
+.ledger-cp-note > svg {
+    margin-top: 3px;
+}
+
+.ledger-cp-note.is-ok {
+    background-color: var(--fb-ok-subtle);
+    color: var(--fb-ok);
+}
+
+.ledger-cp-note.is-critical {
+    background-color: var(--fb-critical-subtle);
+    color: var(--fb-critical);
+}
+
+.ledger-cp-pay {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.ledger-cp-pay h2 {
+    margin: 0;
+    color: var(--fb-text);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.ledger-cp-ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+}
+
+body .ledger-cp-way {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--fb-border);
+    border-radius: 11px;
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+body .ledger-cp-way:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: 2px;
+}
+
+body .ledger-cp-way[aria-checked='true'] {
+    border-color: var(--fb-accent);
+    box-shadow: inset 0 0 0 1px var(--fb-accent);
+}
+
+.ledger-cp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    font-weight: 600;
+}
+
+.ledger-cp-paper {
+    container-type: inline-size;
+}
+
+.ledger-cp-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 260px;
+    text-align: center;
+}
+
+.ledger-cp-state.is-small {
+    min-height: 80px;
+}
+
+@media (width <= 640px) {
+    .ledger-ie .ledger-ic-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ledger-ie-pick {
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        padding: 8px 12px;
+    }
+
+    .ledger-ie-pick > :nth-child(3) {
+        grid-row: 2;
+        grid-column: 2;
+    }
+
+    .ledger-ie-pick > :nth-child(4) {
+        grid-row: 2;
+        grid-column: 3;
+        text-align: right;
+    }
+
+    .ledger-ie-pick > :nth-child(5) {
+        grid-row: 1;
+        grid-column: 3;
+    }
 }

@@ -58,11 +58,15 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
         |
         | GET  /ledger/public/invoices/{public_id}
         | GET  /ledger/public/invoices/{public_id}/gateways
+        | GET  /ledger/public/invoices/{public_id}/pdf
+        | GET  /ledger/public/invoices/{public_id}/credit-notes/{number}/pdf
         | POST /ledger/public/invoices/{public_id}/pay
         */
         $router->prefix('public')->namespace('Public')->middleware([Fleetbase\Http\Middleware\LogApiRequests::class])->group(function ($router) {
             $router->get('invoices/{public_id}', 'PublicInvoiceController@show');
             $router->get('invoices/{public_id}/gateways', 'PublicInvoiceController@gateways');
+            $router->get('invoices/{public_id}/pdf', 'PublicInvoiceController@pdf');
+            $router->get('invoices/{public_id}/credit-notes/{number}/pdf', 'PublicInvoiceController@creditNotePdf');
             $router->post('invoices/{public_id}/pay', 'PublicInvoiceController@pay');
             $router->get('refunds/{refund_id}', 'PublicInvoiceController@refund');
         });
@@ -121,6 +125,19 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                 $router->fleetbaseRoutes(
                                     'invoices',
                                     function ($router, $controller) {
+                                        $router->get('summary', $controller('summary'));
+                                        $router->get('orders-to-bill', 'InvoiceBillingController@ordersToBill');
+                                        $router->post('bill-orders', 'InvoiceBillingController@billOrders');
+                                        $router->post('not-billable', 'InvoiceBillingController@notBillable');
+                                        $router->post('send-several', 'InvoiceBillingController@sendSeveral');
+                                        $router->post('pdf-several', 'InvoiceBillingController@pdfSeveral');
+                                        $router->post('send-statement', 'InvoiceBillingController@sendStatement');
+                                        $router->get('aging', 'InvoiceBillingController@aging');
+                                        $router->get('saved-charges', 'InvoiceBillingController@savedCharges');
+                                        $router->post('saved-charges', 'InvoiceBillingController@saveCharges');
+                                        $router->post('{id}/send-receipt', 'InvoiceBillingController@sendReceipt');
+                                        $router->get('{id}/kept-credit', 'InvoiceBillingController@keptCredit');
+                                        $router->post('{id}/use-credit', 'InvoiceBillingController@useCredit');
                                         $router->post('create-from-order', $controller('createFromOrder'));
                                         $router->post('{id}/record-payment', $controller('recordPayment'));
                                         $router->get('{id}/refund-options', $controller('refundOptions'));
@@ -128,6 +145,7 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                         $router->post('{id}/refunds/{gatewayTransactionId}/send-refund-uri', $controller('sendRefundUri'));
                                         $router->post('{id}/refunds/{gatewayTransactionId}/verify-status', $controller('verifyRefundStatus'));
                                         $router->get('{id}/transactions', $controller('transactions'));
+                                        $router->get('{id}/activity', $controller('activity'));
                                         $router->post('{id}/mark-as-sent', $controller('markAsSent'));
                                         $router->post('{id}/void', $controller('void'));
                                         $router->post('{id}/send', $controller('send'));
@@ -135,6 +153,24 @@ Route::prefix(config('ledger.api.routing.prefix', 'ledger'))->namespace('Fleetba
                                         $router->post('{id}/render-pdf', $controller('renderPdf'));
                                     }
                                 );
+
+                                // ----------------------------------------------------------------
+                                // Credit notes (part of an invoice: its permissions guard them)
+                                // ----------------------------------------------------------------
+                                $router->get('invoices/{id}/credit-notes', 'CreditNoteController@forInvoice');
+                                $router->post('invoices/{id}/credit-notes', 'CreditNoteController@issue');
+                                $router->get('credit-notes/{id}/pdf', 'CreditNoteController@pdf');
+                                $router->get('credit-notes/{id}', 'CreditNoteController@show');
+                                $router->post('credit-notes/{id}/refund', 'CreditNoteController@retryRefund');
+
+                                // ----------------------------------------------------------------
+                                // Pallet sales orders (answers only where Pallet is installed)
+                                // ----------------------------------------------------------------
+                                $router->get('pallet/sales-orders/{id}', 'PalletController@salesOrder');
+                                $router->post('pallet/sales-orders/{id}/invoice', 'PalletController@invoiceSalesOrder');
+
+                                // A customer's invoices at a glance, for their details in Fleet-Ops
+                                $router->get('invoices/customer/{customer}/summary', 'CustomerInvoiceSummaryController@show');
 
                                 // ----------------------------------------------------------------
                                 // Journal Entries

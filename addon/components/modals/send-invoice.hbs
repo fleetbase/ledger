@@ -1,0 +1,83 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    {{#let this.email as |email|}}
+        <div class="modal-body-container ledger-ie" data-test-send-invoice>
+            {{#if email.error}}
+                <div class="ledger-iv-alert is-critical" role="alert" data-test-send-error>
+                    <FaIcon @icon="triangle-exclamation" @size="sm" aria-hidden="true" />
+                    <div>
+                        <strong>{{t "invoice.email.not-sent"}}</strong>
+                        <p>{{email.error}}</p>
+                    </div>
+                </div>
+            {{/if}}
+
+            <label class="ledger-ie-field">
+                <span class="ledger-ie-label">{{t "invoice.email.to"}}</span>
+                <input
+                    type="email"
+                    class="w-full form-input {{if email.isBadTo 'is-invalid'}}"
+                    value={{email.to}}
+                    placeholder="name@company.com"
+                    aria-invalid={{if email.isBadTo "true" "false"}}
+                    data-test-send-to
+                    {{did-insert (fn this.focus (not email.hadAddress))}}
+                    {{on "input" (fn this.write "to")}}
+                />
+            </label>
+            {{#if email.isBadTo}}
+                <p class="ledger-ie-problem" role="alert"><FaIcon @icon="triangle-exclamation" @size="xs" aria-hidden="true" /> {{t "invoice.email.bad-address"}}</p>
+            {{else if (and (not email.hadAddress) (not email.to))}}
+                <p class="ledger-ie-problem"><FaIcon @icon="triangle-exclamation" @size="xs" aria-hidden="true" /> {{t "invoice.sheet.no-email-title" customer=@options.customerName}}</p>
+            {{/if}}
+
+            {{#if email.hasCc}}
+                <label class="ledger-ie-field">
+                    <span class="ledger-ie-label">{{t "invoice.email.cc"}}</span>
+                    <input
+                        type="text"
+                        class="w-full form-input {{if email.isBadCc 'is-invalid'}}"
+                        value={{email.cc}}
+                        placeholder={{t "invoice.email.cc-placeholder"}}
+                        aria-invalid={{if email.isBadCc "true" "false"}}
+                        data-test-send-cc
+                        {{did-insert (fn this.focus true)}}
+                        {{on "input" (fn this.write "cc")}}
+                    />
+                </label>
+                {{#if email.isBadCc}}
+                    <p class="ledger-ie-problem" role="alert"><FaIcon @icon="triangle-exclamation" @size="xs" aria-hidden="true" /> {{t "invoice.email.bad-cc"}}</p>
+                {{/if}}
+            {{else}}
+                <button type="button" class="ledger-ie-add" data-test-send-add-cc {{on "click" this.addCc}}>{{t "invoice.email.add-cc"}}</button>
+            {{/if}}
+
+            {{#if @options.canSaveAddress}}
+                <label class="ledger-ie-check">
+                    <input type="checkbox" class="fleetbase-checkbox form-checkbox" checked={{email.savesAddress}} data-test-send-save {{on "change" this.toggleSavesAddress}} />
+                    <span>{{t "invoice.email.save-address" customer=@options.customerName}}</span>
+                </label>
+            {{/if}}
+
+            <label class="ledger-ie-field">
+                <span class="ledger-ie-label">{{t "invoice.email.subject-label"}}</span>
+                <input type="text" class="w-full form-input" maxlength="200" value={{email.subject}} data-test-send-subject {{on "input" (fn this.write "subject")}} />
+            </label>
+
+            <label class="ledger-ie-field">
+                <span class="ledger-ie-label">{{t "invoice.email.message-label"}}</span>
+                <textarea class="w-full form-input" rows="8" maxlength="5000" data-test-send-message {{on "input" (fn this.write "message")}}>{{email.message}}</textarea>
+            </label>
+
+            <div class="ledger-ie-switch">
+                <Toggle @isToggled={{email.attachPdf}} @onToggle={{fn this.turn "attachPdf"}} aria-label={{t "invoice.email.attach"}} />
+                <span>{{t "invoice.email.attach"}}</span>
+            </div>
+            {{#if email.canRemind}}
+                <div class="ledger-ie-switch" data-test-send-remind>
+                    <Toggle @isToggled={{email.reminds}} @onToggle={{this.turnReminds}} aria-label={{t "invoice.email.remind"}} />
+                    <span>{{t "invoice.email.remind"}}<small>{{t "invoice.email.remind-when"}}</small></span>
+                </div>
+            {{/if}}
+        </div>
+    {{/let}}
+</Modal::Default>

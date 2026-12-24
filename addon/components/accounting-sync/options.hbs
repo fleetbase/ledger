@@ -1,50 +1,44 @@
-<div class="space-y-4" ...attributes>
-    <ContentPanel @title={{t "accounting-sync.options-invoices"}} @open={{true}} @wrapperClass="bordered-classic">
-        <InputGroup @name={{t "accounting-sync.trigger"}} @helpText={{t "accounting-sync.trigger-help" label=@provider.label}}>
-            <select class="form-select form-input w-full" aria-label={{t "accounting-sync.trigger"}} disabled={{not this.canManage}} {{on "change" this.setTrigger}}>
+<div ...attributes>
+    <Settings::Section @title={{t "accounting-sync.options-invoices"}}>
+        <Settings::Row @label={{t "accounting-sync.trigger"}} @tip={{t "accounting-sync.trigger-help" label=@provider.label}}>
+            <select class="form-select form-input" aria-label={{t "accounting-sync.trigger"}} disabled={{not this.canManage}} {{on "change" this.setTrigger}}>
                 {{#each this.triggers as |trigger|}}
                     <option value={{trigger.value}} selected={{eq trigger.value this.settings.trigger}}>{{trigger.label}}</option>
                 {{/each}}
             </select>
-        </InputGroup>
-        <InputGroup @name={{t "accounting-sync.start-date"}} @helpText={{t "accounting-sync.start-date-help"}}>
-            <DatePicker @value={{this.settings.start_date}} @onChange={{this.setStartDate}} @placeholder="yyyy-mm-dd" class="w-full" disabled={{not this.canManage}} />
-        </InputGroup>
-    </ContentPanel>
-
-    <ContentPanel @title={{t "accounting-sync.options-payments"}} @open={{true}} @wrapperClass="bordered-classic">
-        {{#if this.canPushPayments}}
-            <InputGroup @name={{t "accounting-sync.push-payments"}}>
-                <Toggle
-                    @isToggled={{this.settings.push_payments}}
-                    @label={{t "accounting-sync.push-payments-help" label=@provider.label}}
-                    @onToggle={{fn this.set "push_payments"}}
-                    @disabled={{not this.canManage}}
+        </Settings::Row>
+        <Settings::Row @label={{t "accounting-sync.start-date"}} @tip={{t "accounting-sync.start-date-help"}}>
+            <div class="w-full" {{on "focusin" this.rememberStartDateField}}>
+                <DatePicker
+                    @value={{this.settings.start_date}}
+                    @onChange={{this.setStartDate}}
+                    @placeholder="yyyy-mm-dd"
+                    class="w-full"
+                    aria-label={{t "accounting-sync.start-date"}}
+                    disabled={{not this.canManage}}
                 />
-            </InputGroup>
+            </div>
+        </Settings::Row>
+    </Settings::Section>
+
+    <Settings::Section @title={{t "accounting-sync.options-payments"}}>
+        {{#if this.canPushPayments}}
+            <Settings::Row @label={{t "accounting-sync.push-payments"}} @sub={{t "accounting-sync.push-payments-help" label=@provider.label}}>
+                <Toggle @isToggled={{this.settings.push_payments}} @onToggle={{fn this.set "push_payments"}} @disabled={{not this.canManage}} />
+            </Settings::Row>
         {{/if}}
         {{#if this.canPullPayments}}
-            <InputGroup @name={{t "accounting-sync.pull-payments"}}>
-                <Toggle
-                    @isToggled={{this.settings.pull_payments}}
-                    @label={{t "accounting-sync.pull-payments-help" label=@provider.label}}
-                    @onToggle={{fn this.set "pull_payments"}}
-                    @disabled={{not this.canManage}}
-                />
-            </InputGroup>
+            <Settings::Row @label={{t "accounting-sync.pull-payments"}} @sub={{t "accounting-sync.pull-payments-help" label=@provider.label}}>
+                <Toggle @isToggled={{this.settings.pull_payments}} @onToggle={{fn this.set "pull_payments"}} @disabled={{not this.canManage}} />
+            </Settings::Row>
         {{/if}}
-        <InputGroup @name={{t "accounting-sync.update-contacts"}}>
-            <Toggle
-                @isToggled={{this.settings.update_contacts}}
-                @label={{t "accounting-sync.update-contacts-help" label=@provider.label}}
-                @onToggle={{fn this.set "update_contacts"}}
-                @disabled={{not this.canManage}}
-            />
-        </InputGroup>
-    </ContentPanel>
+        <Settings::Row @label={{t "accounting-sync.update-contacts"}} @sub={{t "accounting-sync.update-contacts-help" label=@provider.label}}>
+            <Toggle @isToggled={{this.settings.update_contacts}} @onToggle={{fn this.set "update_contacts"}} @disabled={{not this.canManage}} />
+        </Settings::Row>
+    </Settings::Section>
 
     {{#if @provider.optionsForm}}
-        <ContentPanel @title={{t "accounting-sync.options-provider" label=@provider.label}} @open={{true}} @wrapperClass="bordered-classic">
+        <Settings::Section @title={{t "accounting-sync.options-provider" label=@provider.label}}>
             <LazyEngineComponent @component={{@provider.optionsForm}} as |OptionsForm|>
                 <OptionsForm
                     @connection={{@connection}}
@@ -55,18 +49,6 @@
                     @disabled={{not this.canManage}}
                 />
             </LazyEngineComponent>
-        </ContentPanel>
+        </Settings::Section>
     {{/if}}
-
-    <div class="flex justify-end">
-        <Button
-            @size="sm"
-            @type="primary"
-            @icon="save"
-            @text={{t "accounting-sync.save"}}
-            @onClick={{perform this.save}}
-            @isLoading={{this.save.isRunning}}
-            @disabled={{or this.save.isRunning (not this.canManage)}}
-        />
-    </div>
 </div>

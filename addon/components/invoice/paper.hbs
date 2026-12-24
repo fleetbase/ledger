@@ -1,0 +1,82 @@
+<article class="ledger-document-pane-paper" data-test-document-paper ...attributes>
+    <header class="ledger-paper-top">
+        <div class="ledger-paper-company">
+            {{#if this.companyInitials}}<span class="ledger-paper-logo" aria-hidden="true">{{this.companyInitials}}</span>{{/if}}
+            <strong>{{this.companyName}}</strong>
+        </div>
+        <div class="ledger-paper-title">
+            <strong class="ledger-paper-heading">{{t "invoice.canvas.invoice"}}</strong>
+            <span class="ledger-paper-label">{{or @invoice.number (t "invoice.form.number-later")}}</span>
+            {{#if this.stamp}}<span class="ledger-paper-stamp" data-test-document-stamp>{{this.stamp}}</span>{{/if}}
+        </div>
+    </header>
+    <div class="ledger-paper-facts">
+        <div>
+            <span class="ledger-paper-label">{{t "invoice.canvas.bill-to"}}</span>
+            <strong class="ledger-paper-value">{{or @invoice.customerName (if @company "—" (t "invoice.form.choose-customer"))}}</strong>
+            {{#if @invoice.customerEmail}}<span class="ledger-paper-value is-plain">{{@invoice.customerEmail}}</span>{{/if}}
+        </div>
+        <div>
+            <span class="ledger-paper-label">{{t "invoice.canvas.issued"}}</span>
+            <strong class="ledger-paper-value">{{or this.issued "—"}}</strong>
+        </div>
+        <div>
+            <span class="ledger-paper-label">{{t "invoice.canvas.due"}}</span>
+            <strong class="ledger-paper-value">{{or this.due "—"}}</strong>
+        </div>
+        {{#if @invoice.orderTrackingLabel}}
+            <div>
+                <span class="ledger-paper-label">{{t "invoice.canvas.order"}}</span>
+                <strong class="ledger-paper-value">{{@invoice.orderTrackingLabel}}</strong>
+            </div>
+        {{/if}}
+    </div>
+    <table class="ledger-paper-lines">
+        <thead>
+            <tr>
+                <th class="ledger-paper-th" scope="col">{{t "invoice.canvas.description"}}</th>
+                <th class="ledger-paper-th is-end" scope="col">{{t "invoice.canvas.qty"}}</th>
+                <th class="ledger-paper-th is-end" scope="col">{{t "invoice.canvas.rate"}}</th>
+                <th class="ledger-paper-th is-end" scope="col">{{t "invoice.canvas.tax"}}</th>
+                <th class="ledger-paper-th is-end" scope="col">{{t "invoice.canvas.amount"}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#each this.items as |item|}}
+                <tr data-test-document-line>
+                    <td class="ledger-paper-cell">{{or item.description "—"}}</td>
+                    <td class="ledger-paper-cell is-end">{{item.quantity}}</td>
+                    <td class="ledger-paper-cell is-end">{{format-currency item.unitPrice @invoice.currency}}</td>
+                    <td class="ledger-paper-cell is-end">{{#if item.taxRate}}{{item.taxRate}}%{{else}}—{{/if}}</td>
+                    <td class="ledger-paper-cell is-end"><strong>{{format-currency item.amount @invoice.currency}}</strong></td>
+                </tr>
+            {{else}}
+                <tr><td class="ledger-paper-cell ledger-paper-label" colspan="5">{{t "invoice.form.nothing-yet"}}</td></tr>
+            {{/each}}
+        </tbody>
+    </table>
+    <dl class="ledger-paper-totals">
+        <div><dt>{{t "invoice.canvas.subtotal"}}</dt><dd>{{format-currency this.figures.subtotal @invoice.currency}}</dd></div>
+        <div><dt>{{this.taxLabel}}</dt><dd>{{format-currency this.figures.tax @invoice.currency}}</dd></div>
+        {{#if (or this.figures.paid this.figures.credit)}}
+            <div><dt>{{t "invoice.canvas.total"}}</dt><dd>{{format-currency this.figures.total @invoice.currency}}</dd></div>
+        {{/if}}
+        {{#if this.figures.credit}}
+            <div data-test-document-credit><dt>{{t "invoice.sheet.credited"}}</dt><dd>−{{format-currency this.figures.credit @invoice.currency}}</dd></div>
+        {{/if}}
+        {{#if this.figures.paid}}
+            <div data-test-document-paid><dt>{{t "invoice.canvas.paid"}}</dt><dd>−{{format-currency this.figures.paid @invoice.currency}}</dd></div>
+        {{/if}}
+        <div class="is-total"><dt>{{t "invoice.canvas.total-due"}}</dt><dd data-test-document-total>{{format-currency this.figures.due @invoice.currency}}</dd></div>
+    </dl>
+    {{#if (or @invoice.notes @invoice.terms)}}
+        <div class="ledger-paper-foot">
+            {{#if @invoice.notes}}
+                <section class="ledger-paper-text" data-test-document-notes><span class="ledger-paper-label">{{t "invoice.canvas.notes"}}</span><p>{{@invoice.notes}}</p></section>
+            {{/if}}
+            {{#if @invoice.terms}}
+                <section class="ledger-paper-text"><span class="ledger-paper-label">{{t "invoice.canvas.terms"}}</span><p>{{@invoice.terms}}</p></section>
+            {{/if}}
+        </div>
+    {{/if}}
+</article>

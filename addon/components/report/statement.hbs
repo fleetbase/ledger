@@ -1,0 +1,38 @@
+<Report::Frame @currency={{this.currency}} @isLoading={{this.load.isRunning}} @error={{this.error}} @onRetry={{perform this.load}} ...attributes>
+    <:controls>
+        <Report::Period
+            @range={{this.period}}
+            @preset={{this.preset}}
+            @onChoose={{this.choosePreset}}
+            @comparisonLabel={{this.comparisonLabel}}
+            @compareModes={{this.compareModes}}
+            @onCompare={{this.chooseCompare}}
+        />
+    </:controls>
+    <:default>
+        <div role="table" aria-label="Profit and loss, {{this.periodLabel}}" class="ledger-statement-table {{if this.comparison 'has-comparison'}}">
+            <div role="row" class="ledger-statement-row is-head">
+                <span role="columnheader">Account</span>
+                <span role="columnheader" class="is-amount">{{this.periodLabel}}</span>
+                {{#if this.comparison}}
+                    <span role="columnheader" class="is-amount">{{this.comparisonLabel}}</span>
+                    <span role="columnheader" class="is-amount">Change</span>
+                {{/if}}
+            </div>
+            {{#each this.rows as |row|}}
+                {{#if (eq row.kind "section")}}
+                    <div role="row" class="ledger-statement-row is-section"><span role="rowheader">{{row.name}}</span></div>
+                {{else}}
+                    <div role="row" class="ledger-statement-row is-{{row.kind}}" data-test-statement-row={{row.kind}}>
+                        <span role="rowheader" class="ledger-statement-account">{{row.name}}{{#if row.code}} <span class="ledger-statement-code">{{row.code}}</span>{{/if}}</span>
+                        <span role="cell" class="is-amount">{{format-currency row.amount this.currency}}</span>
+                        {{#if this.comparison}}
+                            <span role="cell" class="is-amount">{{format-currency row.previousAmount this.currency}}</span>
+                            <span role="cell" class="is-amount is-change is-{{row.tone}}">{{row.change}}</span>
+                        {{/if}}
+                    </div>
+                {{/if}}
+            {{/each}}
+        </div>
+    </:default>
+</Report::Frame>

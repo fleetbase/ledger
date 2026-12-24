@@ -1,10 +1,22 @@
-<Layout::Section::Header @title={{or @model.label @model.title}} />
-
-<Layout::Section::Body id="ledger-virtual-body" class="overflow-y-scroll h-full">
-    <div id="ledger-virtual-container" class="container mx-auto h-screen">
-        <div id="ledger-virtual-wrapper" class="max-w-3xl my-10 mx-auto">
+{{#if this.isCanvas}}
+    {{! A page an extension registers in Ledger's menu, in its own window: its title, then the extension's component in a centred column. }}
+    <div id="ledger-virtual-body" class="ledger-window-page" {{window-claim}}>
+        <div id="ledger-virtual-wrapper" class="ledger-virtual-page">
+            {{#if (or @model.label @model.title)}}
+                <h1 class="ledger-virtual-page-title">{{or @model.label @model.title}}</h1>
+            {{/if}}
             {{component (lazy-engine-component @model.component) params=@model.componentParams}}
         </div>
     </div>
-    <Spacer @height="300px" />
-</Layout::Section::Body>
+{{else}}
+    <Layout::Section::Header @title={{or @model.label @model.title}} />
+
+    <Layout::Section::Body id="ledger-virtual-body" class="overflow-y-scroll h-full">
+        <div id="ledger-virtual-container" class="container mx-auto h-screen">
+            <div id="ledger-virtual-wrapper" class="max-w-3xl my-10 mx-auto">
+                {{component (lazy-engine-component @model.component) params=@model.componentParams}}
+            </div>
+        </div>
+        <Spacer @height="300px" />
+    </Layout::Section::Body>
+{{/if}}

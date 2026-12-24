@@ -1,0 +1,36 @@
+<Modal::Default @modalIsOpened={{@modalIsOpened}} @options={{@options}} @confirm={{@onConfirm}} @decline={{@onDecline}}>
+    <div class="modal-body-container ledger-ie" data-test-saved-charges>
+        <div class="ledger-ie-list">
+            {{#each this.usable key="id" as |charge|}}
+                <div class="ledger-ie-charge" data-test-saved-charge>
+                    <span class="ledger-iv-cut" title={{charge.description}}>{{charge.description}}</span>
+                    <span class="ledger-iv-end">{{format-currency charge.unit_price @options.currency}}</span>
+                    <Button @size="sm" @text={{t "invoice.charge.add"}} @onClick={{fn this.add charge}} />
+                    <button
+                        type="button"
+                        class="ledger-ic-remove"
+                        title={{t "invoice.charge.remove" name=charge.description}}
+                        aria-label={{t "invoice.charge.remove" name=charge.description}}
+                        disabled={{this.save.isRunning}}
+                        {{on "click" (fn this.remove charge)}}
+                    ><FaIcon @icon="trash" @size="sm" aria-hidden="true" /></button>
+                </div>
+            {{else}}
+                <p class="ledger-ie-empty ledger-muted">{{if this.load.isRunning (t "invoice.sheet.loading") (if this.hasFailed (t "invoice.charge.failed") (t "invoice.charge.none"))}}</p>
+            {{/each}}
+        </div>
+        <p class="ledger-ie-about" role="status">{{this.added}}</p>
+        {{#if this.unsaved.length}}
+            <h4 class="ledger-ie-label">{{t "invoice.charge.from-invoice"}}</h4>
+            <div class="ledger-ie-list">
+                {{#each this.unsaved as |line|}}
+                    <div class="ledger-ie-charge">
+                        <span class="ledger-iv-cut" title={{line.description}}>{{line.description}}</span>
+                        <span class="ledger-iv-end">{{format-currency line.unit_price @options.currency}}</span>
+                        <Button @size="sm" @text={{t "invoice.charge.keep"}} @disabled={{this.save.isRunning}} @onClick={{fn this.keep line}} data-test-keep-charge />
+                    </div>
+                {{/each}}
+            </div>
+        {{/if}}
+    </div>
+</Modal::Default>

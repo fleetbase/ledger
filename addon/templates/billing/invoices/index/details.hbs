@@ -1,16 +1,36 @@
-<Layout::Resource::Panel
-    @registry="ledger:invoice:details"
-    @resource={{@model}}
-    @controller={{this}}
-    @headerComponent={{component "invoice/panel-header" resource=@model}}
-    @actionButtons={{this.actionButtons}}
-    @onPressCancel={{transition-to "billing.invoices.index"}}
-    @onOverlayReady={{fn (mut this.overlay)}}
-    @headerClass="no-bottom-border"
-    @bodyClass="no-scroll"
-    @width="700px"
->
-    <TabNavigation @tabs={{this.tabs}} @contentClass="scrollable" @tablistClass="pl-2">
-        {{outlet}}
-    </TabNavigation>
-</Layout::Resource::Panel>
+{{#if this.isCanvas}}
+    {{! On the canvas the invoice is a sheet over the list; what is long opens beside it. }}
+    <Layout::Resource::Panel
+        @resource={{@model}}
+        @controller={{this}}
+        @headerTitle={{@model.number}}
+        @headerComponent={{component "invoice/sheet-header"}}
+        @onPressCancel={{transition-to "billing.invoices.index"}}
+        @onOverlayReady={{fn (mut this.overlay)}}
+        @sheetWidth="xl"
+        @bodyClass="no-scroll"
+        class="ledger-iv-sheet"
+    >
+        {{! Keyed by invoice: another one starts afresh. }}
+        {{#each (array @model) key="id" as |invoice|}}
+            <Invoice::Sheet @invoice={{invoice}} @controller={{this}} />
+        {{/each}}
+    </Layout::Resource::Panel>
+{{else}}
+    <Layout::Resource::Panel
+        @registry="ledger:invoice:details"
+        @resource={{@model}}
+        @controller={{this}}
+        @headerComponent={{component "invoice/panel-header" resource=@model}}
+        @actionButtons={{this.actionButtons}}
+        @onPressCancel={{transition-to "billing.invoices.index"}}
+        @onOverlayReady={{fn (mut this.overlay)}}
+        @headerClass="no-bottom-border"
+        @bodyClass="no-scroll"
+        @width="700px"
+    >
+        <TabNavigation @tabs={{this.tabs}} @contentClass="scrollable" @tablistClass="pl-2">
+            {{outlet}}
+        </TabNavigation>
+    </Layout::Resource::Panel>
+{{/if}}

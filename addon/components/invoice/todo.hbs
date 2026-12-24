@@ -1,0 +1,70 @@
+<div class="ledger-iv-todo" data-test-invoice-todo {{window-claim}} {{did-update this.reload @reloadOn}} ...attributes>
+    {{#if this.found}}
+        {{#each this.groups key="id" as |group|}}
+            <section class="ledger-iv-todo-group" aria-label={{group.title}} data-test-invoice-todo-group={{group.id}}>
+                <header class="ledger-iv-todo-head">
+                    <h3>{{group.title}}</h3>
+                    <span class="ledger-iv-count">{{group.count}}</span>
+                    <span class="ledger-muted">{{group.note}}</span>
+                    {{#if group.all}}
+                        <span class="ledger-iv-space"></span>
+                        <Button
+                            @size="sm"
+                            @text={{group.all.label}}
+                            @disabled={{this.isBilling}}
+                            @onClick={{group.all.run}}
+                            @permission={{if (eq group.id "bill") "ledger create invoice" "ledger update invoice"}}
+                            data-test-invoice-todo-all={{group.id}}
+                        />
+                    {{/if}}
+                </header>
+                {{#each group.rows as |row|}}
+                    {{#if row.order}}
+                        <div class="ledger-iv-todo-row" data-test-invoice-todo-order={{row.order.label}}>
+                            <span class="ledger-muted">{{t "invoice.todo.no-invoice"}}</span>
+                            <span class="ledger-iv-cut" title={{row.order.customer_name}}>{{or row.order.customer_name (t "invoice.todo.no-customer")}}</span>
+                            <button type="button" class="ledger-iv-link ledger-iv-cut" {{on "click" (fn this.openOrder row.order)}}>{{row.order.label}}</button>
+                            <span class="ledger-iv-cut ledger-muted">{{row.line}}</span>
+                            <strong class="ledger-iv-end">{{#if row.order.amount}}{{format-currency row.order.amount row.order.currency}}{{else}}<span class="ledger-muted">{{t "invoice.bill.no-price"}}</span>{{/if}}</strong>
+                            <span class="ledger-iv-todo-actions">
+                                <Button @size="sm" @text={{t "invoice.todo.not-billable"}} @onClick={{fn this.leaveOut row.order}} @permission="ledger create invoice" />
+                                <Button @size="sm" @text={{t "invoice.todo.create-invoice"}} @disabled={{this.isBilling}} @onClick={{fn this.billOne row.order}} @permission="ledger create invoice" data-test-bill-order />
+                            </span>
+                        </div>
+                    {{else}}
+                        <div class="ledger-iv-todo-row" data-test-invoice-todo-row={{row.invoice.id}}>
+                            <button type="button" class="ledger-iv-link" {{on "click" (fn this.invoiceActions.transition.view row.invoice)}}>{{n-a row.invoice.number}}</button>
+                            <span class="ledger-iv-cut" title={{row.invoice.customerName}}>{{or row.invoice.customerName (t "invoice.todo.no-customer")}}</span>
+                            <span class="ledger-iv-cut ledger-muted">{{or row.invoice.orderTrackingLabel (t "invoice.todo.no-order")}}</span>
+                            <span class="ledger-iv-cut {{if (eq group.id 'chase') 'ledger-iv-late' 'ledger-muted'}}">{{row.line}}</span>
+                            <strong class="ledger-iv-end">{{format-currency row.invoice.balance row.invoice.currency}}</strong>
+                            <span class="ledger-iv-todo-actions">
+                                {{#each row.actions key="id" as |entry|}}
+                                    <Button @size="sm" @text={{entry.label}} @onClick={{fn entry.run row.invoice}} @permission="ledger update invoice" data-test-invoice-todo-action={{entry.id}} />
+                                {{/each}}
+                            </span>
+                        </div>
+                    {{/if}}
+                {{/each}}
+            </section>
+        {{else}}
+            <div class="ledger-iv-blank" data-test-invoice-todo-empty>
+                <FaIcon @icon="circle-check" @size="2x" aria-hidden="true" />
+                <strong>{{t "invoice.todo.nothing"}}</strong>
+                <span>{{t "invoice.todo.nothing-note"}}</span>
+            </div>
+        {{/each}}
+        {{#if this.setAside}}
+            <p class="ledger-iv-todo-left" role="status" data-test-order-set-aside>{{t "invoice.todo.set-aside" order=this.setAside.label}}
+                <button type="button" class="ledger-iv-link" {{on "click" this.takeBack}}>{{t "invoice.todo.undo"}}</button></p>
+        {{/if}}
+        {{#if this.found.left}}<p class="ledger-iv-todo-left ledger-muted">{{t "invoice.todo.left" count=this.found.left}}</p>{{/if}}
+    {{else if this.hasFailed}}
+        <div class="ledger-iv-blank">
+            <strong>{{t "invoice.todo.failed"}}</strong>
+            <Button @size="sm" @text={{t "invoice.todo.retry"}} @onClick={{this.reload}} />
+        </div>
+    {{else}}
+        <div class="ledger-iv-blank"><Spinner /></div>
+    {{/if}}
+</div>

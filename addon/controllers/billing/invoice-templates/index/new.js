@@ -24,9 +24,9 @@ export default class BillingInvoiceTemplatesIndexNewController extends Controlle
     close() {
         const template = this.template;
         // For a brand-new record, treat it as dirty if the user has given it a
-        // non-default name or added any canvas elements.
+        // name other than the route's default or added any canvas elements.
         const hasContent = template?.content?.length > 0;
-        const hasName = template?.name && template.name !== 'Untitled Template';
+        const hasName = template?.name && template.name !== 'New Invoice Template';
 
         if (hasContent || hasName) {
             return this.#confirmContinueWithUnsavedChanges(template);

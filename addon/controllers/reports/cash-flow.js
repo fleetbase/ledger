@@ -4,6 +4,7 @@ import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { isArray } from '@ember/array';
 import { task } from 'ember-concurrency';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
 
 export default class ReportsCashFlowController extends Controller {
     @service fetch;
@@ -13,6 +14,26 @@ export default class ReportsCashFlowController extends Controller {
     @tracked dateRange = null;
     @tracked start_date = null;
     @tracked end_date = null;
+
+    /** On the canvas: the period preset the period button shows selected (`custom` for typed dates). */
+    @tracked preset = null;
+
+    /** On the canvas the report renders in the report window (`Report::Frame`, H6). */
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
+
+    get range() {
+        return this.start_date && this.end_date ? { start: this.start_date, end: this.end_date } : null;
+    }
+
+    /** Sets the period, `{ start, end }`, and loads the report for it. */
+    @action choosePeriod(preset, range) {
+        this.preset = preset;
+        this.start_date = range?.start ?? null;
+        this.end_date = range?.end ?? null;
+        this.loadReport.perform();
+    }
 
     get companyCurrency() {
         return this.currentUser.getCompany()?.currency ?? 'USD';

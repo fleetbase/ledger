@@ -1,7 +1,7 @@
 import { module, test } from 'qunit';
 import Service from '@ember/service';
 import { settled } from '@ember/test-helpers';
-import { setupTest } from 'fleetbase-ledger-engine/tests/helpers';
+import { setupTest } from 'dummy/tests/helpers';
 
 class AccountingSyncStub extends Service {
     canManage = true;

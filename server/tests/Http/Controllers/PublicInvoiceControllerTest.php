@@ -441,3 +441,29 @@ test('public refund URI and invoice resolution support every provider response s
             ->and($payload['invoice']['id'])->toBe($invoice->public_id);
     }
 });
+
+test('whoever has an invoice\'s link gets it and its credit notes as PDFs, once it is sent', function () {
+    $writer = invoiceControllerPdfWriter();
+    $schema = Illuminate\Database\Capsule\Manager::connection('testing')->getSchemaBuilder();
+    Container::getInstance()->instance('db.schema', $schema);
+    Illuminate\Support\Facades\Facade::clearResolvedInstance('db.schema');
+    Fleetbase\Ledger\Models\CreditNote::forgetReady();
+    $controller = publicInvoiceController(new PublicInvoiceAsyncDriver());
+    $draft      = invoiceControllerInvoice(['status' => 'draft']);
+    $sent       = invoiceControllerInvoice(['status' => 'sent', 'number' => 'INV-PDF']);
+
+    expect($controller->pdf($draft->public_id)->getStatusCode())->toBe(403)
+        ->and($controller->pdf($sent->public_id)->headers->get('Content-Disposition'))->toContain('invoice-INV-PDF.pdf')
+        ->and($writer->html)->toBe('ledger::pdf.invoice INV-PDF')
+        // before the credit notes are set up, there are none to give
+        ->and($controller->creditNotePdf($sent->public_id, 'CN-1')->getStatusCode())->toBe(404);
+
+    (require dirname(__DIR__, 3) . '/migrations/2026_12_18_000001_create_ledger_credit_notes_tables.php')->up();
+    Fleetbase\Ledger\Models\CreditNote::forgetReady();
+    Fleetbase\Ledger\Models\CreditNote::create(['company_uuid' => $sent->company_uuid, 'invoice_uuid' => $sent->uuid, 'number' => 'CN-1', 'status' => Fleetbase\Ledger\Models\CreditNote::STATUS_ISSUED, 'currency' => 'USD', 'subtotal' => 100, 'tax' => 0, 'total_amount' => 100, 'date' => now()]);
+
+    expect($controller->creditNotePdf($sent->uuid, 'CN-1')->headers->get('Content-Disposition'))->toContain('credit-note-CN-1.pdf')
+        ->and($writer->html)->toBe('ledger::pdf.invoice CN-1')
+        ->and($controller->creditNotePdf($sent->uuid, 'CN-2')->getStatusCode())->toBe(404);
+    Fleetbase\Ledger\Models\CreditNote::forgetReady();
+});

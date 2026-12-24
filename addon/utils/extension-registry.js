@@ -1,4 +1,5 @@
 import { isArray } from '@ember/array';
+import { CANVAS_PAGES_FLAG } from './ledger-pages';
 
 /**
  * The registry other extensions add Ledger sidebar items and panels to, e.g.
@@ -41,6 +42,17 @@ export function registeredPanelTabs(menuService, registry) {
 }
 
 /**
+ * The menu panels other extensions registered. Ledger's own page tree, registered in
+ * the same registry for the canvas dock (`registerLedgerPages`), is left out: the
+ * sidebar lists those pages itself.
+ */
+export function registeredMenuPanels(menuService) {
+    const menuPanels = menuService?.getMenuPanels?.(MENU_REGISTRY);
+
+    return (isArray(menuPanels) ? menuPanels : []).filter((panel) => panel && !panel[CANVAS_PAGES_FLAG]);
+}
+
+/**
  * The slug a registered menu panel is opened under.
  */
 export function panelSlug(panel) {
@@ -70,9 +82,7 @@ export function lookupVirtualMenuItem(menuService, slug, view = null, section = 
         }
     }
 
-    const menuPanels = menuService.getMenuPanels(MENU_REGISTRY);
-
-    for (const panel of isArray(menuPanels) ? menuPanels : []) {
+    for (const panel of registeredMenuPanels(menuService)) {
         const panelItem = (panel.items ?? []).find((item) => matches(item) && (item.section ?? panelSlug(panel)) === section);
 
         if (panelItem) {

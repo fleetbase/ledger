@@ -1,17 +1,15 @@
-<section class="rounded-md border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800" aria-label={{@provider.label}} ...attributes>
-    <div class="flex items-start gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+<section class="rounded-md border ledger-line ledger-surface shadow-sm" aria-label={{@provider.label}} ...attributes>
+    <div class="flex items-start gap-3 border-b ledger-line px-4 py-3">
         {{#if @provider.logo}}
             <img src={{@provider.logo}} alt="" class="h-9 w-9 flex-shrink-0 rounded-md object-contain" />
         {{else}}
-            <div
-                class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-            >
+            <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border ledger-line ledger-subtle ledger-ink">
                 <FaIcon @icon="building-columns" />
             </div>
         {{/if}}
         <div class="min-w-0 flex-1">
-            <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100">{{@provider.label}}</h3>
-            <p class="text-xs leading-5 text-gray-500 dark:text-gray-300">{{or @provider.description (t "accounting-sync.provider-description" label=@provider.label)}}</p>
+            <h3 class="text-sm font-bold ledger-ink">{{@provider.label}}</h3>
+            <p class="text-xs leading-5 ledger-muted">{{or @provider.description (t "accounting-sync.provider-description" label=@provider.label)}}</p>
         </div>
         <Badge @status={{this.stateColour}} @hideStatusDot={{true}} @disableHumanize={{true}} @text={{this.stateLabel}} />
     </div>
@@ -38,7 +36,7 @@
                 />
             {{/if}}
         {{else if this.isPending}}
-            <p class="text-sm text-gray-700 dark:text-gray-200">{{t "accounting-sync.choose-tenant" label=@provider.label}}</p>
+            <p class="text-sm ledger-ink">{{t "accounting-sync.choose-tenant" label=@provider.label}}</p>
             {{#if @provider.tenantPicker}}
                 <LazyEngineComponent @component={{@provider.tenantPicker}} as |TenantPicker|>
                     <TenantPicker
@@ -51,12 +49,12 @@
                     />
                 </LazyEngineComponent>
             {{else}}
-                <ul class="divide-y divide-gray-200 rounded-md border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+                <ul class="divide-y ledger-divide rounded-md border ledger-line">
                     {{#each this.tenants as |tenant|}}
                         <li class="flex items-center gap-3 px-3 py-2">
                             <div class="min-w-0 flex-1">
-                                <div class="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{{tenant.name}}</div>
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{tenant.country}} {{tenant.currency}}</div>
+                                <div class="truncate text-sm font-semibold ledger-ink">{{tenant.name}}</div>
+                                <div class="text-xs ledger-muted">{{tenant.country}} {{tenant.currency}}</div>
                             </div>
                             <Button
                                 @size="xs"
@@ -68,7 +66,7 @@
                             />
                         </li>
                     {{else}}
-                        <li class="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">{{t "accounting-sync.no-tenants"}}</li>
+                        <li class="px-3 py-2 text-sm ledger-muted">{{t "accounting-sync.no-tenants"}}</li>
                     {{/each}}
                 </ul>
             {{/if}}
@@ -89,31 +87,31 @@
 
             <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                 <div>
-                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.organisation"}}</dt>
-                    <dd class="font-semibold text-gray-900 dark:text-gray-100">{{n-a this.connection.external_name}}</dd>
+                    <dt class="text-xs ledger-muted">{{t "accounting-sync.organisation"}}</dt>
+                    <dd class="font-semibold ledger-ink">{{n-a this.connection.external_name}}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.connected-by"}}</dt>
-                    <dd class="text-gray-900 dark:text-gray-100">
+                    <dt class="text-xs ledger-muted">{{t "accounting-sync.connected-by"}}</dt>
+                    <dd class="ledger-ink">
                         {{n-a this.connectedBy}}{{#if this.connection.connected_at}} · {{format-date-fns this.connection.connected_at "d MMM yyyy"}}{{/if}}
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.last-sync"}}</dt>
-                    <dd class="text-gray-900 dark:text-gray-100">
+                    <dt class="text-xs ledger-muted">{{t "accounting-sync.last-sync"}}</dt>
+                    <dd class="ledger-ink">
                         {{#if this.connection.last_synced_at}}{{format-date-fns this.connection.last_synced_at "d MMM yyyy HH:mm"}}{{else}}{{t "accounting-sync.never"}}{{/if}}
                     </dd>
                 </div>
                 {{#if this.connection.last_pulled_at}}
                     <div>
-                        <dt class="text-xs text-gray-500 dark:text-gray-400">{{t "accounting-sync.last-pull"}}</dt>
-                        <dd class="text-gray-900 dark:text-gray-100">{{format-date-fns this.connection.last_pulled_at "d MMM yyyy HH:mm"}}</dd>
+                        <dt class="text-xs ledger-muted">{{t "accounting-sync.last-pull"}}</dt>
+                        <dd class="ledger-ink">{{format-date-fns this.connection.last_pulled_at "d MMM yyyy HH:mm"}}</dd>
                     </div>
                 {{/if}}
             </dl>
 
             {{#if this.connection.last_error}}
-                <p class="text-xs text-red-600 dark:text-red-300">
+                <p class="text-xs ledger-critical">
                     {{t "accounting-sync.last-error"}}
                     {{this.connection.last_error}}{{#if this.connection.last_error_at}} · {{format-date-fns this.connection.last_error_at "d MMM HH:mm"}}{{/if}}
                 </p>
@@ -188,7 +186,7 @@
                 />
             {{/if}}
             {{#if this.keptOrganisation}}
-                <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div class="flex flex-wrap items-center gap-2 text-xs ledger-muted">
                     <span>{{t "accounting-sync.still-linked" organisation=this.keptOrganisation}}</span>
                     <Button @size="xs" @icon="eraser" @text={{t "accounting-sync.reset"}} @onClick={{this.reset}} @disabled={{not this.canManage}} />
                 </div>
