@@ -127,6 +127,7 @@ class LedgerServiceProvider extends CoreServiceProvider
      */
     public function boot()
     {
+        \Fleetbase\Ledger\Support\LedgerMailPreviews::register();
         $this->registerObservers();
         $this->registerExpansionsFrom(__DIR__ . '/../Expansions');
         $this->loadRoutesFrom(__DIR__ . '/../routes.php');
