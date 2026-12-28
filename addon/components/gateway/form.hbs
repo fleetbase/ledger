@@ -313,7 +313,7 @@
         </div>
     </div>
 
-    <div class="flex flex-shrink-0 items-center justify-between border-t ledger-line ledger-surface px-4 py-3 md:px-6">
+    <div class="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 border-t ledger-line ledger-surface px-4 py-3 md:px-6">
         <div class="text-xs ledger-muted">{{@footerHelp}}</div>
         <div class="flex items-center gap-2">
             <Button @icon="arrow-left" @text="Back" @size="sm" @disabled={{eq this.activeStep 0}} @onClick={{this.previousStep}} />
