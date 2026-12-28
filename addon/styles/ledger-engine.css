@@ -3296,3 +3296,77 @@ body .ledger-cp-way[aria-checked='true'] {
         grid-column: 3;
     }
 }
+
+/* ── On a phone (Layout::PhoneNav takes over at 640px) ────────────────────
+   A report's tabs take a line of their own over its period and currency; its
+   columns narrow so the account keeps its name, and a report of more columns
+   than fit is swiped along. */
+@media (width <= 640px) {
+    .ledger-statement-header {
+        flex-wrap: wrap;
+        gap: 8px;
+        height: auto;
+        padding: 10px 12px;
+    }
+
+    .ledger-statement-header > .ledger-statement-tabs {
+        flex: 1 0 100%;
+    }
+
+    .ledger-statement-header > .ledger-statement-spacer {
+        display: none;
+    }
+
+    .ledger-statement-body {
+        overflow-x: auto;
+    }
+
+    .ledger-statement-row {
+        grid-template-columns: minmax(0, 1fr) 110px;
+        gap: 8px;
+        height: auto;
+        min-height: 36px;
+        padding: 4px 12px;
+    }
+
+    .ledger-statement-row.is-account {
+        grid-template-columns: minmax(0, 1fr) 68px 96px;
+    }
+
+    .ledger-statement-table.is-cols-3 .ledger-statement-row {
+        grid-template-columns: minmax(0, 1fr) 68px 110px;
+    }
+
+    .ledger-statement-table.has-comparison {
+        min-width: 500px;
+    }
+
+    .ledger-statement-table.has-comparison .ledger-statement-row {
+        grid-template-columns: minmax(0, 1fr) 110px 110px 70px;
+    }
+
+    .ledger-statement-table:is(.is-cols-4, .is-cols-5) {
+        min-width: 600px;
+    }
+
+    .ledger-statement-table.is-cols-4 .ledger-statement-row {
+        grid-template-columns: minmax(0, 1fr) 110px 120px 120px;
+    }
+
+    .ledger-statement-table.is-cols-5n {
+        min-width: 640px;
+    }
+
+    .ledger-statement-table.is-entries {
+        min-width: 760px;
+    }
+
+    .ledger-statement-tiles {
+        padding: 8px 12px 16px;
+    }
+
+    /* Driver cash: its title keeps the line, the buttons go under it. */
+    .driver-cash > :first-child > :first-child {
+        flex-basis: 100%;
+    }
+}
